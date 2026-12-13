@@ -1,0 +1,74 @@
+{
+  "about": "共有パック（読み取り専用）: 自重の種目・メニューの初期値。種目ごとの判定の値（spec）はここに持ち、アプリ定義には書かない（BLOCKS.md 5.3）。",
+  "labels": {
+    "reps": "回数", "partial": "浅かった回", "avg_score": "フォーム", "hold_ms": "保持",
+    "min_angle": "いちばん深い膝の角度", "ecc_ms": "下ろす時間", "con_ms": "上げる時間",
+    "knee_forward": "膝が前に出た", "depth": "浅かった", "trunk": "上体が倒れた"
+  },
+  "units": { "min_angle": "°", "ecc_ms": "ms", "con_ms": "ms", "reps": "回", "partial": "回", "avg_score": "点" },
+  "tables": {
+    "exercises": [
+      {
+        "id": "ex_squat", "slug": "squat", "name": "スクワット", "kind": "reps", "status": "active",
+        "spec": {
+          "icon": "figure.strengthtraining.functional",
+          "placement": "体の横が映るように、端末を床に置いて 2m ほど離れる",
+          "default_reps": 12,
+          "required_joints": ["shoulder", "hip", "knee", "ankle"],
+          "angles": { "primary": ["hip", "knee", "ankle"], "trunk": ["shoulder", "hip", "vertical"] },
+          "count": { "top": 158, "bottom": 105, "partial_from": 145, "min_rep_ms": 700, "max_rep_ms": 6000 },
+          "form_rules": [
+            { "id": "knee_forward", "kind": "shank_tilt", "max": 31, "joint": "knee", "priority": "posture", "message": "膝が前に出ています" },
+            { "id": "depth", "kind": "partial", "joint": "hip", "priority": "depth", "message": "もう少し深く" },
+            { "id": "trunk", "kind": "angle_max", "angle": "trunk", "max": 55, "joint": "shoulder", "priority": "posture", "message": "上体を起こしてください" }
+          ],
+          "calibration_steps": []
+        }
+      },
+      {
+        "id": "ex_lunge", "slug": "lunge", "name": "ランジ", "kind": "reps", "status": "active",
+        "spec": {
+          "icon": "figure.step.training", "default_reps": 10,
+          "required_joints": ["shoulder", "hip", "knee", "ankle"],
+          "angles": { "primary": ["hip", "knee", "ankle"] },
+          "count": { "top": 160, "bottom": 100, "partial_from": 140 },
+          "form_rules": [{ "id": "depth", "kind": "partial", "joint": "knee", "priority": "depth", "message": "もう少し深く" }]
+        }
+      },
+      {
+        "id": "ex_pushup", "slug": "pushup", "name": "腕立て伏せ", "kind": "reps", "status": "active",
+        "spec": {
+          "icon": "figure.cross.training", "default_reps": 10,
+          "required_joints": ["shoulder", "elbow", "wrist", "hip"],
+          "angles": { "primary": ["shoulder", "elbow", "wrist"] },
+          "count": { "top": 155, "bottom": 95, "partial_from": 130 },
+          "form_rules": [{ "id": "depth", "kind": "partial", "joint": "shoulder", "priority": "depth", "message": "胸をもう少し下ろして" }]
+        }
+      },
+      {
+        "id": "ex_plank", "slug": "plank", "name": "プランク", "kind": "hold", "status": "active",
+        "spec": {
+          "icon": "figure.core.training", "default_hold_s": 30,
+          "required_joints": ["shoulder", "hip", "ankle"],
+          "angles": { "primary": ["shoulder", "hip", "ankle"] },
+          "hold": { "condition": "${angles.primary > 160}" },
+          "form_rules": []
+        }
+      }
+    ],
+    "menus": [
+      { "id": "m_legs", "name": "脚の基本", "last_used_at": 1796984400000 },
+      { "id": "m_morning", "name": "朝の10分", "last_used_at": 1796681100000 },
+      { "id": "m_full", "name": "全身", "last_used_at": null }
+    ],
+    "menu_items": [
+      { "id": "mi_1", "menu_id": "m_legs", "exercise_id": "ex_squat", "pos": 1, "sets": 3, "reps": 12, "rest_s": 60 },
+      { "id": "mi_2", "menu_id": "m_legs", "exercise_id": "ex_lunge", "pos": 2, "sets": 2, "reps": 10, "rest_s": 45 },
+      { "id": "mi_3", "menu_id": "m_morning", "exercise_id": "ex_squat", "pos": 1, "sets": 1, "reps": 12, "rest_s": 30 },
+      { "id": "mi_4", "menu_id": "m_morning", "exercise_id": "ex_plank", "pos": 2, "sets": 2, "hold_s": 30, "rest_s": 30 },
+      { "id": "mi_5", "menu_id": "m_full", "exercise_id": "ex_pushup", "pos": 1, "sets": 3, "reps": 10, "rest_s": 60 },
+      { "id": "mi_6", "menu_id": "m_full", "exercise_id": "ex_squat", "pos": 2, "sets": 3, "reps": 12, "rest_s": 60 },
+      { "id": "mi_7", "menu_id": "m_full", "exercise_id": "ex_plank", "pos": 3, "sets": 2, "hold_s": 45, "rest_s": 45 }
+    ]
+  }
+}

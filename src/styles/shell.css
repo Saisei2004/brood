@@ -1,0 +1,150 @@
+/* ステージ（ブラウザの画面）と iPhone の枠。iPhone 17 Pro 相当: 論理解像度 402×874、
+   安全領域 上 62 / 下 34、Dynamic Island 126×37（上から 11）、ホームインジケーター 139×5（下から 8）。 */
+
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body.stage {
+  font-family: var(--font-text);
+  background: #E6E6EA;
+  color: #1d1d1f;
+  overflow: hidden;
+  -webkit-font-smoothing: antialiased;
+  font-feature-settings: "palt" 0;
+}
+body.stage.stage-dark { background: #161618; color: #e8e8ea; }
+
+.stage-grid { display: grid; grid-template-columns: 1fr minmax(320px, 400px); height: 100vh; }
+.stage-grid.no-panel { grid-template-columns: 1fr; }
+.stage-center { position: relative; display: grid; place-items: center; overflow: hidden; }
+.phone-scaler { transform-origin: center center; }
+
+/* ---- 端末 ---- */
+.device {
+  position: relative;
+  width: 428px; height: 900px;
+  border-radius: 70px;
+  padding: 13px;
+  background: #0b0b0c;
+  /* 外周のチタンの縁（色相は変えない。明るさだけ） */
+  box-shadow:
+    0 0 0 1.5px #8e8e93,
+    0 0 0 3px #3a3a3c,
+    0 0 0 3.6px #c7c7cc,
+    0 30px 80px rgba(0, 0, 0, 0.22),
+    0 8px 22px rgba(0, 0, 0, 0.16);
+}
+.stage-dark .device { box-shadow: 0 0 0 1.5px #636366, 0 0 0 3px #1c1c1e, 0 0 0 3.6px #48484a, 0 30px 80px rgba(0, 0, 0, 0.6); }
+.device-btn { position: absolute; width: 4px; background: #3a3a3c; border-radius: 2px; }
+.device-btn.action { left: -6px; top: 150px; height: 30px; }
+.device-btn.vol-up { left: -6px; top: 210px; height: 58px; }
+.device-btn.vol-down { left: -6px; top: 280px; height: 58px; }
+.device-btn.power { right: -6px; top: 236px; height: 90px; }
+.device-btn.camera-ctl { right: -6px; top: 520px; height: 64px; border-radius: 3px; }
+
+.phone {
+  position: relative;
+  width: 402px; height: 874px;
+  border-radius: 57px;
+  overflow: hidden;
+  background: var(--bg-base);
+  color: var(--label-primary);
+  font-family: var(--font-text);
+  font-size: var(--type-body);
+  line-height: var(--lh-body);
+  isolation: isolate;
+  user-select: none;
+  -webkit-user-select: none;
+  contain: layout paint;
+}
+.phone ::selection { background: color-mix(in srgb, var(--accent) 30%, transparent); }
+
+/* 状態バー */
+.statusbar {
+  position: absolute; inset: 0 0 auto 0; height: 54px; z-index: 900;
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 0 34px 0 52px;
+  color: var(--status-fg);
+  pointer-events: none;
+  transition: color var(--dur-fade-standard) var(--ease-fade-standard);
+}
+.statusbar.on-media { color: #fff; }
+.statusbar .sb-time { font-family: var(--font-display); font-weight: var(--w-semibold); font-size: 17px; letter-spacing: -0.2px; font-variant-numeric: tabular-nums; padding-top: 2px; }
+.statusbar .sb-right { display: flex; gap: 6px; align-items: center; padding-top: 2px; }
+.statusbar svg { display: block; }
+.statusbar .sb-rec { position: absolute; left: 30px; top: 15px; height: 24px; padding: 0 10px; border-radius: var(--radius-full); background: var(--state-recording); color: #fff; font-size: 15px; font-weight: var(--w-semibold); display: none; align-items: center; gap: 4px; font-variant-numeric: tabular-nums; }
+.dynamic-island {
+  position: absolute; top: 11px; left: 50%; width: 126px; height: 37px; margin-left: -63px;
+  background: #000; border-radius: var(--radius-full); z-index: 950;
+  transition: width var(--dur-spring-standard) var(--ease-spring-standard), margin-left var(--dur-spring-standard) var(--ease-spring-standard), height var(--dur-spring-standard) var(--ease-spring-standard);
+  display: flex; align-items: center; justify-content: space-between; padding: 0 14px; color: #fff; overflow: hidden;
+}
+.dynamic-island::after { /* 前カメラのレンズ */
+  content: ""; position: absolute; right: 22px; top: 12px; width: 13px; height: 13px; border-radius: 50%;
+  background: radial-gradient(circle at 40% 40%, #2a2f3a 0 30%, #0e1014 60%); box-shadow: inset 0 0 0 1px #15171c;
+}
+.dynamic-island.expanded { width: 230px; margin-left: -115px; }
+.dynamic-island .di-left, .dynamic-island .di-right { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: var(--w-semibold); font-variant-numeric: tabular-nums; opacity: 0; transition: opacity var(--dur-fade-fast); }
+.dynamic-island.expanded .di-left, .dynamic-island.expanded .di-right { opacity: 1; }
+.dynamic-island .di-right { margin-right: 22px; }
+.home-indicator {
+  position: absolute; bottom: 8px; left: 50%; width: 139px; height: 5px; margin-left: -69.5px; border-radius: 3px;
+  background: var(--label-primary); z-index: 900; pointer-events: none; opacity: 0.9;
+  transition: background var(--dur-fade-standard);
+}
+.home-indicator.on-media { background: #fff; }
+
+/* 画面の層 */
+.phone-layer { position: absolute; inset: 0; }
+.phone-layer.app-layer { z-index: 10; }
+.phone-layer.launcher-layer { z-index: 5; }
+.phone-layer.overlay-layer { z-index: 800; pointer-events: none; }
+.phone-layer.overlay-layer > * { pointer-events: auto; }
+.phone-layer.mode-layer { z-index: 850; pointer-events: none; }
+.phone-layer.finger-layer { z-index: 990; pointer-events: none; }
+
+/* アプリを開く・閉じる（アイコンの場所から拡大。OS 標準の zoom に近い動き） */
+.app-window { position: absolute; inset: 0; background: var(--bg-base); border-radius: 57px; overflow: hidden; transform-origin: var(--ox, 50%) var(--oy, 50%); }
+.app-window.opening { animation: app-open var(--dur-emphasized) var(--ease-emphasized) both; }
+.app-window.closing { animation: app-close 300ms var(--ease-accelerate) both; }
+@keyframes app-open { from { transform: scale(0.16); opacity: 0; border-radius: 40px; } 40% { opacity: 1; } to { transform: scale(1); opacity: 1; } }
+@keyframes app-close { from { transform: scale(1); opacity: 1; } to { transform: scale(0.16); opacity: 0; } }
+
+/* 指の丸（台本の操作の跡） */
+.finger { position: absolute; width: 44px; height: 44px; margin: -22px 0 0 -22px; border-radius: 50%; background: rgba(255, 255, 255, 0.34); border: 1.5px solid rgba(255, 255, 255, 0.9); box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.18), 0 2px 8px rgba(0, 0, 0, 0.2); transition: transform 120ms ease, opacity 200ms ease; opacity: 0; }
+.finger.down { transform: scale(0.82); opacity: 1; }
+.finger.up { transform: scale(1.25); opacity: 0; transition: transform 380ms ease, opacity 380ms ease; }
+.finger.visible { opacity: 1; }
+.finger-trail { position: absolute; inset: 0; width: 100%; height: 100%; }
+.finger-trail path { fill: none; stroke: rgba(255, 255, 255, 0.85); stroke-width: 5; stroke-linecap: round; filter: drop-shadow(0 0 1px rgba(0, 0, 0, 0.35)); }
+
+/* 字幕（台本の発話）: 端末の外、下に出す */
+.caption-strip { position: absolute; left: 50%; bottom: 26px; transform: translateX(-50%); max-width: min(560px, 90%); padding: 10px 18px; border-radius: 14px; background: rgba(28, 28, 30, 0.86); color: #fff; font-size: 17px; line-height: 24px; text-align: left; opacity: 0; transition: opacity 200ms ease; pointer-events: none; display: flex; gap: 10px; align-items: flex-start; }
+.caption-strip.show { opacity: 1; }
+.caption-strip .who { color: #a1a1aa; font-size: 13px; padding-top: 2px; white-space: nowrap; }
+
+/* 振動の印（端末の縁が少し揺れる） */
+.device.haptic { animation: haptic-buzz 120ms linear 1; }
+@keyframes haptic-buzz { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-0.6px); } 75% { transform: translateX(0.6px); } }
+
+/* ---- 解説パネル ---- */
+.panel { border-left: 1px solid rgba(0, 0, 0, 0.08); background: #F7F7F8; overflow: auto; padding: 22px 22px 40px; font-size: 14px; line-height: 21px; }
+.stage-dark .panel { background: #1c1c1e; border-color: rgba(255, 255, 255, 0.06); }
+.panel h1 { font-size: 13px; font-weight: 600; color: #6e6e76; margin: 0 0 4px; letter-spacing: 0.02em; }
+.panel h2 { font-size: 20px; line-height: 26px; margin: 0 0 6px; font-weight: 700; }
+.panel h3 { font-size: 12px; font-weight: 600; color: #6e6e76; margin: 22px 0 8px; }
+.panel p { margin: 0 0 8px; color: #3a3a3c; }
+.stage-dark .panel p { color: #c7c7cc; }
+.panel .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.panel button, .panel select, .panel input { font: inherit; font-size: 13px; border-radius: 8px; border: 1px solid rgba(0, 0, 0, 0.14); background: #fff; color: inherit; padding: 6px 10px; cursor: pointer; }
+.stage-dark .panel button, .stage-dark .panel select, .stage-dark .panel input { background: #2c2c2e; border-color: rgba(255, 255, 255, 0.12); }
+.panel input[type=text] { cursor: text; flex: 1; min-width: 0; }
+.panel .log { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 12px; line-height: 18px; background: #fff; border-radius: 10px; padding: 8px 10px; max-height: 260px; overflow: auto; border: 1px solid rgba(0, 0, 0, 0.06); }
+.stage-dark .panel .log { background: #111; border-color: rgba(255, 255, 255, 0.06); }
+.panel .log div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.panel .log .t { color: #8a8a93; display: inline-block; width: 46px; }
+.panel .log .k-speak { color: #0a63d6; } .panel .log .k-haptic { color: #8a6100; } .panel .log .k-sound { color: #1e7b34; } .panel .log .k-warn { color: #c9252d; }
+.stage-dark .panel .log .k-speak { color: #5aa2ff; } .stage-dark .panel .log .k-haptic { color: #ffcc33; } .stage-dark .panel .log .k-sound { color: #5dd37a; }
+.panel .kv { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; font-size: 13px; }
+.panel .kv dt { color: #6e6e76; } .panel .kv dd { margin: 0; font-variant-numeric: tabular-nums; }
+.panel .errors { color: #c9252d; font-size: 13px; }
+.panel code { font-family: ui-monospace, Consolas, monospace; font-size: 12px; }

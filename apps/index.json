@@ -1,0 +1,15 @@
+{
+  "about": "ランチャーに並ぶ小アプリ。definition はモックの根（mock/）からの道。/spec/ は ../spec を指す。status: ready | building | failed。definition の無い物は並びの見本（押すと説明だけ出る）",
+  "apps": [
+    { "id": "pose_fitness", "definition": "/spec/examples/04-pose-fitness.yaml", "status": "ready", "new": true },
+    { "id": "journal", "definition": "/spec/examples/06-journal.yaml", "status": "ready" },
+    { "id": "walk_log", "name": "散歩ログ", "icon": "figure.walk", "accent": "teal", "status": "ready", "about": "歩いた道と距離を地図に残す（ペルソナ 03）" },
+    { "id": "town_map", "name": "近所の地図", "icon": "map", "accent": "blue", "status": "ready", "about": "行きたい店や場所に印を付けて探す（ペルソナ 02）" },
+    { "id": "photo_fix", "name": "写真の手直し", "icon": "photo", "accent": "pink", "status": "ready", "about": "明るさと傾きを直して書き出す（ペルソナ 05）" },
+    { "id": "lens", "name": "見て調べる", "icon": "camera.viewfinder", "accent": "cyan", "status": "ready", "about": "映した物の名前を調べて記録する（ペルソナ 07）" },
+    { "id": "sound_id", "name": "鳥の声", "icon": "waveform", "accent": "indigo", "status": "ready", "about": "聞こえた鳥の声を聞き分けて記録する（ペルソナ 08）" },
+    { "id": "home_ctl", "name": "家の明かり", "icon": "lightbulb", "accent": "yellow", "status": "ready", "about": "部屋ごとの明かりとエアコンを操作する（ペルソナ 10）" },
+    { "id": "meal_log", "name": "食事記録", "icon": "fork.knife", "accent": "green", "status": "building", "stage": 2,
+      "question": { "text": "通知は要りますか？", "choices": ["昼と夜だけ", "要らない"] } }
+  ]
+}

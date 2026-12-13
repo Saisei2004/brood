@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>scene preview</title>
+<style>
+  body { margin: 0; background: #111; color: #ddd; font: 13px system-ui, sans-serif; display: flex; gap: 16px; padding: 12px; }
+  .stage { position: relative; width: 402px; height: 874px; border-radius: 28px; overflow: hidden; background: #000; flex: none; }
+  .stage canvas, .stage svg { position: absolute; inset: 0; width: 402px; height: 874px; }
+  .panel { display: flex; flex-direction: column; gap: 8px; min-width: 260px; }
+  input[type=range] { width: 260px; }
+  label { display: flex; gap: 6px; align-items: center; }
+  #info { white-space: pre; font: 12px ui-monospace, monospace; color: #9ab; }
+</style>
+</head>
+<body>
+<div class="stage" id="stage">
+  <canvas id="cv"></canvas>
+  <svg id="sk" viewBox="0 0 402 874"></svg>
+</div>
+<div class="panel">
+  <label>シーン
+    <select id="mode"><option value="pose">人物（スクワット）</option><option value="room">部屋だけ</option><option value="food">料理</option></select>
+  </label>
+  <label>時刻 <input id="t" type="range" min="0" max="40" step="0.0333" value="6"> <span id="tv"></span></label>
+  <label><input id="play" type="checkbox"> 再生</label>
+  <label><input id="skel" type="checkbox" checked> 骨格を重ねる</label>
+  <label><input id="mirror" type="checkbox"> 鏡像（前カメラ）</label>
+  <label>暗さ <input id="dim" type="range" min="0" max="1" step="0.05" value="0"></label>
+  <div id="info"></div>
+</div>
+<script type="module">
+import { generateSquatFixture, sampleFixture, KEYPOINTS } from '../src/sim/fixtures/squat.js';
+import { drawPoseScene, drawFoodScene, drawRoomOnly } from '../src/render/scene.js';
+
+const W = 402, H = 874;
+const dpr = Number(new URLSearchParams(location.search).get('dpr')) || window.devicePixelRatio || 1;
+const cv = document.getElementById('cv');
+cv.width = W * dpr; cv.height = H * dpr;
+const ctx = cv.getContext('2d');
+const fx = generateSquatFixture({ seed: 7, fps: 30 });
+const $ = (id) => document.getElementById(id);
+const BONES = [['l_shoulder','l_elbow'],['l_elbow','l_wrist'],['l_shoulder','l_hip'],['l_hip','l_knee'],['l_knee','l_ankle'],
+  ['r_shoulder','r_elbow'],['r_elbow','r_wrist'],['r_shoulder','r_hip'],['r_hip','r_knee'],['r_knee','r_ankle'],['l_shoulder','r_shoulder'],['l_hip','r_hip'],
+  ['nose','l_eye'],['l_eye','l_ear'],['nose','r_eye'],['r_eye','r_ear']];
+let times = [];
+
+function render() {
+  const t = Number($('t').value);
+  const mode = $('mode').value, mirror = $('mirror').checked, dim = Number($('dim').value);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const t0 = performance.now();
+  let fr = null;
+  if (mode === 'pose') {
+    fr = sampleFixture(fx, t);
+    drawPoseScene(ctx, { width: W, height: H, person: fr.people[0].kp, t, mirror, dim });
+  } else if (mode === 'room') drawRoomOnly(ctx, { width: W, height: H, mirror, dim });
+  else drawFoodScene(ctx, { width: W, height: H, t });
+  if (window.__flush) ctx.getImageData(0, 0, 1, 1);
+  const dt = performance.now() - t0;
+  times.push(dt); if (times.length > 60) times.shift();
+  $('tv').textContent = t.toFixed(2) + ' s';
+  const sk = $('sk');
+  let s = '';
+  if (fr && $('skel').checked) {
+    const kp = fr.people[0].kp;
+    const X = (p) => (mirror ? 1 - p.x : p.x) * W, Y = (p) => p.y * H;
+    for (const [a, b] of BONES) {
+      const A = kp[a], B = kp[b];
+      s += `<line x1="${X(A)}" y1="${Y(A)}" x2="${X(B)}" y2="${Y(B)}" stroke="${a.startsWith('r_') ? '#ff9a3c' : '#4cf2c4'}" stroke-width="2" stroke-opacity="${Math.min(A.c, B.c)}"/>`;
+    }
+    for (const k of KEYPOINTS) { const p = kp[k]; s += `<circle cx="${X(p)}" cy="${Y(p)}" r="3.5" fill="${k.startsWith('r_') ? '#ff9a3c' : '#4cf2c4'}" fill-opacity="${p.c}"/>`; }
+  }
+  sk.innerHTML = s;
+  const rep = fx.labels.reps.find((r) => t >= r.t_start && t < r.t_end);
+  $('info').textContent = `描画 ${dt.toFixed(2)} ms（直近平均 ${(times.reduce((a, b) => a + b, 0) / times.length).toFixed(2)} ms）\ndpr ${dpr}\ncount ${fx.labels.count} / reps ${fx.labels.reps.length}\n` +
+    (rep ? `回 ${fx.labels.reps.indexOf(rep) + 1}: ${rep.depth}${rep.knee_forward ? ' 膝が前' : ''} counted=${rep.counted}` : '');
+}
+for (const id of ['t', 'mode', 'mirror', 'dim', 'skel']) $(id).addEventListener('input', render);
+let last = performance.now();
+function loop(now) {
+  if ($('play').checked) {
+    let t = Number($('t').value) + (now - last) / 1000;
+    if (t > 40) t = 0;
+    $('t').value = t; render();
+  }
+  last = now; requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+render();
+window.__scene = {
+  set(opts) { for (const [k, v] of Object.entries(opts)) { const el = $(k); if (el.type === 'checkbox') el.checked = v; else el.value = v; } render(); return true; },
+  bench(n = 60, t0 = 8) {
+    const ts = [];
+    for (let i = 0; i < n; i++) { $('t').value = t0 + i / 30; render(); ts.push(times[times.length - 1]); }
+    ts.sort((a, b) => a - b); return { median: ts[n >> 1], p90: ts[Math.floor(n * 0.9)], max: ts[n - 1] };
+  },
+  labels: fx.labels,
+};
+</script>
+</body>
+</html>

@@ -1,0 +1,10 @@
+{
+  "about": "共有パック（読み取り専用）: ひび帳のテンプレートの初期値（personas/06 の S1-7「templates に既定 3 行」）。",
+  "tables": {
+    "templates": [
+      { "name": "夜の振り返り", "body": "## 今日あったこと\n\n## よかったこと\n\n## 明日やること\n", "default_tags": ["振り返り"] },
+      { "name": "朝のひとこと", "body": "## 今日の予定\n\n## 気分\n", "default_tags": [] },
+      { "name": "読んだ本", "body": "## 題名と著者\n\n## 心に残った所\n", "default_tags": ["本"] }
+    ]
+  }
+}

@@ -1,0 +1,109 @@
+// ランチャー（§6.1〜6.4）: 4 列の格子、検索、「作る」、長押しメニュー、作成中の表示、新しい印。
+import { h, icon, pressable, svg } from '../ui/dom.js';
+import { searchField, button, chips, stepsList } from '../ui/kit.js';
+import { openMenu, openSheet, openDialog } from '../ui/overlays.js';
+import { ACCENTS } from './accents.js';
+
+const STAGES = ['理解', '組み立て', '検査', '配置'];
+
+/**
+ * @param o.apps [{id, name, icon, accent, status, stage, new, about, question, records}]
+ * @param o.onOpen (app, iconEl) => void
+ * @param o.onEdit / onRecord / onDelete (app)
+ */
+export function createLauncher(host, overlay, o) {
+  const el = h('div', { class: 'launcher' });
+  const grid = h('div', { class: 'l-grid', role: 'list' });
+  let query = '';
+  const search = searchField({ placeholder: '小アプリを検索', onInput: (v) => { query = v; draw(); } });
+  search.classList.add('l-search');
+  const make = h('button', { class: 'l-make', 'aria-label': '新しい小アプリを作る' }, icon('plus'), h('span', {}, '作る'));
+  pressable(make, () => o.onMake?.());
+  el.append(h('div', { class: 'l-top' }, search, make), grid);
+  host.append(el);
+
+  function draw() {
+    grid.replaceChildren();
+    const q = query.trim();
+    const list = o.apps.filter((a) => !q || a.name.includes(q) || (a.about || '').includes(q));
+    for (const a of list) grid.append(tile(a));
+    if (!list.length) grid.append(h('div', { class: 'l-empty' }, `「${q}」に合う小アプリはありません`));
+  }
+
+  function tile(a) {
+    const building = a.status === 'building', failed = a.status === 'failed';
+    const ic = appIcon(a, { building });
+    const wrap = h('div', { class: 'l-icon-wrap' }, ic);
+    if (building) wrap.append(stageRing(a.stage ?? 0));
+    if (a.new && !building) wrap.append(h('i', { class: 'l-new', 'aria-label': '新しい' }));
+    if (failed) wrap.append(h('i', { class: 'l-fail' }, '!'));
+    const label = h('span', { class: 'l-name' }, building ? '作成中' : a.name);
+    const t = h('button', { class: `l-app ${building ? 'building' : ''}`, role: 'listitem', 'aria-label': building ? `${a.name}、作成中、${STAGES[a.stage ?? 0]}の段階` : a.name, dataset: { app: a.id } }, wrap, label);
+    pressable(t, () => {
+      if (building) return buildingSheet(a);
+      if (a.new) { a.new = false; draw(); }
+      o.onOpen(a, ic);
+    }, { longPress: () => menu(a, t) });
+    return t;
+  }
+
+  function menu(a, t) {
+    const r = t.getBoundingClientRect(), pr = overlay.getBoundingClientRect();
+    const k = pr.width / overlay.clientWidth;
+    const x = (r.left - pr.left) / k, y = (r.bottom - pr.top) / k + 6;
+    t.classList.add('lifted');
+    const m = openMenu(overlay, {
+      x, y, head: a.status === 'building' ? '作成中' : `${a.lastUsed || '最後に使ったのは今日'}・記録 ${a.records ?? 0} 件`,
+      items: [
+        { label: '説明', icon: 'info.circle', onTap: () => aboutSheet(a) },
+        { label: '直す', icon: 'wrench', onTap: () => o.onEdit?.(a) },
+        { label: '録画して試す', icon: 'record.circle', onTap: () => o.onRecord?.(a) },
+        'sep',
+        { label: '削除', icon: 'trash', destructive: true, onTap: () => openDialog(overlay, { title: `${a.name}とその記録 ${a.records ?? 0} 件を削除しますか？`, message: 'PC に控えがあるので、PC から取り戻せます。', buttons: [{ label: 'キャンセル', role: 'cancel' }, { label: '削除', role: 'destructive', onTap: () => o.onDelete?.(a) }] }) },
+      ],
+    });
+    setTimeout(() => t.classList.remove('lifted'), 200);
+    return m;
+  }
+
+  function aboutSheet(a) {
+    const perms = (a.def?.meta?.permissions || []).map((p) => (typeof p === 'string' ? { kind: p } : p));
+    const body = h('div', { class: 'about' },
+      h('div', { class: 'about-head' }, appIcon(a, {}), h('div', {}, h('div', { class: 'about-name' }, a.name), h('div', { class: 'about-sub' }, a.def ? `版 ${a.def.meta?.version ?? 1}・画面 ${Object.keys(a.def.screens || {}).length}・部品 ${Object.keys(a.def.nodes || {}).length}` : '見本（定義は未収録）'))),
+      h('p', { class: 'para', style: { padding: '0', marginTop: 'var(--space-4)' } }, a.about || a.def?.meta?.description || ''),
+      perms.length ? h('div', { class: 'about-perms' }, h('div', { class: 'section-h', style: { padding: '0 0 var(--space-3)' } }, '使う権限'), ...perms.map((p) => h('div', { class: 'about-perm' }, h('b', {}, PERM[p.kind] || p.kind), p.reason ? h('span', {}, p.reason) : null))) : null);
+    openSheet(overlay, { title: '説明', titleCenter: true, content: body, detents: ['mid', 'high'] });
+  }
+
+  function buildingSheet(a) {
+    const cur = a.stage ?? 0;
+    const q = a.question;
+    const body = h('div', { style: { padding: '0 0 var(--space-5)' } },
+      h('div', { class: 'about-head', style: { padding: '0 var(--gutter)' } }, appIcon(a, { building: true }), h('div', {}, h('div', { class: 'about-name' }, a.name), h('div', { class: 'about-sub' }, `${STAGES[cur]}の段階です。ふつう 1〜2 分かかります`))),
+      h('div', { style: { marginTop: 'var(--space-5)' } }, stepsList(STAGES.map((s) => ({ label: s })), cur)),
+      q ? h('div', { class: 'ask' }, h('div', { class: 'ask-q' }, h('span', { class: 'ask-who' }, 'AI からの質問'), q.text), chips(q.choices, { kind: 'suggestion', onChange: (v) => { a.answer = v[0]; } })) : null);
+    openSheet(overlay, { title: '作成中', titleCenter: true, content: body, detents: ['mid', 'high'] });
+  }
+
+  draw();
+  return { el, redraw: draw, tileFor: (id) => grid.querySelector(`[data-app="${id}"]`) };
+}
+
+const PERM = { camera: 'カメラ', microphone: 'マイク', speech: '音声認識', health_write: 'ヘルスケア', notifications: '通知', location: '位置情報', photos: '写真' };
+
+/** アイコン（§6.2）: アクセント色の地（縦に明度 8% だけ違う）＋白い記号（56%）。ダークは地 #1C1C1E＋記号がアクセント */
+export function appIcon(a, { building = false, size = 60 } = {}) {
+  const acc = ACCENTS[a.accent] || ACCENTS.gray;
+  const el = h('span', { class: `app-icon ${building ? 'building' : ''}`, style: { '--ai-l': acc[0], '--ai-d': acc[1], width: `${size}px`, height: `${size}px` }, 'aria-hidden': 'true' }, icon(a.icon, { stroke: 2.1 }));
+  return el;
+}
+
+/** 作成中の輪: 4 段の区切り（割合ではない） */
+function stageRing(stage) {
+  const s = svg('svg', { class: 'l-ring', viewBox: '0 0 72 72', width: 72, height: 72 });
+  const r = 33, c = 2 * Math.PI * r, gap = 6, seg = c / 4 - gap;
+  for (let i = 0; i < 4; i++) {
+    s.append(svg('circle', { cx: 36, cy: 36, r, fill: 'none', 'stroke-width': 3.5, 'stroke-linecap': 'round', stroke: i <= stage ? 'var(--l-ring-on)' : 'var(--l-ring-off)', 'stroke-dasharray': `${seg} ${c - seg}`, 'stroke-dashoffset': -(i * (c / 4) + gap / 2), transform: 'rotate(-90 36 36)' }));
+  }
+  return s;
+}

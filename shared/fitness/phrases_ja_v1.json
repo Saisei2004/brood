@@ -1,0 +1,8 @@
+{
+  "phrases": {
+    "set_summary": "${sets.set.reps}回でした",
+    "too_dark": "暗くて体が見えにくいです",
+    "rest": "休憩です",
+    "next": "次は${sets.next_label}です"
+  }
+}

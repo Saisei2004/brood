@@ -1,0 +1,32 @@
+{
+  "about": "04 姿勢フィットネス: ランチャー → 起動 → メニュー選択 → 準備 → 実施（回数・声の字幕・フォーム指摘）→ セット結果",
+  "steps": [
+    {"note": "ランチャー。4 列の格子、上に検索と「作る」。食事記録は作成中（4 段の輪）"},
+    {"wait": 900},
+    {"shot": "01-launcher"},
+    {"tap": "launcher.icon:pose_fitness", "note": "姿勢フィットネスを開く"},
+    {"wait": 900},
+    {"shot": "02-home"},
+    {"tap": "text:脚の基本", "note": "メニュー「脚の基本」を選ぶ → 準備（カメラ）"},
+    {"until": "screen == session"},
+    {"wait": 700},
+    {"until": "sets.state == 'ready'"},
+    {"shot": "03-prep"},
+    {"until": "sets.state == 'countdown'", "note": "全身が枠に 1 秒入ると秒読みが始まる（手が届かない距離のため）"},
+    {"wait": 1300},
+    {"shot": "04-countdown"},
+    {"until": "sets.state == 'active'", "timeout": 30000},
+    {"note": "実施中。回数は右上、深さは右端の目盛り。数えた数はアプリの声（字幕）"},
+    {"until": "counter.count >= 3", "timeout": 30000},
+    {"shot": "05-active"},
+    {"until": "cue.current != null", "timeout": 30000, "note": "浅いしゃがみ → 「もう少し深く」の指摘"},
+    {"wait": 250},
+    {"shot": "06-cue"},
+    {"until": "form.joint_status.knee == 'fix' && counter.depth > 0.75", "timeout": 30000, "note": "膝が前に出た回 → 膝に「!」の印と指摘の帯"},
+    {"wait": 200},
+    {"shot": "07-knee"},
+    {"until": "screen == set_summary", "timeout": 40000, "note": "12 回でセット終了 → 結果"},
+    {"wait": 900},
+    {"shot": "08-summary"}
+  ]
+}

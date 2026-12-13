@@ -1,0 +1,8 @@
+{
+  "about": "06 ひび帳が開くこと（未実装の部品は代わりの札で動く）",
+  "steps": [
+    {"tap": "launcher.icon:journal"},
+    {"wait": 1000},
+    {"shot": "31-journal"}
+  ]
+}

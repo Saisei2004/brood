@@ -1,0 +1,170 @@
+/* デザイントークン（DESIGN-SYSTEM.md §2 が正本）。部品はここの変数だけを使う。
+   ライト/ダークは .phone[data-theme] で切り替える。アクセントは .phone[data-accent]。 */
+
+:root {
+  /* §2.2 書体。iOS はシステム（SF Pro＋ヒラギノ）。Web では Inter＋Noto Sans JP で近似 */
+  --font-text: -apple-system, "SF Pro Text", "Inter", "Noto Sans JP", "Hiragino Sans", system-ui, sans-serif;
+  --font-display: -apple-system, "SF Pro Display", "Inter", "Noto Sans JP", "Hiragino Sans", system-ui, sans-serif;
+  --font-rounded: "SF Pro Rounded", ui-rounded, "Nunito", "Inter", "Noto Sans JP", sans-serif;
+  --w-regular: 400;
+  --w-semibold: 600;
+  --w-bold: 700;
+
+  /* §2.2.2 文字の段（大きさ / 行の高さ） */
+  --type-metric-xl: 76px; --lh-metric-xl: 80px;
+  --type-metric-l: 48px;  --lh-metric-l: 52px;
+  --type-metric-m: 28px;  --lh-metric-m: 32px;
+  --type-display: 34px;   --lh-display: 41px;
+  --type-title1: 28px;    --lh-title1: 34px;
+  --type-title2: 22px;    --lh-title2: 28px;
+  --type-title3: 20px;    --lh-title3: 25px;
+  --type-headline: 17px;  --lh-headline: 22px;
+  --type-body: 17px;      --lh-body: 22px;  --lh-body-para: 26px;
+  --type-callout: 16px;   --lh-callout: 21px;
+  --type-subhead: 15px;   --lh-subhead: 20px;
+  --type-footnote: 13px;  --lh-footnote: 18px;
+  --type-caption: 12px;   --lh-caption: 16px;
+  --type-caption2: 11px;  /* 数字・英字だけ（グラフの目盛り） */
+  --type-label: 17px;     --lh-label: 22px;
+
+  /* §2.3 間隔 */
+  --space-0: 0px; --space-1: 2px; --space-2: 4px; --space-3: 8px; --space-4: 12px;
+  --space-5: 16px; --space-6: 20px; --space-7: 24px; --space-8: 32px; --space-9: 48px; --space-10: 64px;
+
+  /* §2.4 角丸 */
+  --radius-xs: 4px; --radius-s: 8px; --radius-m: 12px; --radius-l: 20px; --radius-xl: 28px; --radius-full: 999px;
+
+  /* §2.6 動き。ばねは linear() で近似（spring(duration, bounce)） */
+  --ease-spring-standard: linear(0, 0.0618, 0.2138, 0.3952, 0.5638, 0.7008, 0.8034, 0.8762, 0.9248, 0.9558, 0.9748, 0.9862, 0.9928, 0.9964, 0.9984, 1);
+  --dur-spring-standard: 350ms;
+  --ease-spring-snappy: linear(0, 0.1407, 0.4122, 0.6650, 0.8471, 0.9573, 1.0144, 1.0365, 1.0384, 1.0306, 1.0198, 1.0101, 1.0032, 0.9993, 0.9978, 1);
+  --dur-spring-snappy: 250ms;
+  --ease-spring-expressive: linear(0, 0.0784, 0.2774, 0.5196, 0.7476, 0.9283, 1.0484, 1.1083, 1.1176, 1.0919, 1.0490, 1.0047, 0.9707, 0.9531, 0.9520, 0.9625, 0.9780, 0.9921, 1.0016, 1.0055, 1.0050, 1);
+  --dur-spring-expressive: 500ms;
+  --ease-fade-fast: cubic-bezier(0, 0, 0.58, 1);       --dur-fade-fast: 150ms;
+  --ease-fade-standard: cubic-bezier(0.42, 0, 0.58, 1); --dur-fade-standard: 250ms;
+  --ease-emphasized: cubic-bezier(0.2, 0, 0, 1);        --dur-emphasized: 450ms;
+  --ease-decelerate: cubic-bezier(0.05, 0.7, 0.1, 1);   --dur-decelerate: 300ms;
+  --ease-accelerate: cubic-bezier(0.3, 0, 0.8, 0.15);   --dur-accelerate: 200ms;
+
+  /* §2.1.4 カメラの重ね描き（ライト/ダーク共通） */
+  --overlay-primary: #FFFFFF;
+  --overlay-good: #4ADE80;
+  --overlay-fix: #FFB340;
+  --overlay-outline: rgba(0, 0, 0, 0.5);
+  --media-overlay-text: #FFFFFF;
+
+  /* §6.5 修正モードの色（アクセントとは別の固定色） */
+  --mode-edit-light: #4A5059;
+  --mode-edit-dark: #B8BEC7;
+}
+
+/* ---- §2.1.2 中立色と状態色（ライト） ---- */
+.phone, .theme-light {
+  color-scheme: light;
+  --bg-base: #FFFFFF;
+  --bg-grouped: #F2F2F7;
+  --surface-card: #F2F2F7;          /* 地が base のとき */
+  --surface-card-on-grouped: #FFFFFF;
+  --surface-raised: #FFFFFF;
+  --label-primary: #000000;
+  --label-secondary: #5C5C66;
+  --label-tertiary: #8A8A93;
+  --separator: #C6C6C8;
+  --outline: #8A8A93;
+  --state-success: #1E7B34;
+  --state-warning: #A15C00;
+  --state-danger: #C9252D;
+  --state-info: #0A63D6;
+  --state-recording: #E5252A;
+  --scrim: rgba(0, 0, 0, 0.40);
+  --press-tint: rgba(0, 0, 0, 0.08);
+  --fill-quiet: rgba(120, 120, 128, 0.12);   /* 押せる物の淡い地（iOS の quaternarySystemFill 相当） */
+  --fill-quiet-2: rgba(120, 120, 128, 0.20);
+  --skeleton: rgba(120, 120, 128, 0.14);
+  --mode-edit: var(--mode-edit-light);
+  --series-1: #2F6BDB; --series-2: #E07A10; --series-3: #16938A; --series-4: #8E4FD6; --series-5: #D6457E; --series-6: #A8860C;
+  /* Liquid Glass（操作の層だけ。§2.5） */
+  --glass-fill: rgba(255, 255, 255, 0.58);
+  --glass-fill-clear: rgba(255, 255, 255, 0.16);
+  --glass-edge: rgba(255, 255, 255, 0.85);
+  --glass-edge-low: rgba(255, 255, 255, 0.30);
+  --glass-hairline: rgba(0, 0, 0, 0.06);
+  --glass-shadow: 0 8px 28px rgba(0, 0, 0, 0.10), 0 1px 3px rgba(0, 0, 0, 0.06);
+  --glass-label: #000000;
+  --glass-select: rgba(0, 0, 0, 0.07);
+  --result-shadow: 0 4px 16px rgba(0, 0, 0, 0.18);
+  --status-fg: #000000;
+}
+
+/* ---- ダーク ---- */
+.phone[data-theme="dark"], .theme-dark {
+  color-scheme: dark;
+  --bg-base: #000000;
+  --bg-grouped: #000000;
+  --surface-card: #1C1C1E;
+  --surface-card-on-grouped: #1C1C1E;
+  --surface-raised: #2C2C2E;
+  --label-primary: #FFFFFF;
+  --label-secondary: #A1A1AA;
+  --label-tertiary: #6E6E76;
+  --separator: #38383A;
+  --outline: #8E8E93;
+  --state-success: #4ADE80;
+  --state-warning: #FFB340;
+  --state-danger: #FF6B6B;
+  --state-info: #5AA2FF;
+  --state-recording: #FF453A;
+  --scrim: rgba(0, 0, 0, 0.60);
+  --press-tint: rgba(255, 255, 255, 0.08);
+  --fill-quiet: rgba(118, 118, 128, 0.24);
+  --fill-quiet-2: rgba(118, 118, 128, 0.34);
+  --skeleton: rgba(118, 118, 128, 0.26);
+  --mode-edit: var(--mode-edit-dark);
+  --series-1: #6E9BFF; --series-2: #FFA24D; --series-3: #4CC9BE; --series-4: #B98AF5; --series-5: #FF85B0; --series-6: #D8B840;
+  --glass-fill: rgba(40, 40, 44, 0.55);
+  --glass-fill-clear: rgba(20, 20, 22, 0.18);
+  --glass-edge: rgba(255, 255, 255, 0.22);
+  --glass-edge-low: rgba(255, 255, 255, 0.06);
+  --glass-hairline: rgba(255, 255, 255, 0.08);
+  --glass-shadow: 0 8px 28px rgba(0, 0, 0, 0.45), 0 1px 3px rgba(0, 0, 0, 0.3);
+  --glass-label: #FFFFFF;
+  --glass-select: rgba(255, 255, 255, 0.12);
+  --result-shadow: 0 4px 16px rgba(0, 0, 0, 0.18);
+  --status-fg: #FFFFFF;
+}
+
+/* ---- §2.1.3 アクセント色。スキーマの 13 名（iOS のシステム色と同名）を土台の 12 色に対応させる ----
+   red → 朱（純粋な赤は危険・記録中と紛れるため）、yellow → 山吹、gray → 墨。mint は土台で追加した値。 */
+.phone, [data-accent] {
+  --accent: var(--accent-l); --on-accent: #FFFFFF;
+  --accent-container: color-mix(in srgb, var(--accent) 12%, var(--bg-base));
+}
+.phone[data-theme="dark"], .theme-dark[data-accent], .phone[data-theme="dark"] [data-accent] {
+  --accent: var(--accent-d); --on-accent: #000000;
+  --accent-container: color-mix(in srgb, var(--accent) 24%, var(--bg-base));
+}
+[data-accent="blue"]   { --accent-l: #0A63D6; --accent-d: #5AA2FF; }
+[data-accent="indigo"] { --accent-l: #4B4FD1; --accent-d: #8E92FF; }
+[data-accent="purple"] { --accent-l: #8233C2; --accent-d: #C28BF5; }
+[data-accent="pink"]   { --accent-l: #C2185B; --accent-d: #FF7FB0; }
+[data-accent="red"], [data-accent="coral"] { --accent-l: #C2410C; --accent-d: #FF8A5C; }
+[data-accent="orange"] { --accent-l: #B45309; --accent-d: #FFA94D; }
+[data-accent="yellow"], [data-accent="amber"] { --accent-l: #8A6100; --accent-d: #FFCC33; }
+[data-accent="green"]  { --accent-l: #1E7B34; --accent-d: #5DD37A; }
+[data-accent="mint"]   { --accent-l: #0B7558; --accent-d: #4EDCA8; }
+[data-accent="teal"]   { --accent-l: #0F766E; --accent-d: #4FD1C5; }
+[data-accent="cyan"]   { --accent-l: #0369A1; --accent-d: #5CC8FF; }
+[data-accent="brown"]  { --accent-l: #7C5A3A; --accent-d: #D2A679; }
+[data-accent="gray"], [data-accent="graphite"] { --accent-l: #4A5059; --accent-d: #B8BEC7; }
+
+/* 「視差効果を減らす」（§2.6.2）: 位置の動きをフェードに */
+.phone[data-reduce-motion="true"] * {
+  --dur-spring-standard: 150ms; --dur-spring-snappy: 150ms; --dur-spring-expressive: 250ms;
+  --ease-spring-standard: ease; --ease-spring-snappy: ease; --ease-spring-expressive: ease;
+}
+/* 「透明度を下げる」（§2.5.2-6）: ガラスを不透明に */
+.phone[data-reduce-transparency="true"] {
+  --glass-fill: var(--surface-raised);
+  --glass-fill-clear: var(--surface-raised);
+}

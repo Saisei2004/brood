@@ -1,0 +1,270 @@
+// 舞台: 端末を中央に置き、ランチャー・小アプリ・修正/録画モード・台本・解説パネルをまとめる。
+// URL: ?app=<id>（直接開く） &scenario=<名前>（scenarios/<名前>.json を再生） &theme=dark &panel=0 &rec=<録画名> &speed=1
+import '../blocks/index.js';
+import '../blocks/ui/index.js';
+import { Runtime } from '../core/runtime.js';
+import { parseDefinition, setSchema } from '../core/loader.js';
+import { normalizeRec } from '../sim/recording.js';
+import { loadSql, createBrowserPlatform } from '../platform/browser.js';
+import { createPhone } from '../shell/phone.js';
+import { createLauncher } from '../shell/launcher.js';
+import { AppView } from '../app/view.js';
+import '../app/tpl/index.js';
+import { EditMode } from '../modes/edit-mode.js';
+import { RecordMode } from '../modes/record-mode.js';
+import { Director } from './director.js';
+import { h } from '../ui/dom.js';
+import { showToast } from '../ui/overlays.js';
+
+const q = new URLSearchParams(location.search);
+
+class Stage {
+  constructor() {
+    this.theme = q.get('theme') === 'dark' ? 'dark' : 'light';
+    this.speed = Number(q.get('speed') || 1);
+    this.scriptSpeed = Number(q.get('script_speed') || 1);
+    this.view = null; this.app = null;
+    this.logLines = [];
+  }
+
+  async init() {
+    document.body.classList.toggle('stage-dark', this.theme === 'dark');
+    const showPanel = q.get('panel') !== '0';
+    this.center = h('div', { class: 'stage-center' });
+    this.panel = showPanel ? h('aside', { class: 'panel', 'aria-label': '解説' }) : null;
+    this.captionEl = h('div', { class: 'caption-strip', role: 'status', 'aria-live': 'polite' }, h('span', { class: 'who' }), h('span', { class: 'txt' }));
+    document.body.append(h('div', { class: `stage-grid ${showPanel ? '' : 'no-panel'}` }, this.center, this.panel));
+    this.center.append(this.captionEl);
+
+    this.phone = createPhone({ theme: this.theme });
+    this.scaler = h('div', { class: 'phone-scaler' }, this.phone.device);
+    this.center.append(this.scaler);
+    const fit = () => { const k = Math.min(1, (this.center.clientHeight - 90) / 900, (this.center.clientWidth - 40) / 428); this.scaler.style.transform = `scale(${k})`; };
+    addEventListener('resize', fit); fit();
+
+    this.editMode = new EditMode({ phone: this.phone, stage: this });
+    this.recordMode = new RecordMode({ phone: this.phone, stage: this });
+    this.director = new Director(this);
+
+    const [schema, index, SQL] = await Promise.all([
+      fetch('/spec/app-definition.schema.json').then((r) => r.json()),
+      fetch('/apps/index.json').then((r) => r.json()),
+      loadSql(),
+    ]);
+    setSchema(schema);
+    this.SQL = SQL;
+    this.platform = createBrowserPlatform();
+    this.apps = await Promise.all(index.apps.map(async (a) => {
+      if (!a.definition) return { ...a };
+      const text = await fetch(a.definition).then((r) => r.text());
+      const res = parseDefinition(text);
+      const m = res.def?.meta || {};
+      return { ...a, text, def: res.def, valid: res.ok, errors: res.errors, name: a.name || m.name, icon: a.icon || m.icon, accent: a.accent || m.accent, about: a.about || m.description || aboutFrom(res.def) };
+    }));
+    this.launcher = createLauncher(this.phone.layers.launcher, this.phone.layers.overlay, {
+      apps: this.apps,
+      onOpen: (a, iconEl) => this.openApp(a, iconEl),
+      onEdit: async (a) => { await this.openApp(a); this.setMode('edit'); },
+      onRecord: async (a) => { await this.openApp(a); this.setMode('record'); },
+      onDelete: (a) => { this.apps.splice(this.apps.indexOf(a), 1); this.launcher.redraw(); showToast(this.phone.layers.overlay, { text: `${a.name}を削除しました`, iconName: 'trash' }); },
+      onMake: () => showToast(this.phone.layers.overlay, { text: '話して頼む作り方は PC とつながっている時に使えます', iconName: 'info.circle' }),
+    });
+    this.renderPanel();
+    this.loop();
+    this.phone.phone.addEventListener('disabled-reason', (e) => showToast(this.phone.layers.overlay, { text: e.detail, iconName: 'info.circle' }));
+
+    if (q.get('app')) { const a = this.apps.find((x) => x.id === q.get('app')); if (a) await this.openApp(a, null, { instant: true }); }
+    if (q.get('scenario')) {
+      const script = await fetch(`/scenarios/${q.get('scenario')}.json`).then((r) => r.json());
+      this.director.play(script.steps || script);
+    }
+    window.__stage = this;
+    window.__ready = true;
+  }
+
+  // ---------- 小アプリを開く・閉じる ----------
+  async openApp(a, iconEl = null, { instant = false } = {}) {
+    if (!a.def) { this.launcher && showToast(this.phone.layers.overlay, { text: `${a.name}は並びの見本です（定義は未収録）`, iconName: 'info.circle' }); return; }
+    this.closeApp(true);
+    const def = JSON.parse(JSON.stringify(a.def));
+    let replay = null;
+    const recName = q.get('rec') || a.replay || firstRecording(def);
+    if (!this.recIndex) this.recIndex = await fetch('/fixtures/rec/index.json').then((r) => r.json()).catch(() => ({}));
+    if (recName && (recName.startsWith('/') || this.recIndex[def.meta.id]?.includes(recName))) {
+      const url = recName.startsWith('/') ? recName : `/fixtures/rec/${def.meta.id}/${recName}.json`;
+      replay = await fetch(url).then((r) => (r.ok ? r.json() : null)).then((d) => (d ? normalizeRec(d) : null)).catch(() => null);
+    }
+    const rt = new Runtime({ def, SQL: this.SQL, platform: this.platform, replay, startedAt: demoClock() });
+    rt.on('warning', (m) => this.note(m, 'warn'));
+    await rt.init();
+    this.app = a;
+    const win = h('div', { class: 'app-window', 'data-accent': def.meta?.accent || 'blue' });
+    this.phone.phone.dataset.accent = def.meta?.accent || 'blue';
+    if (iconEl && !instant) {
+      const pr = this.phone.phone.getBoundingClientRect(), r = iconEl.getBoundingClientRect(), k = pr.width / 402;
+      win.style.setProperty('--ox', `${(r.left + r.width / 2 - pr.left) / k}px`); win.style.setProperty('--oy', `${(r.top + r.height / 2 - pr.top) / k}px`);
+      win.classList.add('opening');
+    }
+    this.phone.layers.app.append(win);
+    this.win = win;
+    this.view = new AppView({ rt, host: win, overlay: this.phone.layers.overlay, theme: this.theme, onEffect: (e) => this.onEffect(e), onNav: () => this.renderPanel() });
+    rt.start();
+    this.renderPanel();
+  }
+
+  closeApp(instant = false) {
+    if (this.editMode.active) this.editMode.exit();
+    if (this.recordMode.active) this.recordMode.stop();
+    if (!this.view) return;
+    const view = this.view, win = this.win;
+    this.app && (this.app.records = countRecords(view.rt));
+    this.view = null; this.win = null;
+    view.rt.dispose();
+    for (const el of [...this.phone.layers.overlay.children]) el.remove();
+    if (instant) { view.dispose(); win.remove(); }
+    else { win.classList.add('closing'); setTimeout(() => { view.dispose(); win.remove(); }, 320); }
+    this.phone.setOnMedia(false);
+    this.launcher.redraw();
+    this.renderPanel();
+  }
+  goHome() { this.closeApp(false); }
+
+  onDefinitionChanged(def) { this.phone.phone.dataset.accent = def.meta?.accent; if (this.win) this.win.dataset.accent = def.meta?.accent; this.renderPanel(); }
+
+  // ---------- 時計 ----------
+  loop() {
+    let last = performance.now(), panelT = 0;
+    const tick = (now) => {
+      const dt = Math.min(100, now - last); last = now;
+      const v = this.view;
+      if (v && !this.editMode.active && !this.ffBusy && !this.paused) v.rt.advance(dt * this.speed);
+      if (v) {
+        v.frame(now);
+        this.phone.setTime(v.rt.now());
+        const top = v.visibleScreenEl();
+        this.phone.setOnMedia(!!top && top._tpl === 'T03' && !v.rt.nav.sheet);
+      } else this.phone.setTime(demoClock() + performance.now());
+      this.recordMode.frame();
+      if (now - panelT > 250) { panelT = now; this.updatePanelLive(); }
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  }
+
+  /** 模擬の時計だけ早送り。画面は 100ms ごとに描き直す（早送りの間も回数・字幕が見える） */
+  async fastForward(ms) {
+    const v = this.view; if (!v) return;
+    this.ffBusy = true;
+    const chunk = 100;
+    for (let done = 0; done < ms; done += chunk) {
+      v.rt.advance(Math.min(chunk, ms - done));
+      if ((done / chunk) % 4 === 0) { v.frame(performance.now()); await new Promise((r) => requestAnimationFrame(r)); }
+    }
+    v.frame(performance.now());
+    this.ffBusy = false;
+  }
+
+  check(expr) {
+    const v = this.view;
+    const m = /^screen\s*==\s*'?([\w.]+)'?$/.exec(expr.trim());
+    if (m) return v?.currentScreen() === m[1];
+    if (expr.trim() === 'home') return !v;
+    if (!v) return false;
+    try { return v.rt.test(expr); } catch { return false; }
+  }
+
+  setMode(m) {
+    if (m === 'edit') { if (this.recordMode.active) this.recordMode.stop(); this.editMode.enter(); }
+    else if (m === 'record') { if (this.editMode.active) this.editMode.exit(); this.recordMode.enter(this.app); }
+    else { if (this.editMode.active) this.editMode.exit(); if (this.recordMode.active) this.recordMode.finish(); }
+    this.renderPanel();
+  }
+
+  setTheme(t) {
+    this.theme = t; this.phone.setTheme(t); document.body.classList.toggle('stage-dark', t === 'dark');
+    if (this.view) { this.view.theme = t; this.view.rerender(); }
+  }
+
+  // ---------- 効果・字幕 ----------
+  onEffect(e) {
+    if (e.type === 'speak') this.caption(e.text, 'アプリの声', Math.max(1200, 220 * [...String(e.text)].length));
+    if (e.type === 'haptic') this.phone.haptic();
+    const label = { speak: '声', sound: '音', haptic: '振動', toast: '表示', light: '明るさ', health: 'ヘルスケア', export: '書き出し' }[e.type] || e.type;
+    const text = e.text ?? e.clip ?? e.kind ?? e.target ?? e.arg ?? '';
+    this.log(e.type, `${label}　${text}`, e.t);
+  }
+  caption(text, who, ms = 2000) {
+    this.captionEl.querySelector('.who').textContent = who;
+    this.captionEl.querySelector('.txt').textContent = text;
+    this.captionEl.classList.add('show');
+    clearTimeout(this._capT); this._capT = setTimeout(() => this.captionEl.classList.remove('show'), ms);
+  }
+  note(text, kind = 'note') { this.log(kind === 'warn' ? 'warn' : 'note', text, this.view?.rt.t ?? 0); if (kind !== 'warn') this.lastNote = text; this.updatePanelLive(); }
+  log(kind, text, t = 0) { this.logLines.push({ kind, text, t }); if (this.logLines.length > 200) this.logLines.shift(); this._logDirty = true; }
+
+  // ---------- 解説パネル ----------
+  renderPanel() {
+    if (!this.panel) return;
+    const a = this.app, v = this.view;
+    const p = this.panel;
+    p.replaceChildren();
+    p.append(h('h1', {}, 'app-factory 模擬'), h('h2', {}, v ? a.name : 'ランチャー'),
+      h('p', {}, v ? `${a.def.meta.id}・版 ${v.rt.def.meta.version}・型 ${v.visibleScreenEl()?._tpl || '—'}・画面 ${v.currentScreen() || ''}` : '小アプリを押すと開きます。長押しで「説明・直す・録画して試す・削除」。'));
+    if (a && a.errors?.length) p.append(h('div', { class: 'errors' }, a.errors.slice(0, 5).map((e) => h('div', {}, `${e.path}: ${e.msg}`))));
+    this.noteEl = h('p', {}, this.lastNote || '');
+    p.append(this.noteEl);
+    if (v) {
+      p.append(h('h3', {}, '状態'));
+      this.kvEl = h('dl', { class: 'kv' }); p.append(this.kvEl);
+      p.append(h('h3', {}, '操作'));
+      const say = h('input', { type: 'text', placeholder: '話す（例 スタート）', 'aria-label': '話す言葉' });
+      say.addEventListener('keydown', (e) => { if (e.key === 'Enter' && say.value) { this.director.say(say.value, {}); say.value = ''; } });
+      const btn = (label, fn) => { const b = h('button', {}, label); b.addEventListener('click', fn); return b; };
+      p.append(h('div', { class: 'row' }, say));
+      p.append(h('div', { class: 'row', style: { marginTop: '8px' } },
+        btn('5 秒早送り', () => this.fastForward(5000)), btn(this.editMode.active ? '修正を終える' : '修正モード', () => this.setMode(this.editMode.active ? 'none' : 'edit')),
+        btn(this.recordMode.active ? '録画を終える' : '録画モード', () => this.setMode(this.recordMode.active ? 'none' : 'record')), btn('ホームへ', () => this.goHome())));
+    }
+    p.append(h('div', { class: 'row', style: { marginTop: '8px' } },
+      (() => { const b = h('button', {}, this.theme === 'dark' ? 'ライトにする' : 'ダークにする'); b.addEventListener('click', () => { this.setTheme(this.theme === 'dark' ? 'light' : 'dark'); this.renderPanel(); }); return b; })(),
+      (() => { const b = h('button', {}, '台本を再生'); b.addEventListener('click', async () => { const s = await fetch('/scenarios/pose_fitness.json').then((r) => r.json()); this.closeApp(true); this.director.play(s.steps || s); }); return b; })()));
+    p.append(h('h3', {}, '出来事（声・音・振動・表示）'));
+    this.logEl = h('div', { class: 'log', 'aria-live': 'off' }); p.append(this.logEl);
+    this._logDirty = true;
+    this.updatePanelLive();
+  }
+
+  updatePanelLive() {
+    if (!this.panel) return;
+    if (this.noteEl && this.lastNote && this.noteEl.textContent !== this.lastNote) this.noteEl.textContent = this.lastNote;
+    const v = this.view;
+    if (v && this.kvEl) {
+      const sp = [...v.rt.nodes.values()].find((n) => n.cfg.type === 'recipe.set_progress');
+      const counter = [...v.rt.nodes.values()].find((n) => n.cfg.type === 'proc.rep_counter');
+      const rows = [['模擬の時計', `${(v.rt.t / 1000).toFixed(1)} 秒`], ['画面', v.currentScreen() || '']];
+      if (sp) rows.push(['セット', `${sp.out.state}${sp.out.label ? '・' + sp.out.label : ''}`]);
+      if (counter) rows.push(['回数', `${counter.out.count ?? 0}（浅い ${counter.out.partial ?? 0}）`]);
+      rows.push(['警告', String(v.rt.warnings.length)]);
+      const html = rows.map(([k, val]) => `<dt>${k}</dt><dd>${escapeHtml(val)}</dd>`).join('');
+      if (this.kvEl.innerHTML !== html) this.kvEl.innerHTML = html;
+    }
+    if (this.logEl && this._logDirty) {
+      this._logDirty = false;
+      this.logEl.replaceChildren(...this.logLines.slice(-60).map((l) => h('div', { class: `k-${l.kind}` }, h('span', { class: 't' }, (l.t / 1000).toFixed(1)), l.text)));
+      this.logEl.scrollTop = 1e6;
+    }
+  }
+}
+
+function firstRecording(def) {
+  const t = (def.tests || []).find((x) => x.recording);
+  return t ? String(t.recording).split('/').pop() : null;
+}
+function aboutFrom(def) { return def?.meta?.description || ''; }
+function countRecords(rt) { let n = 0; for (const t of Object.keys(rt.def.data?.tables || {})) if (!rt.def.data?.seed?.[t]) n += rt.db.count(t); return n; }
+/** 模擬の時刻: 2026-12-13（土）の朝 7:40 */
+function demoClock() { return new Date(2026, 11, 13, 7, 40, 0).getTime(); }
+function escapeHtml(s) { return String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+
+const stage = new Stage();
+stage.init().catch((e) => { console.error(e); document.body.append(h('pre', { style: { color: '#c00', padding: '20px' } }, String(e.stack || e))); });

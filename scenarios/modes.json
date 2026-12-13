@@ -1,0 +1,31 @@
+{
+  "about": "修正モード（触りながら話す → 案 → 適用）と録画モード（赤い帯・文字起こし・終了のシート）",
+  "steps": [
+    {"tap": "launcher.icon:pose_fitness"},
+    {"wait": 800},
+    {"mode": "edit", "note": "修正モード: 外周の墨色の枠と上の帯"},
+    {"wait": 400},
+    {"touch": "part:ボタン: 自由モード"},
+    {"say": "これは要らない、あとアプリの色を緑にして"},
+    {"until": "true", "timeout": 100},
+    {"wait": 1800},
+    {"shot": "21-edit-proposal"},
+    {"tap": "button:適用"},
+    {"wait": 900},
+    {"shot": "22-edit-applied"},
+    {"mode": "none"},
+    {"wait": 300},
+    {"tap": "text:脚の基本"},
+    {"until": "sets.state == 'active'", "timeout": 30000},
+    {"mode": "record", "note": "録画モード: 数えた声が正解ラベルになる"},
+    {"wait": 1500},
+    {"say": "1"},
+    {"wait": 1500},
+    {"say": "2"},
+    {"wait": 300},
+    {"shot": "23-record"},
+    {"tap": "css:.rb-stop"},
+    {"wait": 800},
+    {"shot": "24-record-end"}
+  ]
+}
