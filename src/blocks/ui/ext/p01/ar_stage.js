@@ -8,7 +8,7 @@
 // 出来事: ui.stage.appear / throw / missed / escaped / caught / fled / left（定義の状態機械と data.write が受ける）
 import { h, pressable } from '../../../../ui/dom.js';
 import { ownFor } from '../../../ext/p01/own.js';
-import { creatureSVG, artBox, ballSVG, snackSVG, paintScene, paintFlat, grain, project, horizonY, CAM } from '../../../../render/ext/p01.js';
+import { creatureSVG, artBox, ballSVG, snackSVG, paintScene, paintFlat, grain, project, horizonY, CAM, whenPhoto } from '../../../../render/ext/p01.js';
 import { glyph } from './glyphs.js';
 import { speciesName } from './game_map.js';
 
@@ -58,7 +58,7 @@ ownFor('ui.ar_view', {
     pressable(run, () => { if (busy()) return; leave(); });
     const plate = h('div', { class: 'p01-plate glass clear', role: 'heading', 'aria-level': '1' },
       h('span', { class: 'nm' }, name), h('span', { class: 'pw num' }, `つよさ ${row?.power ?? '—'}`));
-    const arBtn = h('button', { class: 'p01-ar-btn icon glass clear', role: 'switch' }, glyph('ar', { size: 22 }), h('span', { class: 'p01-ar-state' }));
+    const arBtn = h('button', { class: 'p01-ar-btn icon glass clear', role: 'switch' }, glyph('ar', { size: 22 }), h('span', { class: 'p01-ar-state' }, 'AR'));
     pressable(arBtn, () => {
       if (!camOk) { rt.effect({ type: 'toast', text: 'カメラが許可されていないため、AR は使えません' }); return; }
       if (walking) { rt.effect({ type: 'toast', text: '歩いている間は AR を切っています' }); return; }
@@ -78,21 +78,29 @@ ownFor('ui.ar_view', {
     pressable(snackBtn, () => giveSnack());
     const bottom = h('div', { class: 'p01-ar-bottom' }, snackBtn, h('div', { class: 'p01-ball-slot' }, ballBtn, left), h('div', { class: 'p01-ar-spacer' }));
     const fled = h('div', { class: 'p01-fled', style: { display: 'none' } });
-    el.append(bg, stage, top, note, coach, bottom, fled);
+    // 初めての人への案内（TipKit 型）: 球の上に「上へはじいて投げます」と指の動き。1 回投げられたら、または 2 回閉じたら出さない
+    const tipSt = tipState(rt);
+    const tipX = h('button', { class: 'p01-tip-x', 'aria-label': '案内を閉じる' }, glyph('xmark', { size: 14 }));
+    const tip = h('div', { class: 'p01-tip glass clear', role: 'note', style: { display: 'none' } }, h('span', { class: 'tx' }, '上へはじいて投げます'), tipX);
+    const flick = h('div', { class: 'p01-flick', 'aria-hidden': 'true', style: { display: 'none' } }, h('i'), h('i'), h('i'));
+    let tipClosed = false;
+    pressable(tipX, () => { tipClosed = true; tipSt.closed++; saveTip(tipSt); });
+    el.append(bg, stage, top, note, coach, tip, flick, bottom, fled);
 
     // ---- 背景（カメラ映像 or 絵の舞台）
     let bgImg = null;
     const hour = Number(rt.ref('pos.hour') ?? 7);
     function paintBg() { bgImg = ar ? paintScene({ biome, hour }) : paintFlat({ biome, theme: c.view.theme }); }
+    // 写真の素材が読み込まれたら描き直す（最初の 1 回だけ手続きの絵になることがある）
+    whenPhoto({ biome, hour }, () => paintBg());
     function syncAr() {
       el.classList.toggle('flat', !ar);
       // 絵の舞台は明るい地なので、ガラスを「映像の上」用（clear）から普通のガラスへ
       for (const b of [run, plate, arBtn, note, snackBtn]) b.classList.toggle('clear', ar);
       arBtn.setAttribute('aria-checked', String(ar));
       arBtn.setAttribute('aria-label', ar ? 'AR を切る' : 'AR を使う');
-      arBtn.querySelector('.p01-ar-state').textContent = ar ? 'AR' : '';
       arBtn.classList.toggle('off', !ar);
-      const n = !camOk ? 'カメラを使わずに遊んでいます' : walking ? '歩いている間は AR を切っています' : '';
+      const n = !camOk ? 'カメラを使わずに遊んでいます' : walking ? '立ち止まってから投げてください' : '';
       note.style.display = n ? '' : 'none'; note.textContent = n;
     }
     paintBg(); syncAr();
@@ -169,7 +177,7 @@ ownFor('ui.ar_view', {
       if (all < 900) { vy = Math.max(vy, len / all); vx = (b.x - f0.x) / all; }
       // 強さ＝はじく速さ。長くはじいた時は長さも足す（指が遅い端末・読み上げ時の代わり）
       const power = Math.max(vy, len / 260);
-      if (len > 60 && power > 0.45) launch(b.x, b.y, vx, power);
+      if (len > 60 && power > 0.45) { if (!tipSt.done) { tipSt.done = true; saveTip(tipSt); } launch(b.x, b.y, vx, power); }
       else { ballBtn.style.transform = ''; if (Math.hypot(b.x - REST.x, b.y - REST.y) < 8) say('球を上へはじいて投げます', 1400); }
     };
     ballBtn.addEventListener('pointerup', release);
@@ -330,6 +338,8 @@ ownFor('ui.ar_view', {
       } else flying.style.display = 'none';
       if (phase === 'break') flying.style.display = 'none';
       if (now > sayT && praise.classList.contains('on')) praise.classList.remove('on');
+      const tipOn = phase === 'aim' && !drag && !tipClosed && !tipSt.done && tipSt.closed < 2 && !ballBtn.classList.contains('empty');
+      if ((tip.style.display !== 'none') !== tipOn) { tip.style.display = tipOn ? '' : 'none'; flick.style.display = tipOn ? '' : 'none'; }
       if (praise.classList.contains('on')) { const p = proj(0, hM + 0.25, ZC); praise.style.transform = `translate(${p.x}px, ${p.y}px)`; }
     });
 
@@ -368,6 +378,16 @@ ownFor('ui.ar_view', {
     return el;
   },
 });
+
+function tipState(rt) {
+  if (rt._p01tip) return rt._p01tip;
+  let v = { closed: 0, done: false };
+  try { const j = JSON.parse(localStorage.getItem('p01.throwTip') || 'null'); if (j) v = { ...v, ...j }; } catch { /* 保存できない環境 */ }
+  // 台本・撮影は毎回「初めて」から（前の撮影の記憶を持ち越さない）
+  if (typeof window !== 'undefined' && window.__playwright) v = { closed: 0, done: false };
+  return (rt._p01tip = v);
+}
+function saveTip(v) { try { localStorage.setItem('p01.throwTip', JSON.stringify(v)); } catch { /* */ } }
 
 function setEllipse(e, { cx, cy, rx, ry }, op) {
   e.setAttribute('cx', cx.toFixed(1)); e.setAttribute('cy', cy.toFixed(1));

@@ -71,6 +71,16 @@ defineTemplate('T06', (view, sd, c, o) => {
   return el;
 });
 
+/** 横にずらせる列: 右（左）に続きがある時だけ、端を 24pt ぼかす */
+function edgeFade(el) {
+  const upd = () => {
+    const more = el.scrollWidth - el.clientWidth - el.scrollLeft > 2, back = el.scrollLeft > 2;
+    el.classList.toggle('fade-r', more); el.classList.toggle('fade-l', back);
+  };
+  el.addEventListener('scroll', upd, { passive: true });
+  if (typeof ResizeObserver !== 'undefined') new ResizeObserver(upd).observe(el);
+  requestAnimationFrame(upd);
+}
 function mark(el, item, label) { el.dataset.part = item.type; el.dataset.partLabel = item.title ? `${label}: ${item.title}` : label; el._item = item; return el; }
 
 // ---------- 切り替え（部屋・日付の範囲など）----------
@@ -78,13 +88,29 @@ function headerChoice(item, c) {
   const opts = (Array.isArray(item.items) ? item.items : c.val(item.items) || item.options || []).map((x) => (typeof x === 'string' ? x : x.label));
   const value = c.rt.ui[item.id]?.value ?? opts[0];
   if (item.id && !c.rt.ui[item.id]) c.rt.ui[item.id] = { value };
-  const seg = segment(opts, { value, a11y: item.title || '表示の切り替え', onChange: (v) => c.act(item, null, 'change', v) });
-  return h('div', { class: 't6-head' }, seg);
+  // 3 つまでは左右いっぱいの等幅の segment。4 つ以上は横にずらせるチップ（右端は続きがあるとぼかす）
+  if (opts.length <= 3) {
+    const seg = segment(opts, { value, a11y: item.title || '表示の切り替え', onChange: (v) => c.act(item, null, 'change', v) });
+    return h('div', { class: 't6-head' }, seg);
+  }
+  const row = h('div', { class: 't6-filters', role: 'tablist', 'aria-label': item.title || '表示の切り替え' });
+  const btns = opts.map((o) => {
+    const b = h('button', { class: `t6-filter ${o === value ? 'on' : ''}`, role: 'tab', 'aria-selected': String(o === value) }, o);
+    pressable(b, () => {
+      btns.forEach((x) => { const on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-selected', String(on)); });
+      c.act(item, null, 'change', o);
+    });
+    return b;
+  });
+  row.append(...btns);
+  edgeFade(row);
+  return h('div', { class: 't6-head scroller' }, row);
 }
 
 // ---------- 場面チップ ----------
 function sceneChips(item, c, view) {
   const box = h('div', { class: 't6-scenes', role: 'group', 'aria-label': item.title || '場面' });
+  edgeFade(box);
   const draw = () => {
     const rows = runQuery(c, item.source) || [];
     box.replaceChildren(...rows.map((row) => {
@@ -252,7 +278,19 @@ function injectStyle() {
   document.head.append(h('style', { id: 'tpl-t06' }, CSS));
 }
 const CSS = `
+.t6 { --t6-lit: var(--accent); --t6-on-lit: var(--on-accent); }
+/* 山吹（amber）のライトの値は文字のための暗い色。灯りの面はダークの明るい値で塗り、記号は黒（記号なので 3:1 で足りる） */
+[data-accent="yellow"] .t6, [data-accent="amber"] .t6 { --t6-lit: var(--accent-d); --t6-on-lit: #000; }
 .t6 .t6-head { padding: 0 var(--gutter); margin: 0 0 var(--space-4); }
+.t6 .t6-head.scroller { padding: 0; }
+.t6-filters { display: flex; gap: var(--space-2); overflow-x: auto; padding: 0 var(--gutter); scrollbar-width: none; }
+.t6-filters::-webkit-scrollbar { display: none; }
+.t6-filter { flex: none; height: 36px; padding: 0 var(--space-4); border-radius: var(--radius-full); background: var(--surface-card-on-grouped); color: var(--label-primary);
+  font-size: var(--type-subhead); font-weight: var(--w-semibold); white-space: nowrap; }
+.t6-filter.on { background: var(--label-primary); color: var(--bg-grouped); }
+.t6-filters.fade-r, .t6 .t6-scenes.fade-r { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); }
+.t6-filters.fade-l.fade-r, .t6 .t6-scenes.fade-l.fade-r { -webkit-mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent); }
+.t6-filters.fade-l:not(.fade-r), .t6 .t6-scenes.fade-l:not(.fade-r) { -webkit-mask-image: linear-gradient(to right, transparent, #000 28px); mask-image: linear-gradient(to right, transparent, #000 28px); }
 .t6 .t6-scenes { display: flex; gap: var(--space-3); overflow-x: auto; padding: 0 var(--gutter) var(--space-2); margin: 0 0 var(--space-3); scrollbar-width: none; }
 .t6 .t6-scenes::-webkit-scrollbar { display: none; }
 .t6-scene { flex: none; display: inline-flex; align-items: center; gap: var(--space-2); height: 44px; padding: 0 var(--space-5) 0 var(--space-4); border-radius: var(--radius-full);
@@ -271,10 +309,13 @@ const CSS = `
 .t6-ico { position: relative; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: var(--fill-quiet); color: var(--label-secondary);
   transition: background-color var(--dur-fade-standard), color var(--dur-fade-standard); }
 .t6-ico .icon { width: 22px; height: 22px; }
-.t6-tile.on { background: var(--accent-container); }
-.t6-tile.on .t6-ico { background: var(--accent); color: var(--on-accent); }
-.t6-more { width: 32px; height: 32px; margin: -6px -8px 0 0; border-radius: 50%; display: grid; place-items: center; color: var(--label-tertiary); }
-.t6-more .icon { width: 17px; height: 17px; }
+/* 点いている: タイルの地はそのまま（黄ばませない）。記号の丸が灯り、状態の文字だけアクセント */
+.t6-tile.on .t6-ico { background: var(--t6-lit); color: var(--t6-on-lit); }
+.t6-tile.on .t6-state { color: var(--accent); font-weight: var(--w-semibold); }
+/* 詳細の入口: 押すと家電が動くタイルの中で、ここだけは別の区画（44pt）。丸い地で「別のボタン」に見せる */
+.t6-more { position: relative; width: 44px; height: 44px; margin: -10px -10px 0 0; border-radius: 50%; display: grid; place-items: center; color: var(--label-secondary); }
+.t6-more::before { content: ''; position: absolute; inset: 7px; border-radius: 50%; background: var(--fill-quiet); }
+.t6-more .icon { position: relative; width: 16px; height: 16px; }
 .t6-name { font-size: var(--type-headline); line-height: var(--lh-headline); font-weight: var(--w-semibold); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .t6-tag { margin-left: var(--space-2); padding: 0 var(--space-2); border-radius: var(--radius-xs); background: var(--fill-quiet); color: var(--label-secondary);
   font-size: var(--type-caption); line-height: var(--lh-caption); font-weight: var(--w-regular); vertical-align: 2px; }

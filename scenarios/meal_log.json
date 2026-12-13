@@ -1,38 +1,110 @@
 {
-  "about": "09 食事記録: 今日（空）→ 撮る（真上から）→ 判定（段階）→ 結果（確認してください・候補）→ 直す → 記録 → 今日 → 振り返り → 学習（PC に送る→学習→配置→依頼）",
-  "steps": [
-    {"tap": "launcher.icon:meal_log"},
-    {"wait": 900},
-    {"shot": "01-today-empty"},
-    {"tap": "button:撮る", "note": "真上から撮る（T03）"},
-    {"until": "screen == shoot"},
-    {"wait": 1500},
-    {"shot": "02-shoot"},
-    {"tap": "css:.p09-shutter"},
-    {"wait": 650},
-    {"shot": "03-analyzing"},
-    {"until": "meal.state == 'result'", "timeout": 15000},
-    {"wait": 900},
-    {"shot": "04-result"},
-    {"tap": "text:ほうれん草のおひたし", "note": "低い確信度の料理は候補から選ぶ"},
-    {"wait": 500},
-    {"shot": "05-result-fixed"},
-    {"tap": "button:記録する"},
-    {"until": "meal.state == 'saved'"},
-    {"wait": 1200},
-    {"shot": "06-today"},
-    {"tap": "tab:review"},
-    {"wait": 700},
-    {"shot": "07-review"},
-    {"tap": "tab:model"},
-    {"wait": 700},
-    {"shot": "08-model"},
-    {"tap": "button:PC に送って学習"},
-    {"until": "pc.state == 'training'"},
-    {"wait": 2500},
-    {"shot": "09-training"},
-    {"until": "pc.state == 'done'", "timeout": 30000},
-    {"wait": 1500},
-    {"shot": "10-deployed"}
-  ]
+ "about": "09 食事記録: 今日（空）→ 撮る（真上から）→ 判定（段階）→ 結果（候補から選ぶ）→ 記録する（撮る・シャッター・記録するの 3 タップ）→ 今日 → まとめ → 判定を育てる（PCで仕上げる→入れ替え→依頼）",
+ "steps": [
+  {
+   "tap": "launcher.icon:meal_log"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "shot": "01-today-empty"
+  },
+  {
+   "tap": "button:撮る",
+   "note": "真上から撮る（T03）"
+  },
+  {
+   "until": "screen == shoot"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "shot": "02-shoot"
+  },
+  {
+   "tap": "css:.p09-shutter"
+  },
+  {
+   "wait": 650
+  },
+  {
+   "shot": "03-analyzing"
+  },
+  {
+   "until": "meal.state == 'result'",
+   "timeout": 15000
+  },
+  {
+   "wait": 900
+  },
+  {
+   "shot": "04-result"
+  },
+  {
+   "tap": "text:ほうれん草のおひたし",
+   "note": "低い確信度の料理は候補から選ぶ"
+  },
+  {
+   "wait": 500
+  },
+  {
+   "shot": "05-result-fixed"
+  },
+  {
+   "tap": "css:.p09-save",
+   "note": "記録するは下端に固定。文言に品数と kcal"
+  },
+  {
+   "until": "meal.state == 'saved'"
+  },
+  {
+   "wait": 1200
+  },
+  {
+   "shot": "06-today"
+  },
+  {
+   "tap": "tab:review"
+  },
+  {
+   "wait": 700
+  },
+  {
+   "shot": "07-review"
+  },
+  {
+   "tap": "text:判定を育てる",
+   "note": "判定を育てるのは「まとめ」の中（主なタブには置かない）"
+  },
+  {
+   "wait": 700
+  },
+  {
+   "shot": "08-model"
+  },
+  {
+   "tap": "button:PCで仕上げる"
+  },
+  {
+   "until": "pc.state == 'training'"
+  },
+  {
+   "wait": 2500
+  },
+  {
+   "shot": "09-training"
+  },
+  {
+   "until": "pc.state == 'done'",
+   "timeout": 30000
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "shot": "10-deployed"
+  }
+ ]
 }

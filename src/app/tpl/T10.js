@@ -2,9 +2,9 @@
 // 使い方（定義側）: 画面の body に prominence: half_screen の ui.button を 1 つ置き、tap で動かす部品を指す（run:<部品>）。
 //   型はその部品の出口を読んでボタンの状態を描く:
 //     state: idle | listening | searching | found | none | denied
-//     level（0〜1。聴いている間の輪の大きさ）・elapsed / limit（ms。経過と上限）・hint（loud | speech | quiet）
-//     auto（自動で聴き続けている）・found_auto（その間に見つけた物）・result（見つけた物。T11 の結果の形で出す）
-//   部品に actions.auto があれば、ボタンの長押しで「自動で聴き続ける」。actions.close で結果を閉じる。
+//     level（0〜1。聞いている間の輪の大きさ）・elapsed / limit（ms。経過と上限）・hint（loud | speech | quiet）
+//     auto（自動で聞き続けている）・found_auto（その間に見つけた物）・result（見つけた物。T11 の結果の形で出す）
+//   部品に actions.auto があれば、ボタンの長押しで「自動で聞き続ける」。actions.close で結果を閉じる。
 //   ほかの body の部品: ui.list は下端に 1 行（「最近見つけた〜」）、役割が主でない ui.button は「見つからない」時の次の手。
 // 結果（T11 の変種 result）: 型が T11・変種 result の画面（アプリが defineLayoutRule で選ぶ。p08 は ui.card kind: header source: row の画面）の
 //   body を「見つけた物」を row にして描く。同じ描き方を履歴からの詳細画面にも使う（変種 result の画面はこの型で全画面に出る）。
@@ -22,7 +22,8 @@ const MEDIA = new Map();
 export function registerT10Media(appId, hooks) { MEDIA.set(appId, hooks); }
 const hooksOf = (view) => MEDIA.get(view.rt.def.meta?.id) || {};
 
-const HINT = { loud: '音が大きすぎます。少し離して持ってください', speech: '話し声が多いです。音源に近づけてください', quiet: '音が小さいです。音源に近づけてください' };
+// 文ごとに 1 行（1 字だけ次の行に落ちないよう、文の切れ目で改行する）
+const HINT = { loud: ['音が大きすぎます。', '少し離して持ってください'], speech: ['話し声が多いです。', '音源に近づけてください'], quiet: ['音が小さいです。', '音源に近づけてください'] };
 const SIZE = 168;
 
 defineTemplate('T10', (view, sd, c, o) => waitScreen(view, sd, c, o));
@@ -46,7 +47,7 @@ function waitScreen(view, sd, c, o) {
   const rings = [0, 1, 2].map(() => ringSvg.appendChild(svg('circle', { cx: 160, cy: 160, r: SIZE / 2 + 8, fill: 'none' })));
   const arc = ringSvg.appendChild(svg('circle', { class: 't10-arc', cx: 160, cy: 160, r: SIZE / 2 + 10, fill: 'none', 'stroke-dasharray': '70 520', 'stroke-linecap': 'round' }));
   const glyph = h('span', { class: 't10-glyph' }, icon(main?.icon || 'mic'));
-  const btn = h('button', { class: 't10-btn', 'aria-label': main?.label || '押して聴く' }, glyph);
+  const btn = h('button', { class: 't10-btn', 'aria-label': main?.label || '押して聞く' }, glyph);
   pressable(btn, () => {
     if (node().state === 'found') return;
     c.act(main);
@@ -80,15 +81,15 @@ function waitScreen(view, sd, c, o) {
   const setText = (st, n) => {
     const sec = Math.min(Math.ceil((n.elapsed || 0) / 1000), Math.round((n.limit || 15000) / 1000));
     const T = {
-      idle: [main?.label || '押して聴く', canAuto ? '長押しで、自動で聴き続けます' : ''],
-      listening: n.auto ? ['自動で聴いています', '曲が変わるたびに記録します'] : ['聴いています', `${sec} / ${Math.round((n.limit || 15000) / 1000)}秒`],
-      searching: ['探しています', '音の特徴を目録と照らしています'],
+      idle: [main?.label || '押して聞く', canAuto ? '長押しで、自動で聞き続けます' : ''],
+      listening: n.auto ? ['自動で聞いています', '曲が変わるたびに記録します'] : ['聞いています', `${sec}/${Math.round((n.limit || 15000) / 1000)}秒`],
+      searching: ['探しています', '曲の一覧と照らしています'],
       found: ['見つけました', ''],
       none: ['見つかりませんでした', ''],
       denied: ['マイクが使えません', '曲も周りの音も聞けません。設定でマイクをオンにしてください'],
     }[st] || ['', ''];
     label.textContent = T[0]; sub.textContent = T[1];
-    btn.setAttribute('aria-label', st === 'listening' || st === 'searching' ? `${T[0]}。押して止める` : main?.label || '押して聴く');
+    btn.setAttribute('aria-label', st === 'listening' || st === 'searching' ? `${T[0]}。押して止める` : main?.label || '押して聞く');
   };
 
   const drawNone = (n) => {
@@ -120,7 +121,7 @@ function waitScreen(view, sd, c, o) {
       clear(top); clear(stopRow); clear(hint);
       btn.classList.toggle('off', st === 'denied');
       glyph.replaceChildren(icon(st === 'searching' ? 'waveform' : st === 'found' ? 'checkmark' : st === 'denied' ? 'mic' : main?.icon || 'mic'));
-      if (n.auto) top.append(pressable(statusPill({ kind: 'listening', text: '自動で聴いています' }), () => c.exec(`call:${target}.stop`)));
+      if (n.auto) top.append(pressable(statusPill({ kind: 'listening', text: '自動で聞いています' }), () => c.exec(`call:${target}.stop`)));
       if ((st === 'listening' || st === 'searching')) stopRow.append(button({ label: 'やめる', variant: 'tertiary', onTap: () => c.exec(`call:${target}.stop`) }));
       if (st === 'none') drawNone(n);
       if (st === 'denied') stopRow.append(button({ label: '設定を開く', variant: 'secondary', onTap: () => c.exec('open:settings') }));
@@ -128,18 +129,18 @@ function waitScreen(view, sd, c, o) {
       if (prev === 'found' && st !== 'found' && panel) { closePanel(); }
       lower.style.display = st === 'none' || n.auto ? 'none' : '';
     }
-    if (st === 'listening') { setText(st, n); if (n.hint) { if (hint.dataset.h !== n.hint) { hint.dataset.h = n.hint; hint.replaceChildren(icon('exclamationmark.triangle'), h('span', {}, HINT[n.hint] || '')); } } else if (hint.dataset.h) { hint.dataset.h = ''; clear(hint); } }
+    if (st === 'listening') { setText(st, n); if (n.hint) { if (hint.dataset.h !== n.hint) { hint.dataset.h = n.hint; hint.replaceChildren(icon('exclamationmark.triangle'), h('span', { class: 't10-hint-t' }, (HINT[n.hint] || []).map((x) => h('span', {}, x)))); } } else if (hint.dataset.h) { hint.dataset.h = ''; clear(hint); } }
     if (n.auto && (n.found_auto?.length ?? 0) !== lastAutoCount) { lastAutoCount = n.found_auto?.length ?? 0; drawAutoList(n); }
     if (!n.auto && lastAutoCount !== -1) { lastAutoCount = -1; clear(autoList); }
-    // 輪: 聴いている間は音量に反応（視差を減らす時は太さだけ）。探している間は弧が回る
+    // 輪: 聞いている間は音量に反応（細い 1pt の線。動きを減らす設定では太さだけ）。探している間は弧が回る。色の付いた光は付けない（§11 AI-21）
     const target01 = st === 'listening' ? n.level || 0 : 0;
     lv += (target01 - lv) * 0.25;
     const rm = reduce();
     rings.forEach((ci, i) => {
       const on = st === 'listening';
       ci.setAttribute('r', String(SIZE / 2 + 10 + i * 16 + (on && !rm ? lv * 14 : 0)));
-      ci.setAttribute('stroke-width', String(on ? 1.5 + lv * (rm ? 6 : 3) : 0));
-      ci.setAttribute('stroke-opacity', String(on ? Math.max(0.08, 0.42 - i * 0.12) : 0));
+      ci.setAttribute('stroke-width', String(on ? 1 + lv * (rm ? 4 : 1) : 0));
+      ci.setAttribute('stroke-opacity', String(on ? Math.max(0.2, 0.7 - i * 0.22) : 0));
     });
     if (st === 'searching') { spin = (spin + (rm ? 0 : 7)) % 360; arc.setAttribute('transform', `rotate(${spin} 160 160)`); arc.style.opacity = rm ? String(0.45 + 0.4 * Math.sin(performance.now() / 300)) : '1'; } else arc.style.opacity = '0';
     // 見つけた: ✓ を 0.45 秒見せてから結果を下から上げる
@@ -205,8 +206,8 @@ export function resultContent(view, rsd, c, row, { mode = 'panel', onAgain } = {
   const meta = [row.album, row.year].filter(Boolean).join('・');
   if (meta) wrap.append(h('div', { class: 't10-meta' }, meta));
   const conf = row.conf ?? 1;
-  const confWord = conf >= 0.9 ? '一致' : conf >= 0.7 ? 'たぶんこの曲' : '確認してください';
-  wrap.append(h('div', { class: 't10-src' }, icon('waveform'), `曲の目録と照合・${confWord}`));
+  const confWord = conf >= 0.9 ? '曲の一覧と一致' : conf >= 0.7 ? 'たぶんこの曲です' : '確認してください';
+  wrap.append(h('div', { class: 't10-src' }, icon('waveform'), confWord));
   // 主ボタン（音楽アプリで開く）と、ほかの操作
   const btns = body.filter((b) => b.type === 'ui.button' && (mode === 'screen' || b.role !== 'destructive'));
   const primary = btns.find((b) => b.role === 'primary');
@@ -218,14 +219,14 @@ export function resultContent(view, rsd, c, row, { mode = 'panel', onAgain } = {
   if (onAgain) second.append(button({ label: 'もう一度', iconName: 'arrow.clockwise', variant: 'secondary', onTap: onAgain }));
   if (second.children.length) actRow.append(second);
   wrap.append(actRow);
-  // 聴いた場所と時刻・回数（ui.card fields）
+  // 聞いた場所と時刻・回数（ui.card fields）
   const fieldsCard = body.find((b) => b.type === 'ui.card' && Array.isArray(b.fields));
   const rows = [];
   const now = view.rt.now();
   for (const f of fieldsCard?.fields || []) {
     if (f === 'album') continue;
-    if (f === 'place') rows.push(['場所', row.place || (row.precision === 'none' ? '場所なし' : '—'), row.precision === 'masked' ? '自宅は正確な位置を残しません' : row.acc_m ? `±${Math.round(row.acc_m)} m` : null]);
-    else if (f === 'matched_at' && row.matched_at) rows.push(['聴いた時刻', `${relDay(row.matched_at, now)} ${hmOf(row.matched_at)}`, row.offset_s ? `曲の${Math.floor(row.offset_s / 60)}:${String(row.offset_s % 60).padStart(2, '0')}あたり` : null]);
+    if (f === 'place') rows.push(['場所', row.place || (row.precision === 'none' ? '場所なし' : '—'), row.precision === 'masked' ? '自宅は正確な位置を残しません' : row.acc_m ? `${Math.round(row.acc_m)}mほどの誤差` : null]);
+    else if (f === 'matched_at' && row.matched_at) rows.push(['聞いた時刻', `${relDay(row.matched_at, now)} ${hmOf(row.matched_at)}`, row.offset_s ? `曲の${Math.floor(row.offset_s / 60)}:${String(row.offset_s % 60).padStart(2, '0')}あたり` : null]);
     else if (f === 'repeat' && (row.repeat || 1) > 1) rows.push(['回数', `${row.repeat}回目`, '30分以内の同じ曲はまとめます']);
   }
   if (rows.length) {

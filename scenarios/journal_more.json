@@ -41,7 +41,7 @@
     {"shot": "18-deleted-undo"},
     {"tap": "button:取り消す"},
     {"wait": 300},
-    {"tap": "button:見本を消す"},
+    {"tap": "button:見本を削除"},
     {"wait": 400},
     {"shot": "19-sample-dialog"},
     {"tap": "button:キャンセル"},

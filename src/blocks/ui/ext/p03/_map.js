@@ -18,11 +18,25 @@ export function fit(route, w, h, pad = 24, maxZoom = 1.4) {
 
 const cache = new Map();
 /** 経路の地図（SVG 文字列）。同じ経路・大きさ・テーマは使い回す */
-export function routeSVG(route, { width, height, theme = 'light', pad = 24, labels = true, user = null, center = null, zoom = null, key = null } = {}) {
-  const k = key ? `${key}:${width}x${height}:${theme}` : null;
+export function routeSVG(route, { width, height, theme = 'light', pad = 24, labels = true, user = null, center = null, zoom = null, key = null, ends = false, maxZoom = 1.4 } = {}) {
+  const k = key ? `${key}:${width}x${height}:${theme}:${ends}` : null;
   if (k && cache.has(k)) return cache.get(k);
-  const f = center && zoom ? { center, zoom } : fit(route, width, height, pad);
-  const svg = city().renderSVG({ width, height, center: f.center, zoom: f.zoom, theme, route: pts(route), user, labels, style: 'muted' });
+  const f = center && zoom ? { center, zoom } : fit(route, width, height, pad, maxZoom);
+  const opts = { width, height, center: f.center, zoom: f.zoom, theme, route: pts(route), user, labels, style: 'muted' };
+  let svg = city().renderSVG(opts);
+  if (ends) svg = svg.replace(/<\/svg>\s*$/, `${endMarks(opts, theme)}</svg>`);
   if (k) { if (cache.size > 80) cache.clear(); cache.set(k, svg); }
   return svg;
+}
+
+/** 開始＝白丸（アクセントの縁）、終了＝アクセントの塗りの丸（白の縁）。周回で重なる時は終了を上に */
+export function endMarks(opts, theme = 'light') {
+  const p = opts.route || [];
+  if (p.length < 2) return '';
+  const c = city();
+  const a = c.project(opts, p[0]), b = c.project(opts, p[p.length - 1]);
+  const edge = theme === 'dark' ? '#000' : '#FFF';
+  const f = (v) => v.toFixed(1);
+  return `<g class="p03-ends"><circle cx="${f(a.x)}" cy="${f(a.y)}" r="7" fill="#FFF" stroke="var(--accent)" stroke-width="3"/>`
+    + `<circle cx="${f(b.x)}" cy="${f(b.y)}" r="6.5" fill="var(--accent)" stroke="${edge}" stroke-width="2.5"/></g>`;
 }

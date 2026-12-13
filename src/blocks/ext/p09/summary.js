@@ -16,12 +16,12 @@ function adviceFor(tot, goal, now, count) {
   if (!count) return '';
   const h = new Date(now).getHours();
   const pace = h < 10.5 ? 0.25 : h < 15 ? 0.6 : h < 21 ? 0.95 : 1;
-  if (tot.kcal > goal.kcal) return `目標を ${comma(tot.kcal - goal.kcal)} kcal 超えました。明日の朝で調整できます。`;
+  if (tot.kcal > goal.kcal) return `目標を${comma(tot.kcal - goal.kcal)} kcal超えました。明日の朝で調整できます。`;
   const ratio = { p: tot.p / (goal.p * pace), f: tot.f / (goal.f * pace) };
   if (ratio.f > 1.3) return '脂質がやや多めです。次の食事は揚げ物を控えると整います。';
   const leftP = Math.round(goal.p - tot.p);
-  if (leftP > 0) return `たんぱく質はあと ${leftP} g です。`;
-  return `残りは ${comma(goal.kcal - tot.kcal)} kcal です。`;
+  if (leftP > 0) return `たんぱく質はあと${leftP} gです。`;
+  return `残りは${comma(goal.kcal - tot.kcal)} kcalです。`;
 }
 
 claim('proc.aggregate', {
@@ -66,7 +66,7 @@ claim('proc.aggregate', {
       const pfc = full.reduce((a, d) => ({ p: a.p + d.p_kcal, f: a.f + d.f_kcal, c: a.c + d.c_kcal }), { p: 0, f: 0, c: 0 });
       const all = pfc.p + pfc.f + pfc.c || 1;
       const ratio = { p: Math.round(pfc.p / all * 100), f: Math.round(pfc.f / all * 100), c: Math.round(pfc.c / all * 100) };
-      const summary = avg == null ? 'まだ 1 日分の記録がありません。' : `この 6 日の平均は ${comma(avg)} kcal。目標内の日は ${full.length} 日のうち ${within} 日でした。`;
+      const summary = avg == null ? '1日分たまると、ここに週のまとめが出ます。' : `この${full.length}日の平均は${comma(avg)} kcal。目標内の日は${full.length}日のうち${within}日でした。`;
       Object.assign(api.out, { value: avg, avg, days, within, recorded: full.length, top: items.map((x) => ({ name: x.name, n: x.n, kcal: Math.round(x.kcal) })), ratio, summary, goal, sample: days.some((d) => d.sample) });
     }
     function weights() {
@@ -126,23 +126,23 @@ claim('output.pc', {
         .filter(([f]) => !db.all("SELECT id FROM data_requests WHERE food = ? AND status = 'open'", [f]).length)
         .sort((a, b) => (counts[a[0]] || 0) - (counts[b[0]] || 0)).slice(0, 1);
       for (const [food, name] of cands) db.insert('data_requests', { food, name, need: Math.max(4, 12 - (counts[food] || 0)), got: 0, status: 'open' });
-      Object.assign(o, { stage: 4, state: 'done', progress: 1, version: `v${vnum}`, finished_at: rt.now(), detail: `新しいモデル v${vnum} を使っています` });
+      Object.assign(o, { stage: 4, state: 'done', progress: 1, version: `v${vnum}`, finished_at: rt.now(), detail: '新しい判定に入れ替えました' });
       api.signal('deployed', { version: o.version, top1: o.acc });
-      api.exec(`toast:モデル v${vnum} を配置しました`);
+      api.exec('toast:新しい判定に入れ替えました');
     }
     return {
       update() {
         if (o.state === 'idle' || o.state === 'done') return;
         const dt = api.now() - t0;
-        if (dt < T.send) { o.stage = 1; o.state = 'sending'; o.progress = dt / T.send; o.detail = `${Math.round(n * o.progress)} / ${n} 枚を送っています`; }
+        if (dt < T.send) { o.stage = 1; o.state = 'sending'; o.progress = dt / T.send; o.detail = `${Math.round(n * o.progress)}/${n}枚を送っています`; }
         else if (dt < T.send + T.train) {
           if (o.state === 'sending') setStatus('pending', 'sent');
           o.stage = 2; o.state = 'training';
           const p = (dt - T.send) / T.train; o.progress = p;
           o.epoch = Math.min(o.epochs, Math.floor(p * o.epochs) + 1);
           o.acc = Math.round((base + (0.885 - base) * (1 - Math.exp(-4 * p))) * 1000) / 1000;
-          o.detail = `${o.epoch} / ${o.epochs} 回目・検証の正解率 ${Math.round(o.acc * 100)}%`;
-        } else if (dt < T.send + T.train + T.deploy) { o.stage = 3; o.state = 'deploying'; o.progress = (dt - T.send - T.train) / T.deploy; o.detail = 'Core ML に変換して端末に送っています'; }
+          o.detail = `PCで仕上げています（${o.epoch}/${o.epochs}）`;
+        } else if (dt < T.send + T.train + T.deploy) { o.stage = 3; o.state = 'deploying'; o.progress = (dt - T.send - T.train) / T.deploy; o.detail = '端末の判定を入れ替えています'; }
         else finish();
       },
       actions: {

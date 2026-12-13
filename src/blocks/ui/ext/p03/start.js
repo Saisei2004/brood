@@ -1,7 +1,7 @@
 // 画面部品（p03 の内部）: 記録前（T02 の簡易版）のシートの中身。GPS の状態（準備中 → 良好）と種目の segment。
-// 地図（現在地と精度の円）・浮いた主ボタン「開始」は T02 の型が置く（recipe.session_recorder の <id>_start 画面）。
+// 地図（現在地と精度の円）は T02 の型が置く。「開始」は種目の下に大きな丸で置く（選んでから始める順）。
 import { registerBlock } from '../../../../core/registry.js';
-import { h } from '../../../../ui/dom.js';
+import { h, pressable } from '../../../../ui/dom.js';
 import { segment } from '../../../../ui/kit.js';
 
 const SPORTS = [['run', 'ラン'], ['walk', 'ウォーク'], ['ride', '自転車']];
@@ -13,7 +13,10 @@ registerBlock('ui._p03_start', {
     const hint = h('p', { class: 'p03-hint' }, '');
     const cur = SPORTS.find(([k]) => k === rt.settings.sport) || SPORTS[0];
     const seg = segment(SPORTS.map(([, l]) => l), { value: cur[1], a11y: '種目', onChange: (_, i) => c.exec(`set:sport = '${SPORTS[i][0]}'`) });
-    const box = h('div', { class: 'p03-start' }, h('div', { class: 'p03-start-top' }, pill), seg, hint);
+    // 一番大事な「開始」: 種目の下、親指の届く位置の直径 80pt の丸（アクセントの塗り。§10 P03 の record）
+    const go = h('button', { class: 'p03-go', 'aria-label': '記録を開始' }, h('span', {}, '開始'));
+    pressable(go, () => c.exec(`start:${item.rec}`));
+    const box = h('div', { class: 'p03-start' }, h('div', { class: 'p03-start-top' }, pill), hint, seg, h('div', { class: 'p03-go-row' }, go));
     let last = '';
     const paint = () => {
       const g = rec().gps || {};

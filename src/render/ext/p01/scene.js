@@ -22,6 +22,52 @@ const SKY = {
 };
 
 /** 背景を描いた canvas を返す（幅・高さは見える大きさより左右上下に pad 余分） */
+// 本物の路上の写真（Gemini で作った素材。fixtures/img/p01）。地平線の高さ（写真の上からの割合）を合わせて置く
+const PHOTOS = { town: { src: 'ar_town.jpg', hz: 0.37 }, green: { src: 'ar_green.jpg', hz: 0.5 }, water: { src: 'ar_water.jpg', hz: 0.31 }, night: { src: 'ar_night.jpg', hz: 0.53 } };
+const photoImgs = new Map();
+function photoOf(key) {
+  if (typeof Image === 'undefined') return null;
+  if (!photoImgs.has(key)) {
+    const im = new Image();
+    im.decoding = 'async';
+    im.src = new URL(`../../../../fixtures/img/p01/${PHOTOS[key].src}`, import.meta.url).href;
+    photoImgs.set(key, im);
+  }
+  return photoImgs.get(key);
+}
+/** 写真が読み込まれたら cb（もう読めていればすぐ）。背景を描き直すのに使う */
+export function whenPhoto({ biome = 'town', hour = 7 }, cb) {
+  const im = photoOf(sceneKey(biome, hour));
+  if (!im) return;
+  if (im.complete && im.naturalWidth) { cb(); return; }
+  im.addEventListener('load', () => cb(), { once: true });
+}
+const sceneKey = (biome, hour) => (biome === 'night' || hour >= 18 || hour < 5 ? 'night' : PHOTOS[biome] ? biome : 'town');
+// 読み込みを先に始めておく（出会いの画面を開いた瞬間に絵が描けるように）
+if (typeof Image !== 'undefined') for (const k of Object.keys(PHOTOS)) photoOf(k);
+
+function paintPhoto(g, im, hz, w, h, pad, night) {
+  // 画面（余白込み）を覆い、写真の地平線が画面の地平線（horizonY）に来る大きさ・位置
+  const W = w + pad * 2, H = h + pad * 2, iw = im.naturalWidth, ih = im.naturalHeight;
+  const want = horizonY(h) + pad;
+  let s = Math.max(W / iw, H / ih);
+  s = Math.max(s, want / (hz * ih), (H - want) / ((1 - hz) * ih));
+  const dw = iw * s, dh = ih * s;
+  const oy = Math.max(0, Math.min(dh - H, hz * dh - want)), ox = (dw - W) / 2;
+  g.save();
+  g.filter = 'blur(0.5px) saturate(0.96)';
+  g.drawImage(im, -pad - ox, -pad - oy, dw, dh);
+  g.restore();
+  // 上 25% の影（上の「逃げる」・名前のガラスの白い文字を空の上でも読めるように）
+  const sc = g.createLinearGradient(0, -pad, 0, h * 0.25);
+  sc.addColorStop(0, `rgba(0,0,0,${night ? 0.35 : 0.3})`); sc.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = sc; g.fillRect(-pad, -pad, W, h * 0.25 + pad);
+  // 周辺減光（弱く）
+  const vg = g.createRadialGradient(w / 2, h * 0.5, h * 0.3, w / 2, h * 0.5, h * 0.78);
+  vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, `rgba(0,0,0,${night ? 0.35 : 0.18})`);
+  g.fillStyle = vg; g.fillRect(-pad, -pad, W, H);
+}
+
 export function paintScene({ biome = 'town', w = 402, h = 874, dpr = 2, hour = 7, pad = 30, seed = 3 }) {
   const night = biome === 'night' || hour >= 18 || hour < 5;
   const W = w + pad * 2, H = h + pad * 2;
@@ -29,6 +75,8 @@ export function paintScene({ biome = 'town', w = 402, h = 874, dpr = 2, hour = 7
   const g = cv.getContext('2d');
   g.scale(dpr, dpr);
   g.translate(pad, pad);
+  const key = sceneKey(biome, hour), im = photoOf(key);
+  if (im && im.complete && im.naturalWidth) { paintPhoto(g, im, PHOTOS[key].hz, w, h, pad, night); return cv; }
   const r = rng(seed + biome.length * 17);
   const hy = horizonY(h);
   // --- 空
@@ -266,6 +314,19 @@ export function paintFlat({ biome = 'town', w = 402, h = 874, dpr = 2, theme = '
   const gs = g.createLinearGradient(0, 0, 0, h);
   gs.addColorStop(0, C[0]); gs.addColorStop(0.45, C[1]); gs.addColorStop(1, C[2]);
   g.fillStyle = gs; g.fillRect(0, 0, w, h);
+  // すみかの色と光（写真を大きくぼかして、地の色に寄せる。形は見せず、空・緑・水の気配だけ）
+  const key = sceneKey(biome, biome === 'night' ? 21 : 7), im = photoOf(key);
+  if (im && im.complete && im.naturalWidth) {
+    g.save(); g.globalAlpha = dark || biome === 'night' ? 0.5 : 0.42; g.filter = 'blur(26px) saturate(1.1)';
+    const s = Math.max(w / im.naturalWidth, h / im.naturalHeight) * 1.15;
+    g.drawImage(im, (w - im.naturalWidth * s) / 2, (h - im.naturalHeight * s) / 2, im.naturalWidth * s, im.naturalHeight * s);
+    g.restore();
+  }
+  // 地平線の明るさ
+  const hzY = horizonY(h);
+  const hz = g.createLinearGradient(0, hzY - 90, 0, hzY + 140);
+  hz.addColorStop(0, 'rgba(255,255,255,0)'); hz.addColorStop(0.5, dark || biome === 'night' ? 'rgba(255,255,255,0.05)' : 'rgba(255,255,255,0.35)'); hz.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = hz; g.fillRect(0, hzY - 90, w, 230);
   // 舞台の地面（楕円の段）
   const p = project(0, 0, 2.4, w, h);
   g.fillStyle = dark || biome === 'night' ? 'rgba(255,255,255,0.05)' : 'rgba(255,255,255,0.55)';

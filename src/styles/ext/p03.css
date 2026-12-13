@@ -4,6 +4,13 @@
 .p03-start { display: flex; flex-direction: column; gap: var(--space-4); padding: var(--space-2) var(--gutter) 0; }
 .p03-start-top { display: flex; justify-content: center; }
 .p03-start .btn.block { width: 100%; }
+/* 一番大事な「開始」: 直径 80pt の丸。アクセントの塗り＋ガラスの縁（§10 P03 の record） */
+.p03-go-row { display: flex; justify-content: center; padding: var(--space-2) 0 var(--space-3); }
+.p03-go { all: unset; box-sizing: border-box; width: 80px; height: 80px; border-radius: 50%; display: grid; place-items: center; cursor: pointer;
+  background: var(--accent); color: var(--on-accent); font-size: var(--type-headline); font-weight: var(--w-semibold); letter-spacing: 0.04em;
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 22%, transparent), 0 6px 16px color-mix(in srgb, var(--accent) 30%, transparent); }
+.p03-go:active { transform: scale(0.96); }
+.p03-go:focus-visible { outline: 3px solid var(--accent); outline-offset: 6px; }
 .p03-hint { margin: 0; font-size: var(--type-footnote); line-height: var(--lh-footnote); color: var(--label-secondary); text-align: center; }
 .pill.p03-gps { background: var(--fill-quiet); color: var(--label-primary); height: 28px; }
 .pill.p03-gps .dot { background: var(--label-tertiary); }
@@ -37,13 +44,29 @@
 .p03-ctl { gap: var(--space-5); }
 .p03-ctl > * { flex: 1; min-height: 64px; }
 .p03-ctl .hold { flex: 1; }
+.p03-ctl > .btn, .p03-ctl > .hold { padding: 0 var(--space-5); }
+.p03-ctl .btn .icon, .p03-end .icon, .p03-pmark { fill: currentColor; }
+/* 終了: 輪郭のボタン。「終了」＋小さく「長押し」の 2 段。押している間は内側が満ちる */
+.hold.p03-end { background: transparent; color: var(--state-danger); box-shadow: inset 0 0 0 2px var(--state-danger); }
+.p03-end-label { display: flex; flex-direction: column; align-items: flex-start; line-height: 1.1; }
+.p03-end-label .l1 { font-size: var(--type-title3); font-weight: var(--w-semibold); }
+.p03-end-label .l2 { font-size: var(--type-caption); font-weight: var(--w-regular); color: var(--label-secondary); }
+/* 主数字の切り替えの手がかり */
+.p03-dots { display: flex; gap: 6px; justify-content: center; margin-top: var(--space-3); }
+.p03-dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--fill-quiet-2); }
+.p03-dots i.on { background: var(--label-secondary); }
+.p03-tip { margin-top: var(--space-2); font-size: var(--type-footnote); color: var(--label-secondary); }
+/* 自動一時停止の帯: 警告色にしない（信号待ちは普通のこと）。一時停止の記号＋灰色の地 */
+.p03-pmark { display: none; width: 14px; height: 14px; color: var(--label-secondary); }
+.pill.p03-stopped .dot { display: none; }
+.pill.p03-stopped .p03-pmark { display: block; }
 .p03-live.paused .p03-main, .p03-live.paused .p03-subs { opacity: 0.55; }
-.p03-band { margin: 0; }
 .p03-lap { display: none; align-self: center; padding: var(--space-3) var(--space-6); border-radius: var(--radius-full); background: var(--accent-container); color: var(--accent); font-size: var(--type-headline); font-weight: var(--w-semibold); font-variant-numeric: tabular-nums; }
 .p03-lap.on { display: block; }
 .p03-shield { display: none; position: absolute; inset: 0; z-index: 20; background: color-mix(in srgb, var(--bg-base) 35%, transparent); }
 .p03-live.locked .p03-shield { display: block; }
-.p03-shield-hint { position: absolute; left: 50%; bottom: calc(var(--safe-bottom) + 112px); transform: translateX(-50%); display: flex; align-items: center; gap: var(--space-3); padding: var(--space-3) var(--space-5); border-radius: var(--radius-full); background: var(--label-primary); color: var(--bg-base); font-size: var(--type-subhead); font-weight: var(--w-semibold); white-space: nowrap; }
+/* 案内は鍵のすぐ下（右上）。案内そのものも長押しの対象 */
+.p03-shield-hint { all: unset; box-sizing: border-box; cursor: pointer; position: absolute; right: var(--gutter); top: calc(var(--safe-top) + var(--space-3) + 52px); display: flex; align-items: center; gap: var(--space-3); padding: var(--space-3) var(--space-5); border-radius: var(--radius-full); background: var(--label-primary); color: var(--bg-base); font-size: var(--type-subhead); font-weight: var(--w-semibold); white-space: nowrap; }
 .p03-shield-hint .icon { width: 16px; height: 16px; }
 
 /* ---------- まとめ・詳細（T11）---------- */
@@ -51,7 +74,12 @@
 .p03-head { padding: 0 var(--gutter); }
 .p03-title { all: unset; display: inline-flex; align-items: center; gap: var(--space-3); font-size: var(--type-title1); line-height: var(--lh-title1); font-weight: var(--w-bold); cursor: pointer; }
 .p03-title .icon { width: 18px; height: 18px; color: var(--label-tertiary); }
-.p03-title-input { font-size: var(--type-title2); width: 100%; }
+.p03-title-field { display: flex; align-items: center; gap: var(--space-3); min-height: 44px; padding: 0 var(--space-3) 0 var(--space-4); border-radius: var(--radius-m); background: var(--fill-quiet); }
+.p03-title-input { all: unset; flex: 1; min-width: 0; font-size: var(--type-title2); line-height: var(--lh-title2); font-weight: var(--w-bold); color: var(--label-primary); }
+.p03-title-clear { all: unset; display: grid; place-items: center; width: 28px; height: 28px; color: var(--label-tertiary); cursor: pointer; }
+.p03-title-clear .icon { width: 18px; height: 18px; }
+.p03-summary.detail { padding-top: 0; }
+.bottom-bar > .btn.tertiary.p03-text-btn { align-self: center; min-height: 44px; color: var(--state-danger); background: none; }
 .p03-when { margin-top: var(--space-2); font-size: var(--type-subhead); color: var(--label-secondary); }
 .p03-route { margin: 0 var(--gutter); height: 250px; border-radius: var(--radius-l); overflow: hidden; background: var(--fill-quiet); }
 .p03-route svg { display: block; width: 100%; height: 100%; }
@@ -80,7 +108,20 @@
 .p03-seg { padding: var(--space-2) var(--gutter) var(--space-4); }
 .p03-week .chart, .p03-month .cal { margin: 0; }
 .p03-week { padding-left: var(--space-5); padding-right: var(--space-3); }
-.p03-week-note { font-size: var(--type-footnote); color: var(--label-secondary); margin-top: var(--space-2); min-height: 18px; }
+.p03-week-lead { font-size: var(--type-headline); font-weight: var(--w-semibold); margin-bottom: var(--space-3); }
+.p03-week-sum { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: var(--space-3); }
+.p03-week-sum .l { font-size: var(--type-subhead); color: var(--label-secondary); }
+.p03-week-sum .v { font-size: var(--type-title3); font-weight: var(--w-semibold); font-variant-numeric: tabular-nums; }
+.p03-week-sum small { font-size: var(--type-subhead); color: var(--label-secondary); font-weight: var(--w-regular); margin-left: var(--space-1); }
+.p03-wk { display: block; width: 100%; overflow: visible; }
+.p03-wk .g { stroke: var(--separator); stroke-width: 0.5; }
+.p03-wk .tick { font-size: var(--type-caption2); fill: var(--label-secondary); font-variant-numeric: tabular-nums; }
+.p03-wk .tick.now { fill: var(--label-primary); font-weight: var(--w-semibold); }
+.p03-wk .b { fill: color-mix(in srgb, var(--label-tertiary) 40%, transparent); }
+.p03-wk .b.today { fill: var(--accent); }
+.p03-legend { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-3) var(--space-3) 0; font-size: var(--type-caption); color: var(--label-secondary); }
+.p03-legend i { width: 14px; height: 14px; border-radius: 4px; background: color-mix(in srgb, var(--accent) calc(var(--heat) * 100%), transparent); }
+.p03-legend span { margin-left: var(--space-2); }
 .p03-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--space-4); margin-top: var(--space-4); padding-top: var(--space-4); border-top: 0.5px solid var(--separator); }
 .p03-stats .m-value { font-size: 22px; line-height: 28px; }
 .p03-stats .m-label { font-size: var(--type-footnote); }
@@ -92,3 +133,14 @@
 .p03-thumb svg { display: block; width: 100%; height: 100%; }
 .p03-thumb .map-route path:first-child { stroke-width: 5px; }
 .p03-thumb .map-route path:last-child { stroke-width: 3px; }
+
+/* 記録前: タブバーはシートの中に入れず、常に浮く層に（§2.5.2-2 ガラスの上にガラスを重ねない）。
+   シートの地は中身（つまみ＋.p03-start）の高さで終わらせ、下端をタブバーの上端から space.3 以上離す */
+.screen[data-screen="run_start"] .t02-sheet { background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+.screen[data-screen="run_start"] .t02-grab { background: color-mix(in srgb, var(--surface-raised) 94%, transparent); border-radius: 34px 34px 0 0; box-shadow: 0 -0.5px 0 var(--glass-edge), 0 -8px 24px rgba(0, 0, 0, 0.10); -webkit-backdrop-filter: blur(24px) saturate(1.6); backdrop-filter: blur(24px) saturate(1.6); }
+.screen[data-screen="run_start"] .p03-start { background: color-mix(in srgb, var(--surface-raised) 94%, transparent); border-radius: 0 0 34px 34px; padding-bottom: var(--space-5); box-shadow: 0 10px 24px rgba(0, 0, 0, 0.10); -webkit-backdrop-filter: blur(24px) saturate(1.6); backdrop-filter: blur(24px) saturate(1.6); }
+.screen[data-screen="run_start"] .t02-body { overflow: visible; }
+.phone .p03-title-input:focus, .phone .p03-title-input:focus-visible { outline: none; }
+.p03-title-field:focus-within { box-shadow: none; }
+/* 一覧から開いた詳細（T01 の灰色の地）では、カードは白（地の上のカード） */
+.p03-summary.detail .p03-card, .p03-summary.detail .p03-pb.plain { background: var(--surface-card-on-grouped); }

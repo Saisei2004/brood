@@ -96,8 +96,8 @@ function openNew(c, nid) {
       const th = stepper({ value: st.th, min: 10, max: 32, onChange: (x) => { st.th = x; thV.textContent = `${x}℃`; refresh(); } });
       const mins = stepper({ value: st.mins, min: 1, max: 60, step: 5, onChange: (x) => { st.mins = x; mV.textContent = `${x}分`; refresh(); } });
       trigBox.replaceChildren(field('温湿度計', sensorSeg), field('条件', dir),
-        h('div', { class: 'inset', role: 'list' }, h('div', { class: 'row' }, h('span', { class: 'main' }, h('span', { class: 'title' }, 'しきい値')), thV, th), h('div', { class: 'row' }, h('span', { class: 'main' }, h('span', { class: 'title' }, '続いた時間')), mV, mins)),
-        h('p', { class: 'p10-note' }, icon('info.circle'), '一度動いたら、しきい値を戻るまで繰り返しません'));
+        h('div', { class: 'inset', role: 'list' }, h('div', { class: 'row' }, h('span', { class: 'main' }, h('span', { class: 'title' }, '温度')), thV, th), h('div', { class: 'row' }, h('span', { class: 'main' }, h('span', { class: 'title' }, '続いた時間')), mV, mins)),
+        h('p', { class: 'p10-note' }, icon('info.circle'), '一度動いたら、温度が戻るまで繰り返しません'));
     }
     refresh();
   };
@@ -106,14 +106,15 @@ function openNew(c, nid) {
   const actChips = chips(ACTS.map((a) => a.label), { onChange: (sel) => { st.act = ACTS.find((a) => a.label === sel[0]) || null; refresh(); } });
   actChips.classList.add('p10-actchips');
   const nameField = textField({ label: '名前', placeholder: '空なら自動で付けます', onChange: (v) => { st.name = v.trim(); } });
-  body.append(field('きっかけ', kindSeg), trigBox, field('すること', actChips), nameField, preview, save);
+  body.append(field('きっかけ', kindSeg), trigBox, field('すること', actChips), nameField);
   drawTrig();
-  const sheet = openSheet(c.view.overlay, { title: '自動実行を追加', titleCenter: true, content: body, detents: ['high'], detent: 'high' });
+  // 保存は下端に固定し、そのすぐ上に「何が起きるか」の 1 文を置く。閉じる手段は左上の「キャンセル」1 つ
+  const sheet = openSheet(c.view.overlay, { title: '自動実行を追加', titleCenter: true, content: body, detents: ['high'], detent: 'high', footer: [preview, save], cancel: true });
 }
 function field(label, el) { return h('div', { class: 'p10-field' }, label ? h('div', { class: 'p10-label' }, label) : null, el); }
 
 // ---------- 履歴 ----------
-const SRC = { tap: 'タイルから', detail: '詳細から', scene: '場面', auto: '自動実行', undo: '取り消し', retry: '送り直し' };
+const SRC = { tap: '家の画面から', detail: '機器の画面から', scene: '場面', auto: '自動実行', undo: '取り消し', retry: '送り直し' };
 registerBlock('ui.p10_log', {
   render(item, c) {
     const rt = c.rt;
@@ -127,7 +128,7 @@ registerBlock('ui.p10_log', {
       let rows = rt.db.all('SELECT * FROM "commands" ORDER BY created_at DESC, id DESC LIMIT 80', [], 'commands');
       if (filter === '失敗') rows = rows.filter((r) => r.status === 'failed' || r.status === 'skipped');
       if (filter === '自動') rows = rows.filter((r) => r.auto);
-      if (!rows.length) { listBox.replaceChildren(emptyState({ iconName: filter === '失敗' ? 'checkmark.circle' : 'list.bullet', title: filter === '失敗' ? '失敗した操作はありません' : '操作の記録はまだありません', body: filter === '失敗' ? '届かなかった命令と、応答しなかった機器がここに出ます' : null })); return; }
+      if (!rows.length) { listBox.replaceChildren(emptyState({ iconName: filter === '失敗' ? 'checkmark.circle' : 'list.bullet', title: filter === '失敗' ? '届かなかった操作はありません' : '操作した記録がここに並びます', body: filter === '失敗' ? '届かなかった操作と、応答しなかった機器がここに出ます' : null })); return; }
       const byDay = [];
       for (const r of rows) { const day = relDay(r.created_at, rt.now()); let g = byDay.find((x) => x.day === day); if (!g) byDay.push((g = { day, rows: [] })); g.rows.push(r); }
       listBox.replaceChildren(...byDay.map((g) => section(h('div', { class: 'inset', role: 'list' }, g.rows.map((r) => logRow(r))), { header: g.day })));
@@ -150,8 +151,8 @@ registerBlock('ui.p10_log', {
       if (r.why) steps.push(['きっかけ', r.why, TRIG_ICON[r.auto ? (/℃/.test(r.why) ? 'temp' : /家/.test(r.why) ? 'arrive' : 'time') : 'time']]);
       if (r.auto) steps.push(['自動実行', `「${r.auto}」`, 'flowchart']);
       if (r.scene) steps.push(['場面', `「${r.scene}」`, 'checklist']);
-      if (!r.auto && !r.scene) steps.push(['操作', SRC[r.source] || 'タイルから', 'hand.tap']);
-      steps.push(['命令', `${r.name}を${r.what}`, 'arrow.up.right']);
+      if (!r.auto && !r.scene) steps.push(['押した所', SRC[r.source] || '家の画面から', 'hand.tap']);
+      steps.push(['送った操作', `${r.name}を${r.what}`, 'arrow.up.right']);
       steps.push(['結果', r.status === 'ok' ? `届きました（${r.via ?? ''}${r.ms ? `・${(r.ms / 1000).toFixed(1)}秒` : ''}）` : r.status === 'failed' ? `届きませんでした。${r.reason ?? ''}` : r.status === 'skipped' ? `送りませんでした。${r.reason ?? ''}` : '送信中', r.status === 'ok' ? 'checkmark.circle' : 'exclamationmark.triangle']);
       return h('ol', { class: 'p10-chain', 'aria-label': 'なぜ動いたか' }, steps.map(([k, v, ic], i) => h('li', { class: i === steps.length - 1 && r.status !== 'ok' ? 'bad' : '' }, h('span', { class: 'p10-cico' }, icon(ic)), h('span', {}, h('b', {}, k), v))));
     }
@@ -162,7 +163,7 @@ registerBlock('ui.p10_log', {
 });
 
 // ---------- リモコンを撮る ----------
-const STAGES = ['周りをぼかす', '送信', 'ボタンを読む', '命令と照合'];
+const STAGES = ['周りをぼかす', '送信', 'ボタンを読む', '使えるボタンを探す'];
 registerBlock('ui.p10_scan', {
   slot: 'media',   // カメラの型で画面いっぱいに置く（映像を自分で描く）
   render(item, c) {
@@ -177,7 +178,7 @@ registerBlock('ui.p10_scan', {
     pill.querySelector('.icon')?.remove(); pill.querySelector('.dot')?.remove();
     const close = iconButton('xmark', { a11y: 'やめる', cls: 'clear', onTap: () => { c.exec(`call:${nid}.scan_cancel`); c.exec('back'); } });
     const top = h('div', { class: 'p10-scan-top' }, close, pill);
-    const hint = h('p', { class: 'p10-scan-hint' }, '撮った写真はボタンを読むためだけに送ります。リモコンの周りはぼかしてから送ります');
+    const hint = h('p', { class: 'p10-scan-hint' }, '写真はボタンを読むためだけに送り、リモコンの周りはぼかします');
     const shutter = shutterButton({ onTap: () => c.exec(`call:${nid}.scan_shoot`) });
     const bottom = h('div', { class: 'p10-scan-bottom' }, hint, h('div', { class: 'p10-scan-shut' }, shutter));
     const wait = h('div', { class: 'p10-scan-wait' });
@@ -225,22 +226,23 @@ registerBlock('ui.p10_scan', {
       const mapped = res.keys.filter((k) => k.code).length;
       // 下書きのリモコン画面: 写真の並び（上から下・左から右）のまま、使えるボタンと対応の無いボタン
       const order = [...res.keys].sort((p, q) => (Math.abs(p.y - q.y) < 0.03 ? p.x - q.x : p.y - q.y));
-      const pad = h('div', { class: 'p10-pad p10-draftpad', role: 'group', 'aria-label': `ボタン ${res.keys.length} 個のうち ${mapped} 個を命令に対応付けました` },
+      const pad = h('div', { class: 'p10-pad p10-draftpad', role: 'group', 'aria-label': `${res.keys.length}個のボタンのうち${mapped}個を使えるようにしました` },
         order.map((k) => h('div', { class: `p10-key ${k.code ? '' : 'miss'} ${k.primary ? 'wide' : ''}` }, k.code ? null : icon('link.slash'), k.label)));
       const missing = res.keys.filter((k) => !k.code);
       const body = h('div', { class: 'p10-draft' },
         h('div', { class: 'p10-draft-meta' },
           h('div', { class: 'r-title' }, 'オーディオのリモコン'),
           h('span', { class: 'conf' }, icon('exclamationmark'), '確認してください'),
-          h('p', { class: 'p10-sub' }, `ボタン ${res.keys.length} 個を読み、${mapped} 個をハブの赤外線の命令に対応付けました`)),
+          h('p', { class: 'p10-sub' }, `${res.keys.length}個のボタンのうち${mapped}個を使えるようにしました`)),
         pad,
-        missing.length ? h('p', { class: 'p10-note' }, icon('info.circle'), `${missing.map((k) => `「${k.label}」は${k.note}`).join('、')}ため、灰色のまま置いています。あとで本体のリモコンから覚えさせられます`) : null,
+        missing.length ? h('p', { class: 'p10-note' }, icon('info.circle'), `${missing.map((k) => `「${k.label}」`).join('')}は、あとで本体のリモコンから覚えさせてください`) : null,
         h('div', { class: 'p10-field' }, textField({ label: '名前', value: st.name, onChange: (v) => { st.name = v.trim() || res.name; } })),
         h('div', { class: 'p10-field' }, h('div', { class: 'p10-label' }, '部屋'), segment(ROOMS, { value: st.room, onChange: (v) => { st.room = v; } })),
-        h('div', { class: 'btn-row' }, button({ label: '撮り直す', variant: 'secondary', onTap: () => { sheet.close(); sheet = null; c.exec(`call:${nid}.scan_start`); } }),
-          button({ label: '保存', variant: 'primary', onTap: () => { c.exec(`call:${nid}.scan_save`, { name: st.name, room: st.room }); sheet.close(); sheet = null; c.exec('back'); showToast(c.view.overlay, { text: `${st.name}を${st.room}に追加しました`, iconName: 'checkmark.circle' }); } })),
         h('div', { class: 'r-src' }, icon('cloud-upload'), 'クラウドで推定。写真は読み終えたら消します'));
-      sheet = openSheet(c.view.overlay, { title: '下書き', titleCenter: true, content: body, detents: ['mid', 'high'], detent: 'high', onClose: () => { if (sheet) { sheet = null; if (nodeOf(rt)?.out.scan?.phase === 'draft') { c.exec(`call:${nid}.scan_start`); } } } });
+      // 保存は下端に固定。撮り直すは灰色の副ボタン（全幅にしない）
+      const foot = h('div', { class: 'btn-row p10-draft-foot' }, button({ label: '撮り直す', variant: 'secondary', onTap: () => { sheet.close(); sheet = null; c.exec(`call:${nid}.scan_start`); } }),
+        button({ label: '保存', variant: 'primary', onTap: () => { c.exec(`call:${nid}.scan_save`, { name: st.name, room: st.room }); sheet.close(); sheet = null; c.exec('back'); showToast(c.view.overlay, { text: `${st.name}を${st.room}に追加しました`, iconName: 'checkmark.circle' }); } }));
+      sheet = openSheet(c.view.overlay, { title: '下書き', titleCenter: true, content: body, footer: foot, detents: ['mid', 'high'], detent: 'high', onClose: () => { if (sheet) { sheet = null; if (nodeOf(rt)?.out.scan?.phase === 'draft') { c.exec(`call:${nid}.scan_start`); } } } });
     }
     return el;
   },

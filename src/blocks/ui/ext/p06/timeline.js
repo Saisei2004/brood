@@ -49,7 +49,8 @@ claim('ui.calendar', {
       const todayBtn = showingToday && !s.day ? null : pressable(h('button', { class: 'p06-chipbtn' }, '今日'), () => { s.focus = null; s.day = null; bump(rt); });
       const nav = (ic, dir, a) => pressable(h('button', { class: 'p06-iconbtn', 'aria-label': a }, icon(ic)), () => shift(dir));
       const st = [...rt.nodes.values()].find((x) => x.cfg.type === 'proc.aggregate' && x.cfg.op !== 'group')?.out;
-      const foot = st?.value ? h('div', { class: 'p06-cal-foot' }, h('span', {}, `${st.value}日続けて書いています`), h('span', { class: 'num' }, `記録した日 ${st.days}日`)) : null;
+      // 自分の記録が 3 日たまるまでは日数を出さない（見本は数えない。途切れても責めない §5.15）
+      const foot = st?.days >= 3 ? h('div', { class: 'p06-cal-foot' }, h('span', {}, st.value >= 2 ? `${st.value}日続けて書いています` : ''), h('span', { class: 'num' }, `記録した日 ${st.days}日`)) : null;
       rc(box, h('div', { class: 'p06-cal-card' },
         h('div', { class: 'p06-cal-head' }, toggle, h('span', { class: 'sp' }), todayBtn, nav('chevron.left', -1, open ? '前の月' : '前の週'), nav('chevron.right', 1, open ? '次の月' : '次の週')),
         h('div', { class: 'p06-cal-grid', role: 'grid' }, ...[...W].map((w, i) => h('div', { class: `wd ${i === 6 ? 'sun' : ''}` }, w)), ...cells),
@@ -80,15 +81,19 @@ claim('ui.list', {
   },
 });
 
-function item_(c, e, tap) {
+function item_(c, e, tap, { mixed = false } = {}) {
   const rt = c.rt;
   const ph = firstPhoto(rt, e.id);
   const title = entryTitle(e) || (attachmentsOf(rt, e.id, 'audio').length ? '声の記録' : '（本文なし）');
   const ex = entryExcerpt(e);
-  const el = h('button', { class: `p06-item ${e.status === 'draft' ? 'draft' : ''}`, role: 'listitem', dataset: { rowId: e.id }, 'aria-label': `${hm(e.occurred_at)}、${title}${ex ? '。' + ex.slice(0, 40) : ''}` },
+  const m = moodOf(e.mood);
+  // 付属は場所・天気の 2 つだけ。星は題名の横の小さな塗りの記号、気分は写真の左下に記号だけ（J3）。「見本」は自分の記録と混ざる時だけ（C14）
+  const thumb = ph ? h('span', { class: 'p06-thumb-w' }, photoImg(ph.file, { size: 132, cls: 'p06-thumb', alt: '' }), m ? h('span', { class: 'p06-thumb-mood', 'aria-label': `気分、${m.label}` }, icon(m.icon)) : null) : null;
+  const el = h('button', { class: `p06-item ${e.status === 'draft' ? 'draft' : ''}`, role: 'listitem', dataset: { rowId: e.id }, 'aria-label': `${hm(e.occurred_at)}、${title}${e.starred ? '、星付き' : ''}${ex ? '。' + ex.slice(0, 40) : ''}` },
     h('span', { class: 'p06-time num' }, hm(e.occurred_at)),
-    h('span', { class: 'p06-main' }, h('span', { class: 'p06-title' }, title), ex ? h('span', { class: 'p06-ex' }, ex) : null, metaLine(rt, e)),
-    ph ? photoImg(ph.file, { size: 132, cls: 'p06-thumb', alt: '' }) : null);
+    h('span', { class: 'p06-main' }, h('span', { class: 'p06-title' }, title, e.starred ? h('span', { class: 'p06-star', 'aria-hidden': 'true' }, icon('star.fill')) : null), ex ? h('span', { class: 'p06-ex' }, ex) : null,
+      metaLine(rt, e, { audio: false, mood: false, star: false, sample: mixed })),
+    thumb);
   pressable(el, () => c.exec(e.status === 'draft' ? 'go:editor' : tap, { row: e }), {
     longPress: (ev) => menuAt(c, ev, [
       { label: e.starred ? '星を外す' : '星を付ける', icon: 'star', onTap: () => toggleStar(c, e) },
@@ -104,10 +109,14 @@ function timeline(c, item, rows) {
   const rt = c.rt, s = J(rt), now = rt.now();
   const out = [];
   const samples = rows.filter((r) => r.sample).length;
-  if (samples && !s.hideSampleNote && !s.day) {
-    out.push(h('div', { class: 'p06-note', role: 'note' }, icon('info.circle'),
-      h('span', { class: 't' }, `見本の記録${samples}件を表示しています。自分で書いた記録とは分けてあります。`),
-      pressable(h('button', { class: 'p06-link' }, '見本を消す'), () => removeSamples(c, samples))));
+  const mixed = samples > 0 && samples < rows.length;
+  // 見本の帯は footnote の 1 行。× で閉じられ、2 回閉じたらもう出さない（06-10）
+  const closed = Number(localStorage.getItem('p06.sampleNoteClosed') || 0);
+  if (samples && !s.hideSampleNote && !s.day && closed < 2) {
+    out.push(h('div', { class: 'p06-note', role: 'note' },
+      h('span', { class: 't' }, `見本の記録${samples}件を表示中`),
+      pressable(h('button', { class: 'p06-link' }, '見本を削除'), () => removeSamples(c, samples)),
+      pressable(h('button', { class: 'p06-note-x', 'aria-label': '見本の案内を閉じる' }, icon('xmark')), () => { localStorage.setItem('p06.sampleNoteClosed', String(closed + 1)); s.hideSampleNote = true; bump(rt); })));
   }
   let list = rows;
   if (s.day) {
@@ -126,7 +135,7 @@ function timeline(c, item, rows) {
         s.day > dayKey(now) ? null : button({ label: 'この日の記録を書く', iconName: 'square.and.pencil', variant: 'secondary', onTap: () => c.exec('go:editor', { at: Math.min(at, now) }) })));
       return out;
     }
-    out.push(section(h('div', { class: 'inset', role: 'list' }, list.map((e) => item_(c, e, item.tap)))));
+    out.push(section(h('div', { class: 'inset', role: 'list' }, list.map((e) => item_(c, e, item.tap, { mixed })))));
     return out;
   }
   if (!list.length) {
@@ -140,17 +149,17 @@ function timeline(c, item, rows) {
     const sub = k !== 'draft' && /^今日|^昨日/.test(head) ? jDate(keyToMs(k)) : null;
     out.push(h('section', { class: 'section p06-group' },
       h('h2', { class: 'section-h' }, head, sub ? h('span', { class: 'p06-h-sub' }, sub) : null),
-      h('div', { class: 'inset', role: 'list' }, es.map((e) => item_(c, e, item.tap)))));
+      h('div', { class: 'inset', role: 'list' }, es.map((e) => item_(c, e, item.tap, { mixed })))));
   }
   return out;
 }
 
 function removeSamples(c, n) {
   openDialog(c.view.overlay, {
-    title: '見本の記録を消しますか？',
-    message: `見本の${n}件と、その写真・音声が消えます。自分で書いた記録は残ります。`,
+    title: '見本の記録を削除しますか？',
+    message: `見本の${n}件と、その写真・音声を削除します。自分で書いた記録は残ります。`,
     buttons: [{ label: 'キャンセル', role: 'cancel' }, {
-      label: '消す', role: 'destructive', onTap: () => {
+      label: '削除', role: 'destructive', onTap: () => {
         const rt = c.rt;
         const ids = rt.db.all(`SELECT id FROM "${T}" WHERE sample = 1`).map((r) => r.id);
         for (const id of ids) { for (const a of attachmentsOf(rt, id)) rt.db.remove(A, a.id, { soft: false }); rt.db.remove(T, id, { soft: false }); }
@@ -165,7 +174,7 @@ function yearCards(c, item, rows) {
   const rt = c.rt;
   if (!rows.length) return [emptyState({ iconName: 'calendar', title: '過去の同じ日の記録はありません', body: '1年続けると、ここに去年の今日が出ます' })];
   const nowY = new Date(rt.now()).getFullYear();
-  return rows.map((e) => {
+  return [notifyAsk(c), ...rows.map((e) => {
     const y = new Date(e.occurred_at).getFullYear();
     const ph = firstPhoto(rt, e.id);
     const card = h('button', { class: 'p06-yc', 'aria-label': `${nowY - y}年前、${jDate(e.occurred_at, { year: true })}。${entryTitle(e)}` },
@@ -177,7 +186,21 @@ function yearCards(c, item, rows) {
         metaLine(rt, e, { draft: false })));
     pressable(card, () => c.exec(item.tap, { row: e }));
     return h('section', { class: 'section' }, card);
-  });
+  })];
+}
+/** 「1年前の今日」を初めて開いた時に、毎朝の通知を聞く（既定はオフ。§5.8・06-3）。決めたら出さない */
+function notifyAsk(c) {
+  const rt = c.rt, s = J(rt), k = 'on_this_day_notify';
+  if (!(k in (rt.def.settings || {})) || rt.settings[k] || s.otdAsked || localStorage.getItem('p06.otdAsked')) return null;
+  const done = () => { s.otdAsked = true; localStorage.setItem('p06.otdAsked', '1'); bump(rt); };
+  const on = () => { rt.settings[k] = true; rt.emitLocal('settings', rt.settings); done(); };
+  const gate = c.view.perms;
+  return h('section', { class: 'section' }, h('div', { class: 'inset p06-ask' },
+    h('div', { class: 'p06-ask-t' }, '毎朝、1年前の今日を知らせますか？'),
+    h('div', { class: 'p06-ask-s' }, '中身は通知に出さず「1年前の記録があります」とだけ知らせます。設定でいつでも変えられます。'),
+    h('div', { class: 'p06-ask-a' },
+      button({ label: '今はしない', variant: 'tertiary', onTap: done }),
+      button({ label: '知らせる', variant: 'secondary', onTap: () => (gate && rt.perm.notifications !== true ? gate.request('notifications', { after: on }) : on()) }))));
 }
 
 function trash(c) {
@@ -209,9 +232,19 @@ claim('ui.card', {
   },
 });
 
+/** 入口（1 年前の今日・今週のまとめ）は 1 枚の段に 2 行でまとめる（J2）。最初の入口がまとめて描き、後の入口は何も描かない */
 function teaser(item, c) {
-  const rt = c.rt, tap = String(item.tap || '');
+  const rt = c.rt;
   if (J(rt).day) return null; // 日を選んでいる間は、その日の記録をカレンダーのすぐ下に出す
+  const sd = rt.def.screens?.[c.view?.screen?.name] || Object.values(rt.def.screens || {}).find((x) => (x.body || []).includes(item));
+  const all = (sd?.body || []).filter((b) => b.type === 'ui.card' && b.kind === 'header' && !b.source && (!b.when || c.val(`\${${b.when}}`)));
+  if (all.length > 1 && all[0] !== item && all.includes(item)) return null;
+  const rows = (all.length > 1 && all.includes(item) ? all : [item]).map((it) => teaserRow(it, c)).filter(Boolean);
+  if (!rows.length) return null;
+  return h('section', { class: 'section p06-tz-sec' }, h('div', { class: 'inset', role: 'list' }, rows));
+}
+function teaserRow(item, c) {
+  const rt = c.rt, tap = String(item.tap || '');
   let lead, sub;
   if (/on_this_day/.test(tap)) {
     const rows = rt.nodes.get('on_this_day')?.out.rows || [];
@@ -227,9 +260,9 @@ function teaser(item, c) {
     lead = h('span', { class: 'p06-tz-ic' }, icon('text-quote'));
     sub = `この7日間の${n}件をまとめます`;
   }
-  const el = h('button', { class: 'p06-tz', 'aria-label': `${item.title}。${sub}` }, lead, h('span', { class: 'p06-tz-m' }, h('span', { class: 'p06-tz-t' }, item.title), h('span', { class: 'p06-tz-s' }, sub)), h('span', { class: 'chev' }, icon('chevron.right')));
+  const el = h('button', { class: 'p06-tz', role: 'listitem', 'aria-label': `${item.title}。${sub}` }, lead, h('span', { class: 'p06-tz-m' }, h('span', { class: 'p06-tz-t' }, item.title), h('span', { class: 'p06-tz-s' }, sub)), h('span', { class: 'chev' }, icon('chevron.right')));
   pressable(el, () => c.exec(item.tap));
-  return h('section', { class: 'section p06-tz-sec' }, el);
+  return el;
 }
 
 /** 記録を読む（詳細）。先頭の写真・日付・場所/天気/気分・題名・本文・タグ・星と削除 */
@@ -304,7 +337,7 @@ function question(c, node) {
   return [aiShell('問いかけ', [
     h('p', { class: 'p06-ai-q' }, q),
     h('div', { class: 'p06-ai-acts' },
-      button({ label: '見出しにして書く', variant: 'secondary', onTap: () => { const e = getEntry(rt, J(rt).editingId); if (e) rt.db.update(T, e.id, { body: `${String(e.body || '').replace(/\s+$/, '')}${e.body ? '\n\n' : ''}## ${q}\n` }); rt.exec(`call:${node.id}.clear`); } }),
+      button({ label: 'この問いで書く', variant: 'secondary', onTap: () => { const e = getEntry(rt, J(rt).editingId); if (e) rt.db.update(T, e.id, { body: `${String(e.body || '').replace(/\s+$/, '')}${e.body ? '\n\n' : ''}## ${q}\n` }); rt.exec(`call:${node.id}.clear`); } }),
       button({ label: '別の問い', variant: 'tertiary', onTap: () => rt.exec(`run:${node.id}`) })),
     src()], { onClose: () => rt.exec(`call:${node.id}.clear`) })];
 }
@@ -336,7 +369,7 @@ function weekly(c, node, item) {
   const lines = r.lines.filter((l) => !J(rt).hiddenLines?.[l.source_ids[0]]);
   const list = h('div', { class: 'inset', role: 'list' }, lines.map((l) => {
     const e = getEntry(rt, l.source_ids[0]);
-    const el = h('button', { class: 'row p06-wl', role: 'listitem' }, h('span', { class: 'main' }, h('span', { class: 'title' }, l.text), e ? h('span', { class: 'subtitle' }, `根拠: ${jDate(e.occurred_at)} ${hm(e.occurred_at)}の記録`) : null), h('span', { class: 'chev' }, icon('chevron.right')));
+    const el = h('button', { class: 'row p06-wl', role: 'listitem' }, h('span', { class: 'main' }, h('span', { class: 'title' }, l.text), e ? h('span', { class: 'subtitle' }, `元の記録: ${jDate(e.occurred_at)} ${hm(e.occurred_at)}`) : null), h('span', { class: 'chev' }, icon('chevron.right')));
     pressable(el, () => e && c.exec(item.tap || 'go:entry', { row: e }), {
       longPress: (ev) => menuAt(c, ev, [
         { label: '違う（次から外す）', icon: 'xmark.circle', onTap: () => { J(rt).feedback[l.source_ids[0]] = true; rt.exec(`run:${node.id}`); } },

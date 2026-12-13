@@ -4,10 +4,10 @@
 //                  kind: header  → 種類の頭（大きな絵・番号・すみか・説明・進化先）
 //   ui.list        ノラリの一覧（絵の小窓つき）・近くのノラリ（world.visible）・持ち物
 import { h, pressable, jpDate, hm } from '../../../../ui/dom.js';
-import { section, emptyState, segment } from '../../../../ui/kit.js';
+import { section, emptyState, segment, chips } from '../../../../ui/kit.js';
 import { ownFor } from '../../../ext/p01/own.js';
 import { creatureSVG, ballSVG, snackSVG } from '../../../../render/ext/p01.js';
-import { speciesRow, goneKeys, farToast } from './game_map.js';
+import { speciesRow, goneKeys } from './game_map.js';
 import { glyph } from './glyphs.js';
 
 const BIOME = { water: 'みず', green: 'みどり', town: 'まち', night: 'よる' };
@@ -29,12 +29,21 @@ ownFor('ui.photo_grid', {
   render(item, c) {
     const rt = c.rt;
     const el = h('div', { class: 'p01-dex' });
-    let filter = 'all';
+    let filter = 'all', view = rt._p01dexView || 'kinds';
     const head = h('div', { class: 'p01-dex-head' });
-    const seg = segment(['すべて', 'みず', 'みどり', 'まち', 'よる'], { value: 'すべて', a11y: 'すみかで絞る', onChange: (_, i) => { filter = ['all', 'water', 'green', 'town', 'night'][i]; draw(); } });
+    // 入口は 1 つ: 上の切り替えで「種類（図鑑）」と「捕まえた子（1 匹ずつの一覧）」
+    const top = segment(['種類', '捕まえた子'], { value: view === 'kinds' ? '種類' : '捕まえた子', a11y: 'ノラリ帳の表示', onChange: (_, i) => { view = rt._p01dexView = i ? 'mine' : 'kinds'; draw(); } });
+    const bio = chips(['すべて', 'みず', 'みどり', 'まち', 'よる'], { selected: ['すべて'], onChange: ([v]) => { filter = { すべて: 'all', みず: 'water', みどり: 'green', まち: 'town', よる: 'night' }[v] || 'all'; draw(); } });
+    bio.setAttribute('aria-label', 'すみかで絞る');
     const grid = h('div', { class: 'p01-dex-grid', role: 'list' });
-    el.append(head, h('div', { class: 'p01-dex-seg' }, seg), grid);
+    const mine = h('div', { class: 'p01-dex-mine' });
+    const bioBox = h('div', { class: 'p01-dex-bio' }, bio);
+    el.append(h('div', { class: 'p01-dex-seg' }, top), head, bioBox, grid, mine);
     function draw() {
+      const kinds = view === 'kinds';
+      head.style.display = bioBox.style.display = grid.style.display = kinds ? '' : 'none';
+      mine.style.display = kinds ? 'none' : '';
+      if (!kinds) { if (!mine.firstChild) mine.append(creatureList({ source: 'creatures order by id desc', tap: item.tap, empty: '捕まえたノラリがここに並びます' }, c)); return; }
       const rows = (rt.db.select(item.source, rt.ctx(c.scope)) || []);
       const { caught, seen } = stats(rt);
       const nC = rows.filter((r) => caught.has(r.no)).length, nS = rows.filter((r) => seen.has(r.no) || caught.has(r.no)).length;
@@ -51,7 +60,7 @@ ownFor('ui.photo_grid', {
         const state = got ? 'got' : saw ? 'seen' : 'none';
         const cell = h('button', { class: `p01-cell ${state}`, role: 'listitem', 'aria-label': state === 'none' ? `${r.no}番。まだ出会っていません` : `${r.no}番 ${r.name}。${got ? `${got.n}匹捕まえました` : '見かけただけです'}` },
           h('span', { class: 'no num' }, `No.${pad(r.no)}`),
-          art(r.no, 120),
+          state === 'none' ? h('span', { class: 'p01-q', 'aria-hidden': 'true' }, '？') : art(r.no, 120),
           h('span', { class: 'nm' }, state === 'none' ? '' : r.name),
           got && got.n > 1 ? h('span', { class: 'ct num', 'aria-hidden': 'true' }, `×${got.n}`) : null);
         pressable(cell, () => {
@@ -85,8 +94,13 @@ function caughtCard(item, c) {
   let first = false;
   try { first = rt.db.all('SELECT COUNT(*) AS n FROM creatures WHERE species_no = ?', [r.species_no], 'creatures')[0].n === 1; } catch { /* */ }
   const el = h('div', { class: 'p01-caught' });
-  // 回せるノラリ（左右にドラッグ）
-  const turn = h('div', { class: 'p01-turn', role: 'img', 'aria-label': `${r.name}の絵。左右にドラッグで回せます`, tabindex: '0' });
+  // 紙吹雪（この画面だけ、1 回。ノラリの後ろの層）
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches && !rt._p01Confetti?.has(r.id)) {
+    (rt._p01Confetti ||= new Set()).add(r.id);
+    el.append(confetti());
+  }
+  // 回せるノラリ（左右になぞる）
+  const turn = h('div', { class: 'p01-turn', role: 'img', 'aria-label': `${r.name}の絵。左右になぞると回せます`, tabindex: '0' });
   const fig = art(r.species_no, 240);
   const floor = h('span', { class: 'p01-floor', 'aria-hidden': 'true' });
   turn.append(floor, fig);
@@ -105,7 +119,7 @@ function caughtCard(item, c) {
   turn.addEventListener('keydown', (e) => { if (e.key === 'ArrowLeft') { ang -= 20; apply(); } if (e.key === 'ArrowRight') { ang += 20; apply(); } });
   c.live(() => { const now = performance.now(); const dt = Math.min(50, now - last); last = now; if (dragX == null && Math.abs(vel) > 0.05) { ang += vel * (dt / 16); vel *= 0.92; apply(); } });
   el.append(turn);
-  el.append(h('div', { class: 'p01-hint' }, '左右にドラッグで回せます'));
+  el.append(h('div', { class: 'p01-hint' }, '左右になぞると回せます'));
   // 名前と記録
   el.append(h('div', { class: 'p01-caught-name' },
     h('h1', {}, r.name),
@@ -113,24 +127,22 @@ function caughtCard(item, c) {
   if (first) el.append(h('div', { class: 'p01-new', role: 'status' }, glyph('book', { size: 18 }), 'ノラリ帳に新しく載りました'));
   const t = r.created_at ? new Date(r.created_at) : new Date(rt.now());
   const rows = [
-    ['つよさ', h('span', { class: 'num' }, String(r.power ?? '—'))],
+    ['つよさ', h('span', { class: 'num' }, String(r.power ?? '—'), sp.power_max ? h('span', { class: 'p01-of' }, ` / ${sp.power_max}`) : null)],
     ['場所', r.place || '—'],
     ['日時', `${jpDate(t)} ${hm(t)}`],
   ];
-  el.append(section(h('div', { class: 'inset', role: 'list' }, ...rows.map(([k, v]) => h('div', { class: 'row', role: 'listitem' }, h('span', { class: 'main' }, h('span', { class: 'title' }, k)), h('span', { class: 'value' }, v))))));
-  // 紙吹雪（この画面だけ、1 回）
-  if (!matchMedia('(prefers-reduced-motion: reduce)').matches && !rt._p01Confetti?.has(r.id)) {
-    (rt._p01Confetti ||= new Set()).add(r.id);
-    el.append(confetti());
-  }
+  el.append(section(h('div', { class: 'inset', role: 'list' }, ...rows.map(([k, v]) => h('div', { class: 'row', role: 'listitem' }, h('span', { class: 'main' }, h('span', { class: 'title' }, k)), h('span', { class: 'value' }, v)))),
+    { footer: POWER_NOTE }));
   return el;
 }
 
+const POWER_NOTE = 'つよさは1匹ずつ違い、右の数がこの種類の上限です';
 function confetti() {
   const box = h('div', { class: 'p01-confetti', 'aria-hidden': 'true' });
-  const cols = ['var(--accent)', '#E8B84A', '#E07A5F', '#6FA8DC', '#9CCB86'];
-  for (let i = 0; i < 46; i++) {
-    const s = h('i', { style: { left: `${4 + ((i * 37) % 92)}%`, background: cols[i % cols.length], '--dx': `${((i * 53) % 120) - 60}px`, '--rot': `${(i * 97) % 720 - 360}deg`, '--dl': `${(i % 9) * 40}ms`, '--du': `${1300 + ((i * 71) % 700)}ms`, width: `${6 + (i % 3) * 2}px`, height: `${10 + (i % 4) * 2}px` } });
+  // 20 片まで。色はアクセントと中立の 2 色だけ
+  const cols = ['var(--accent)', 'var(--label-tertiary)', 'var(--fill-quiet-2)'];
+  for (let i = 0; i < 20; i++) {
+    const s = h('i', { style: { left: `${4 + ((i * 47) % 92)}%`, background: cols[i % cols.length], '--dx': `${((i * 53) % 120) - 60}px`, '--rot': `${(i * 97) % 720 - 360}deg`, '--dl': `${(i % 9) * 40}ms`, '--du': `${1300 + ((i * 71) % 700)}ms`, width: `${6 + (i % 3) * 2}px`, height: `${10 + (i % 4) * 2}px` } });
     box.append(s);
   }
   setTimeout(() => box.remove(), 2600);
@@ -154,14 +166,8 @@ function speciesHead(item, c) {
     num('一番のつよさ', got ? got.best : '—', ''),
     num('つよさの上限', sp.power_max ?? '—', ''));
   el.append(nums);
-  if (sp.evolves_to) {
-    const to = speciesRow(rt, sp.evolves_to);
-    const know = caught.has(sp.evolves_to) || seen.has(sp.evolves_to);
-    el.append(section(h('div', { class: 'inset' }, h('div', { class: 'row' },
-      h('span', { class: 'lead thumb p01-evo' }, art(sp.evolves_to, 56)),
-      h('span', { class: 'main' }, h('span', { class: 'title' }, `${know ? to?.name : '？？？'}に育ちます`), h('span', { class: 'subtitle' }, '同じ種類を集めて育てると、姿が変わります')))), { header: '進化' }));
-    if (!know) el.querySelector('.p01-evo').classList.add('none');
-  }
+  el.append(h('p', { class: 'p01-species-note' }, 'つよさは1匹ずつ違い、上限に近いほど強い子です'));
+  // 進化（育てる）はまだ遊べないので出さない（行き止まりにしない。README の未実装）
   return el;
 }
 function num(label, v, unit) { return h('div', { class: 'p01-num' }, h('div', { class: 'v num' }, String(v), unit ? h('small', {}, unit) : null), h('div', { class: 'l' }, label)); }
@@ -225,13 +231,17 @@ function nearbyList(item, c) {
       const known = caught.has(s.no) || seen.has(s.no);
       const nm = known ? speciesRow(rt, s.no)?.name : '？？？';
       const near = d <= reach;
-      const el = h('button', { class: `row media ${near ? 'near' : ''}`, role: 'listitem', 'aria-label': `${nm}、${dir}に${d}メートル${near ? '。捕まえられます' : ''}` },
+      // 主文は「どれが近いか」= 距離。遠い子は、捕まえられる所まで「あと何 m」（押した時の言葉と同じ数）
+      const title = near ? `${d}m` : `あと${d - reach}m`;
+      const hint = h('span', { class: 'subtitle p01-row-hint' });
+      const el = h('button', { class: `row media ${near ? 'near' : ''}`, role: 'listitem', 'aria-label': `${nm}、${dir}、${near ? `${d}メートル。捕まえられます` : `あと${d - reach}メートル`}` },
         h('span', { class: `lead thumb p01-thumb ${known ? '' : 'unknown'}` }, art(s.no, 56)),
-        h('span', { class: 'main' }, h('span', { class: 'title' }, nm), h('span', { class: 'subtitle' }, `${dir} ${d}m`)),
-        near ? h('span', { class: 'p01-near-tag' }, '近い') : null);
+        h('span', { class: 'main' }, h('span', { class: 'title num' }, title), h('span', { class: 'subtitle' }, `${dir}・${nm}`), hint),
+        near ? h('span', { class: 'p01-near-tag' }, '捕まえる') : null);
       el.style.setProperty('--sep-left', '88px');
+      if (rt._p01hint === s.key) hint.textContent = '近づくと捕まえられます';
       pressable(el, () => {
-        if (!near) { farToast(c, d - reach); return; }
+        if (!near) { rt._p01hint = s.key; hint.textContent = '近づくと捕まえられます'; setTimeout(() => { if (rt._p01hint === s.key) { rt._p01hint = null; lastKey = ''; } }, 4000); return; }
         c.exec(item.tap, { row: { ...s, name: speciesRow(rt, s.no)?.name } });
       });
       box.append(el);
@@ -257,7 +267,13 @@ function itemList(item, c) {
       el.style.setProperty('--sep-left', '88px');
       box.append(el);
     }
-    wrap.replaceChildren(section(box, { header: '持ち物' }));
+    // 今日歩いた距離（地図の上には出さない。§12.3 の 1〜3 番の情報ではないため）
+    const km = (Number(rt.ref('walk.distance_m') ?? 0) / 1000).toFixed(2);
+    const walked = h('div', { class: 'inset', role: 'list' }, h('div', { class: 'row', role: 'listitem', 'aria-label': `今日歩いた距離、${km}キロメートル` },
+      h('span', { class: 'lead circle-sym p01-walk' }, glyph('footsteps', { size: 18 })),
+      h('span', { class: 'main' }, h('span', { class: 'title' }, '今日歩いた')), h('span', { class: 'value num' }, `${km}km`)));
+    walked.firstChild.style.setProperty('--sep-left', '62px');
+    wrap.replaceChildren(section(box), section(walked, { footer: '乗り物に乗っている間の距離は数えません' }));
   };
   draw(); c.onData(draw);
   return wrap;

@@ -337,7 +337,24 @@ function buildScene(name, W, H, dpr) {
   // 周辺減光（レンズ）
   const vg = g.createRadialGradient(out.width / 2, out.height * 0.48, out.width * 0.3, out.width / 2, out.height * 0.48, out.height * 0.62);
   vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,0.42)'); g.fillStyle = vg; g.fillRect(0, 0, out.width, out.height);
+  photoFinish(g, out.width, out.height, name === 'karaage' ? 31 : 17);
   return out;
+}
+
+/** 写真の仕上げ: 撮像素子の粒状感（明るさのむら）と、わずかな色の偏り。描いた絵の平らさを消す */
+function photoFinish(g, w, h, seed) {
+  const r = rng(seed * 101 + 7);
+  const N = 160, tile = mkCanvas(N, N), tc = tile.getContext('2d');
+  const img = tc.createImageData(N, N);
+  for (let i = 0; i < img.data.length; i += 4) { const v = 128 + (r() + r() + r() - 1.5) * 70; img.data[i] = img.data[i + 1] = img.data[i + 2] = v; img.data[i + 3] = 255; }
+  tc.putImageData(img, 0, 0);
+  g.save(); g.setTransform(1, 0, 0, 1, 0, 0);
+  g.globalCompositeOperation = 'overlay'; g.globalAlpha = 0.16;
+  g.fillStyle = g.createPattern(tile, 'repeat'); g.fillRect(0, 0, w, h);
+  // 低い周波数のむら（照明の濃淡）
+  g.globalCompositeOperation = 'soft-light'; g.globalAlpha = 0.22;
+  for (let k = 0; k < 5; k++) { const x = r() * w, y = r() * h, rad = (0.3 + r() * 0.4) * w; const gr = g.createRadialGradient(x, y, 0, x, y, rad); const lit = r() < 0.5; gr.addColorStop(0, lit ? 'rgba(255,240,220,0.9)' : 'rgba(20,10,0,0.9)'); gr.addColorStop(1, 'rgba(128,128,128,0)'); g.fillStyle = gr; g.fillRect(0, 0, w, h); }
+  g.restore();
 }
 
 const cache = new Map();
@@ -394,7 +411,11 @@ function packageImage(W, H, dpr, product) {
   const r = rng(77);
   const out = mkCanvas(W * dpr, H * dpr), g = out.getContext('2d');
   g.scale(dpr, dpr);
-  drawTable(g, W, H, r);
+  // 包装に近づいて撮るので、奥の卓はぼける（被写界深度）。少し暗く、色も寄せる
+  const bg = mkCanvas(W * dpr, H * dpr), bgc = bg.getContext('2d');
+  bgc.scale(dpr, dpr); drawTable(bgc, W, H, r);
+  g.save(); g.filter = `blur(${(5 * dpr).toFixed(1)}px) brightness(0.86)`; g.setTransform(1, 0, 0, 1, 0, 0);
+  g.drawImage(bg, -12 * dpr, -12 * dpr, out.width + 24 * dpr, out.height + 24 * dpr); g.restore();
   // 手に持った細長い包装（裏面）。少し傾ける
   const pw = 0.74 * W, ph = 0.34 * H;
   g.save(); g.translate(W * 0.5, H * 0.47); g.rotate(-0.06);
@@ -425,14 +446,10 @@ function packageImage(W, H, dpr, product) {
   // 包装のしわとつや
   for (let i = 0; i < 6; i++) { const x0 = -pw / 2 + r() * pw; gr = g.createLinearGradient(x0 - 20, 0, x0 + 20, 0); gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(0.5, `rgba(255,255,255,${0.1 + r() * 0.15})`); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(x0 - 20, -ph / 2, 40, ph); }
   g.restore(); g.restore();
-  // 指（包装を持つ左手の親指）
-  g.save(); g.translate(W * 0.13, H * 0.6); g.rotate(-0.5);
-  shadowed(g, W, () => { const fg = g.createLinearGradient(-30, 0, 30, 0); fg.addColorStop(0, '#c98d6b'); fg.addColorStop(0.5, '#e7b393'); fg.addColorStop(1, '#b97a58'); g.fillStyle = fg; rr(g, -0.055 * W, -0.11 * H, 0.11 * W, 0.2 * H, 0.05 * W); g.fill(); }, { blur: 0.04, a: 0.4 });
-  g.fillStyle = 'rgba(255,235,225,0.55)'; rr(g, -0.035 * W, -0.1 * H, 0.07 * W, 0.05 * H, 0.03 * W); g.fill();
-  g.restore();
   g.setTransform(1, 0, 0, 1, 0, 0);
   const vg = g.createRadialGradient(out.width / 2, out.height * 0.48, out.width * 0.3, out.width / 2, out.height * 0.48, out.height * 0.62);
   vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,0.45)'); g.fillStyle = vg; g.fillRect(0, 0, out.width, out.height);
+  photoFinish(g, out.width, out.height, 77);
   return out;
 }
 /** バーコードの枠（読み取り中の箱）: 包装の上のバーコードの位置（0..1） */

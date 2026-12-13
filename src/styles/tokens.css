@@ -86,7 +86,7 @@
   --series-1: #2F6BDB; --series-2: #E07A10; --series-3: #16938A; --series-4: #8E4FD6; --series-5: #D6457E; --series-6: #A8860C;
   /* Liquid Glass（操作の層だけ。§2.5） */
   --glass-fill: rgba(255, 255, 255, 0.58);
-  --glass-fill-bar: rgba(255, 255, 255, 0.45);   /* タブバー（中身が透ける。0.32 では Chromium のぼかしが弱く、後ろの文字が読めてしまうため 0.45） */
+  --glass-fill-bar: rgba(255, 255, 255, 0.88);   /* タブバー（撮影のブラウザはぼかしを描かず、0.74 でも後ろの文字が名前と重なったため 0.88。ぼかしは 40px） */
   --glass-fill-clear: rgba(255, 255, 255, 0.16);
   --glass-edge: rgba(255, 255, 255, 0.85);
   --glass-edge-low: rgba(255, 255, 255, 0.30);
@@ -124,7 +124,7 @@
   --mode-edit: var(--mode-edit-dark);
   --series-1: #6E9BFF; --series-2: #FFA24D; --series-3: #4CC9BE; --series-4: #B98AF5; --series-5: #FF85B0; --series-6: #D8B840;
   --glass-fill: rgba(40, 40, 44, 0.55);
-  --glass-fill-bar: rgba(30, 30, 33, 0.5);
+  --glass-fill-bar: rgba(30, 30, 33, 0.88);
   --glass-fill-clear: rgba(20, 20, 22, 0.18);
   --glass-edge: rgba(255, 255, 255, 0.22);
   --glass-edge-low: rgba(255, 255, 255, 0.06);

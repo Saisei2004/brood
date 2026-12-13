@@ -5,10 +5,10 @@ import { registerBlock } from '../../../../core/registry.js';
 import { h, pressable } from '../../../../ui/dom.js';
 import { button, segment, toggle, emptyState, section, chips } from '../../../../ui/kit.js';
 import { openSheet, openDialog, showToast } from '../../../../ui/overlays.js';
-import { getPhoto, LIBRARY } from '../../../../render/ext/p05.js';
+import { getPhoto, LIBRARY, onPhotosReady } from '../../../../render/ext/p05.js';
 import {
   ADJUST_KEYS, ADJUST_LABEL, FILTERS, ASPECTS, PROMPT_SUGGESTIONS, CONFIDENCE_LABEL, STRENGTHS,
-  EXPORT_FORMATS, EXPORT_SIZES, estimateSize, stepName, compose, REGION_LABEL,
+  EXPORT_FORMATS, EXPORT_SIZES, estimateSize, stepName, compose, REGION_LABEL, planFromText,
 } from '../../../ext/p05/recipe.js';
 import { createRenderer } from './gl.js';
 import { pi, piButton, renderThumb, dial, fmtSigned, fmtDeg } from './common.js';
@@ -16,14 +16,15 @@ import { pi, piButton, renderThumb, dial, fmtSigned, fmtDeg } from './common.js'
 const TOOL_DEFS = [
   { key: 'auto', label: '自動', icon: 'auto', needs: 'adjust' },
   { key: 'adjust', label: '調整', icon: 'adjust', needs: 'adjust' },
-  { key: 'filter', label: 'フィルタ', icon: 'filter', needs: 'filter' },
+  { key: 'filter', label: 'フィルター', icon: 'filter', needs: 'filter' },
   { key: 'crop', label: '切り抜き', icon: 'crop', needs: 'crop' },
-  { key: 'subject', label: '人', icon: 'subject', needs: 'subject' },
+  { key: 'subject', label: '人物', icon: 'subject', needs: 'subject' },
   { key: 'erase', label: '消去', icon: 'erase', needs: 'erase' },
-  { key: 'local', label: '部分', icon: 'brush', needs: 'mask' },
-  { key: 'words', label: '言葉', icon: 'words', needs: null },
+  { key: 'local', label: '範囲', icon: 'brush', needs: 'mask' },
+  { key: 'words', label: '言葉で', icon: 'words', needs: null },
 ];
-const LOCAL_REGIONS = [{ key: 'sky', label: '空' }, { key: 'subject', label: '人' }, { key: 'background', label: '背景' }, { key: 'radial', label: '円' }, { key: 'brush', label: '塗る' }];
+const LOCAL_REGIONS = [{ key: 'sky', label: '空', icon: 'sky' }, { key: 'subject', label: '人物', icon: 'subject' }, { key: 'background', label: '背景', icon: 'mountain' }, { key: 'radial', label: '円で囲む', icon: 'radial' }, { key: 'brush', label: '指で塗る', icon: 'brush' }];
+let hintShown = false; // 「長押しで元の写真」の案内は起動ごとに 1 回
 const LOCAL_KEYS = ['exposure', 'warmth', 'saturation', 'contrast'];
 
 registerBlock('ui.image_editor', {
@@ -48,6 +49,8 @@ class Editor {
     this.unsub = P.subscribe(() => this.onChange());
     c.live((now) => this.frame(now));
     this.onChange();
+    // 写真の素材を読み終える前に描いた時は、読み終えたら描き直す
+    onPhotosReady(() => { if (this.mode === 'idle') this.buildHome(); else this.dirty = true; });
   }
 
   get rt() { return this.c.rt; }
@@ -83,16 +86,16 @@ class Editor {
       for (const r of rows) {
         const cv = renderThumb(r.photo, Array.isArray(r.recipe) ? r.recipe : [], { long: 300 });
         const info = LIBRARY.find((x) => x.id === r.photo);
-        const card = h('button', { class: 'p05-proj', role: 'listitem', 'aria-label': `${info?.title || '写真'}、手順 ${r.active}` },
+        const card = h('button', { class: 'p05-proj', role: 'listitem', 'aria-label': `${info?.title || '写真'}、編集${r.active}か所` },
           h('span', { class: 'p05-proj-img' }, cv),
           h('span', { class: 'p05-proj-t' }, info?.title || '写真'),
-          h('span', { class: 'p05-proj-s num' }, `手順 ${r.active}・${shortDate(r.edited_at)}`));
+          h('span', { class: 'p05-proj-s num' }, `編集${r.active}か所`), h('span', { class: 'p05-proj-s num' }, shortDate(r.edited_at)));
         pressable(card, () => this.P.open(r.photo));
         strip.append(card);
       }
       scroll.append(section(strip, { header: '続きから', footer: '元の写真は変えずに、手順だけを残しています。' }));
     } else {
-      scroll.append(emptyState({ iconName: 'photo.on.rectangle', title: '編集中の写真はありません', body: '写真を選ぶと、ここに編集の続きが並びます。元の写真は変わりません。' }));
+      scroll.append(emptyState({ iconName: 'photo.on.rectangle', title: '編集の続きがここに並びます', body: '写真を選んで直すと、手順ごと残ります。元の写真は変わりません。' }));
     }
     const bb = h('div', { class: 'bottom-bar' }, button({ label: '写真を選ぶ', variant: 'primary', block: true, onTap: () => this.openPicker() }));
     this.root.replaceChildren(h('div', { class: 'screen grouped has-bottom p05-home-screen' }, scroll, bb));
@@ -101,9 +104,10 @@ class Editor {
   openPicker() {
     const grid = h('div', { class: 'p05-pick', role: 'list' });
     let handle = null;
-    for (const p of LIBRARY) {
+    const roll = [...LIBRARY].sort((a, b) => Date.parse(b.taken) - Date.parse(a.taken)); // 新しい順
+    for (const p of roll) {
       const cv = renderThumb(p.id, [], { long: 260, square: true });
-      const b = h('button', { class: 'p05-pick-cell', role: 'listitem', 'aria-label': `${p.title}、${shortDate(Date.parse(p.taken))}` }, cv);
+      const b = h('button', { class: 'p05-pick-cell', role: 'listitem', 'data-photo': p.id, 'aria-label': `${p.title}、${shortDate(Date.parse(p.taken))}` }, cv);
       pressable(b, () => { handle?.close(); this.P.open(p.id); });
       grid.append(b);
     }
@@ -121,9 +125,12 @@ class Editor {
     this.canvas = h('canvas', { class: 'p05-canvas', 'aria-label': '編集中の写真。長押しで元の写真' });
     this.overlayLayer = h('div', { class: 'p05-over' });
     this.pill = h('div', { class: 'p05-pill', 'aria-live': 'polite' });
-    this.frameEl = h('div', { class: 'p05-frame' }, this.canvas, this.overlayLayer);
-    this.stage = h('div', { class: 'p05-stage' }, this.frameEl, this.pill);
+    this.floatTR = h('div', { class: 'p05-float' });
+    this.frameEl = h('div', { class: 'p05-frame' }, this.canvas, this.overlayLayer, this.floatTR);
+    this.under = h('div', { class: 'p05-under' });
+    this.stage = h('div', { class: 'p05-stage' }, h('div', { class: 'p05-photo-area' }, this.frameEl, this.pill), this.under);
     this.root.replaceChildren(this.stage);
+    if (!hintShown) { hintShown = true; this.hintUntil = performance.now() + 4000; }
     try { this.gl = createRenderer(this.canvas); } catch (e) { this.rt.warnOnce(`p05 GL: ${e.message}`); this.gl = null; }
     if (this.gl) this.gl.setPhoto(this.photo);
     this.bindCanvas();
@@ -143,12 +150,15 @@ class Editor {
     pressable(cancel, () => this.onCancel());
     this.bUndo = piButton('undo', { a11y: '元に戻す', onTap: () => { this.P.undo(); this.haptic(); } });
     this.bRedo = piButton('redo', { a11y: 'やり直す', onTap: () => { this.P.redo(); this.haptic(); } });
-    this.bCompare = piButton('compare', { a11y: '元の写真と比べる', cls: 'p05-compare' });
+    this.bCompare = piButton('compare', { a11y: '元の写真と比べる', cls: 'p05-compare glass' });
     this.bindCompare(this.bCompare);
-    this.bHistory = piButton('history', { a11y: '編集の履歴', onTap: () => this.openHistory() });
+    this.bHistory = piButton('history', { a11y: '編集の履歴', cls: 'glass', onTap: () => this.openHistory() });
     const done = h('button', { class: 'p05-text-btn strong', type: 'button' }, '完了');
     pressable(done, () => this.openExport());
-    top.replaceChildren(cancel, h('div', { class: 'p05-top-mid' }, this.bUndo, this.bRedo), h('div', { class: 'p05-top-mid' }, this.bCompare, this.bHistory), done);
+    // 上は「キャンセル」と「完了」だけ。比べる・履歴は写真の右上、元に戻す・やり直すは写真の下の左（純正の写真アプリの編集と同じ置き方）
+    top.replaceChildren(cancel, done);
+    this.floatTR.replaceChildren(this.bCompare, this.bHistory);
+    this.under.replaceChildren(h('div', { class: 'p05-top-mid' }, this.bUndo, this.bRedo));
     this.refreshTop();
   }
   refreshTop() {
@@ -156,8 +166,6 @@ class Editor {
     if (!this.bUndo) return;
     this.bUndo.toggleAttribute('aria-disabled', !S.past.length);
     this.bRedo.toggleAttribute('aria-disabled', !S.future.length);
-    const n = S.steps.length;
-    this.bHistory.dataset.count = n ? String(n) : '';
     this.bCompare.toggleAttribute('aria-disabled', !S.steps.some((s) => s.on !== false) && !S.plan?.ok);
     this.bCompare.classList.toggle('on', !!this.compareOn);
   }
@@ -227,7 +235,7 @@ class Editor {
     const vals = Object.entries(m.auto).filter(([, v]) => v).map(([k, v]) => `${ADJUST_LABEL[k]} ${fmtSigned(v)}`).join('・');
     body.append(
       h('div', { class: 'p05-auto-head' },
-        h('div', { class: 'p05-auto-t' }, on ? '自動補正を入れました' : 'この写真に合わせて整えます', h('span', {}, on ? vals : m.note)),
+        h('div', { class: 'p05-auto-t' }, on ? '自動補正しました' : 'この写真に合わせて整えます', h('span', {}, on ? vals : m.note)),
         button({ label: on ? '外す' : '自動補正', variant: on ? 'secondary' : 'primary', onTap: () => { this.P.auto(); this.haptic('light'); } })),
     );
     const straight = S.steps.some((s) => s.kind === 'geom' && s.on !== false && Math.abs(s.straighten) > 0.05);
@@ -319,13 +327,13 @@ class Editor {
   panelSubject(body) {
     const S = this.P.state, m = this.P.meta();
     if (!m.subjects) {
-      body.append(h('div', { class: 'p05-msg' }, h('b', {}, '人が見つかりませんでした'), h('span', {}, '部分の道具で、指で範囲を塗れます。')));
+      body.append(h('div', { class: 'p05-msg' }, h('b', {}, '人物が見つかりませんでした'), h('span', {}, '「範囲」の道具で、指で塗って選べます。')));
       const b = button({ label: '指で塗る', variant: 'secondary', onTap: () => { this.u.region = 'brush'; this.selectTool('local'); } });
       body.append(h('div', { class: 'p05-row-end' }, b));
       return;
     }
     const cur = [...S.steps].reverse().find((s) => s.kind === 'subject' && s.on !== false)?.bg || 'keep';
-    body.append(h('div', { class: 'p05-msg' }, h('b', {}, `人を ${m.subjects} 人見つけました`), h('span', { class: 'p05-src' }, '端末内で推定・背景の扱いを選べます')));
+    body.append(h('div', { class: 'p05-msg' }, h('b', {}, `人物を${m.subjects}人見つけました`), h('span', { class: 'p05-src' }, '端末内で推定・背景の扱いを選べます')));
     const opts = [['keep', 'そのまま'], ['blur', 'ぼかす'], ['mono', '白黒'], ['clear', '透明']];
     const seg = segment(opts.map((o) => o[1]), { value: opts.find((o) => o[0] === cur)[1], a11y: '背景',
       onChange: (_, i) => { const bg = opts[i][0]; if (bg !== cur) { this.P.add({ kind: 'subject', bg }); this.haptic(); } } });
@@ -338,25 +346,32 @@ class Editor {
     const left = m.passersby.filter((p) => !done.has(p));
     if (!m.passersby.length) { body.append(h('div', { class: 'p05-msg' }, h('b', {}, '消せる人は見つかりませんでした'), h('span', {}, 'この写真には主役のほかに人が写っていません。'))); return; }
     if (!left.length) {
-      body.append(h('div', { class: 'p05-msg' }, h('b', {}, `${m.passersby.length} 人を消しました`), h('span', {}, '周りの景色で埋めています。履歴から外すと戻ります。')));
+      body.append(h('div', { class: 'p05-msg' }, h('b', {}, `${m.passersby.length}人を消しました`), h('span', {}, '周りの景色で埋めています。履歴から外すと戻ります。')));
       return;
     }
-    body.append(h('div', { class: 'p05-msg' }, h('b', {}, `消せる人を ${left.length} 人見つけました`), h('span', { class: 'p05-src' }, '赤い所・端末内で推定')));
-    body.append(h('div', { class: 'p05-row-end' }, button({ label: `${left.length} 人を消す`, variant: 'primary', onTap: () => { this.P.add({ kind: 'erase', targets: left }); this.haptic('success'); } })));
+    body.append(h('div', { class: 'p05-msg' }, h('b', {}, `消せる人を${left.length}人見つけました`), h('span', { class: 'p05-src' }, '赤い所・端末内で推定')));
+    body.append(h('div', { class: 'p05-row-end' }, button({ label: `${left.length}人を消す`, variant: 'primary', onTap: () => { this.P.add({ kind: 'erase', targets: left }); this.haptic('success'); } })));
   }
 
   panelLocal(body) {
-    const S = this.P.state, m = this.P.meta();
+    // 2 段: ① 範囲を選ぶ → ② 項目とダイヤル（選んだ範囲は左の戻るチップに畳む）
+    const m = this.P.meta();
     const regs = LOCAL_REGIONS.filter((r) => (r.key === 'sky' ? m.hasSky : r.key === 'subject' || r.key === 'background' ? m.subjects > 0 : true));
-    if (!regs.some((r) => r.key === this.u.region)) this.u.region = regs[0].key;
+    if (this.u.region && !regs.some((r) => r.key === this.u.region)) this.u.region = null;
     this.u.localKey ||= 'exposure';
-    const regRow = h('div', { class: 'p05-chiprow' });
-    for (const r of regs) {
-      const on = this.u.region === r.key;
-      const ch = h('button', { class: `chip ${on ? 'on' : ''}`, type: 'button', 'aria-pressed': String(on) }, r.label);
-      pressable(ch, () => { this.u.region = r.key; this.localId = null; this.showMask = true; this.dirty = true; this.refreshPanel(true); });
-      regRow.append(ch);
+    if (!this.u.region) {
+      const list = h('div', { class: 'p05-regs', role: 'list' });
+      for (const r of regs) {
+        const b = h('button', { class: 'p05-reg', type: 'button', role: 'listitem' }, pi(r.icon, { size: 22 }), h('span', {}, r.label));
+        pressable(b, () => { this.u.region = r.key; this.localId = null; this.showMask = true; this.dirty = true; this.haptic(); this.refreshPanel(true); });
+        list.append(b);
+      }
+      body.append(h('p', { class: 'p05-step-h' }, '直す範囲を選んでください'), list);
+      return;
     }
+    const reg = regs.find((r) => r.key === this.u.region);
+    const back = h('button', { class: 'chip on p05-reg-back', type: 'button', 'aria-label': `範囲を選び直す（今は${reg.label}）` }, pi('back', { size: 16 }), reg.label);
+    pressable(back, () => { this.u.region = null; this.showMask = false; this.dirty = true; this.refreshPanel(true); });
     const keyRow = h('div', { class: 'p05-keys', role: 'tablist' });
     for (const k of LOCAL_KEYS) {
       const on = this.u.localKey === k;
@@ -368,7 +383,9 @@ class Editor {
     const d = dial({ min: -100, max: 100, step: 1, value: cur?.params?.[this.u.localKey] || 0, format: fmtSigned, a11y: `${REGION_LABEL[this.u.region]}の${ADJUST_LABEL[this.u.localKey]}`,
       onInput: (v) => { this.showMask = false; this.localDraft({ [this.u.localKey]: v }); }, onCommit: () => this.localCommit(), onZero: () => this.haptic('tick') });
     const hint = { brush: '写真を指でなぞると範囲が増えます', radial: '写真を押した所を中心にします' }[this.u.region];
-    body.append(regRow, h('div', { class: 'p05-local-mid' }, keyRow, hint ? h('span', { class: 'p05-hint' }, hint) : null), d);
+    body.append(h('div', { class: 'p05-local-mid' }, back, keyRow));
+    if (hint) body.append(h('p', { class: 'p05-foot' }, hint));
+    body.append(d);
   }
   /** 今の範囲で続けて動かしている部分補正（同じ範囲を続けて動かす間は 1 つの手順にまとめる） */
   currentLocal() {
@@ -398,24 +415,33 @@ class Editor {
     const S = this.P.state;
     const plan = S.plan;
     if (plan?.ok) {
+      // 1 行目は人の言葉の要約。数値は「詳細」に畳む。確信度が高い時は札なし、中・低は「確認してください」（§5.14）
+      const conf = CONFIDENCE_LABEL[plan.confidence];
       const head = h('div', { class: 'p05-plan-head' },
-        h('div', { class: 'p05-plan-t' }, `「${plan.text}」の手順`),
-        h('div', { class: 'p05-src' }, `${CONFIDENCE_LABEL[plan.confidence]}・${plan.where}`));
-      const lines = h('ul', { class: 'p05-plan-lines' }, ...plan.lines.map((l) => h('li', {}, l)));
+        h('div', { class: 'p05-plan-t' }, plan.summary || `「${plan.text}」`),
+        h('div', { class: 'p05-plan-sub' }, conf ? h('span', { class: 'p05-check' }, conf) : null, h('span', { class: 'p05-src' }, `「${plan.text}」から・${plan.where}`)));
+      const det = h('details', { class: 'p05-plan-det' }, h('summary', {}, '詳細'), h('ul', { class: 'p05-plan-lines' }, ...plan.lines.map((l) => h('li', { class: 'num' }, l))));
       const seg = segment(STRENGTHS.map((s) => s.label), { value: STRENGTHS.find((s) => s.key === S.strength)?.label, a11y: '効き具合', onChange: (_, i) => { this.P.setStrength(STRENGTHS[i].key); this.haptic(); } });
       const acts = h('div', { class: 'p05-plan-acts' },
         button({ label: 'やめる', variant: 'tertiary', onTap: () => this.P.reject() }),
         button({ label: '適用', variant: 'primary', onTap: () => { this.P.accept(); this.haptic('success'); } }));
-      body.append(head, lines, seg, acts);
+      body.append(head, det, seg, acts);
       return;
     }
     if (plan && !plan.ok) {
-      const why = { no_sky: '夜の写真で、空と建物の境目を見分けられませんでした。', no_subject: 'この写真には人が写っていないようです。', unknown: `「${plan.text}」は手順にできませんでした。`, empty: '' }[plan.reason] || '';
-      body.append(h('div', { class: 'p05-msg warn' }, h('b', {}, plan.message), h('span', {}, why)));
-      const col = h('div', { class: 'p05-plan-opts' });
+      // できない時: 理由を 1 文、代わりの案は文字だけのボタンを縦に 2 行、「やめる」は右上の文字のボタン
+      const why = { no_sky: '夜の写真なので、空の境目が分かりませんでした。', no_subject: 'この写真には人物が写っていないようです。', unknown: `「${plan.text}」は手順にできませんでした。`, empty: '' }[plan.reason] || '';
+      const cancel = plan.options.find((o) => o.action === 'cancel');
+      const quit = h('button', { class: 'p05-text-btn', type: 'button' }, 'やめる');
+      pressable(quit, () => this.planOption(cancel || { action: 'cancel' }, plan));
+      body.append(h('div', { class: 'p05-msg warn' }, h('div', { class: 'p05-msg-row' }, h('b', {}, plan.message), quit), h('span', {}, why)));
+      const col = h('div', { class: 'p05-alts', role: 'list' });
+      const ICON = { brush: 'brush', global_cool: 'adjust', say: 'words' };
       for (const o of plan.options) {
-        const variant = o.action === 'cancel' ? 'tertiary' : 'secondary';
-        col.append(button({ label: o.label, variant, block: true, onTap: () => this.planOption(o, plan) }));
+        if (o.action === 'cancel') continue;
+        const b = h('button', { class: 'p05-alt', type: 'button', role: 'listitem' }, pi(ICON[o.action] || 'words', { size: 20 }), h('span', {}, o.label));
+        pressable(b, () => this.planOption(o, plan));
+        col.append(b);
       }
       body.append(col);
       return;
@@ -425,9 +451,13 @@ class Editor {
     const mic = piButton('mic', { a11y: this.listening ? '聞くのをやめる' : '声で入れる', cls: `p05-mic ${this.listening ? 'on' : ''}`, onTap: () => { this.listening = !this.listening; this.refreshPanel(true); } });
     const send = piButton('check', { a11y: '手順にする', cls: 'p05-send', onTap: () => { if (input.value.trim()) this.P.instruct(input.value.trim()); } });
     const field = h('div', { class: `p05-ask ${this.listening ? 'listening' : ''}` }, this.listening ? h('span', { class: 'p05-listen' }, h('i'), h('i'), h('i'), h('i'), h('span', {}, '聞いています')) : input, mic, this.listening ? null : send);
-    const sug = chips(PROMPT_SUGGESTIONS, { kind: 'suggestion', onChange: ([t]) => t && this.P.instruct(t) });
+    // 適用した案（同じ意図の手順が入っている物）は候補から外す
+    const photo = S.project.photo;
+    const intentOf = (t) => planFromText(t, photo)?.intent;
+    const used = new Set(S.steps.filter((s) => s.on !== false && s.by).map((s) => intentOf(s.by)));
+    const sug = chips(PROMPT_SUGGESTIONS.filter((t) => !used.has(intentOf(t))), { kind: 'suggestion', onChange: ([t]) => t && this.P.instruct(t) });
     sug.classList.add('p05-sugs');
-    body.append(field, sug, h('p', { class: 'p05-foot' }, '言葉を編集の手順に置き換えます。写真は端末の外に送りません。'));
+    body.append(field, sug, h('p', { class: 'p05-foot' }, '写真は端末の外に送りません'));
   }
   planOption(o, plan) {
     if (o.action === 'say') { this.P.instruct(o.text); return; }
@@ -486,11 +516,13 @@ class Editor {
   // ---- 毎フレーム ----
   frame(now) {
     if (this.mode !== 'edit' || !this.gl) return;
+    if (this.photo && this.gl && this._pv !== this.photo.version) { this._pv = this.photo.version; this.gl.setPhoto(this.photo); this.dirty = true; }
     const S = this.P.state;
     const st = this.P.composed();
     const compare = !!S.compare;
     // 写真の大きさ（舞台に収める）
-    const sw = this.stage.clientWidth, sh = this.stage.clientHeight;
+    const area = this.frameEl.parentElement;
+    const sw = area.clientWidth, sh = area.clientHeight;
     if (!sw || !sh) return;
     const ar = this.gl.outAspect(st, compare);
     let w = sw - 24, hh = w / ar;
@@ -502,6 +534,8 @@ class Editor {
     const glowing = this.u.tool === 'subject' && !S.steps.some((s) => s.kind === 'subject' && s.on !== false) && this.P.meta()?.subjects;
     const flashing = this.flashRegion && performance.now() < this.flashRegion.until;
     const eraseShow = this.u.tool === 'erase' && this.P.meta()?.passersby.some((p) => !st.erase.includes(p));
+    const hinting = !!this.hintUntil && performance.now() < this.hintUntil && !S.steps.length;
+    if (hinting !== !!this.wasHinting) { this.wasHinting = hinting; this.dirty = true; }
     if (!this.dirty && !glowing && !flashing && !this.wasFlashing) return;
     this.wasFlashing = flashing;
     this.dirty = false;
@@ -518,8 +552,9 @@ class Editor {
     this.gl.draw(st, { compare, showRegion, glow: glowing && !compare ? 1 : 0, time: now / 1000 });
     if (eraseShow && !compare) this.drawEraseMarks(st); else this.overlayLayer.replaceChildren();
     this.drawGuides(st, compare);
-    this.pill.textContent = compare ? '元の写真' : S.plan?.ok ? '案を表示中' : '';
+    this.pill.textContent = compare ? '元の写真' : S.plan?.ok ? '案を表示中' : hinting ? '長押しで元の写真と比べられます' : '';
     this.pill.classList.toggle('show', !!this.pill.textContent);
+    this.pill.classList.toggle('low', hinting && !compare && !S.plan?.ok);
   }
   drawGuides(st, compare) {
     const want = !compare && this.u.tool === 'crop';
@@ -545,24 +580,25 @@ class Editor {
     const draw = () => {
       const S = this.P.state;
       list.replaceChildren();
-      if (!S.steps.length) { list.append(h('div', { class: 'row' }, h('span', { class: 'main' }, h('span', { class: 'title' }, 'まだ手順はありません'), h('span', { class: 'subtitle' }, '道具で直すと、ここに 1 つずつ並びます')))); return; }
+      if (!S.steps.length) { list.append(h('div', { class: 'row' }, h('span', { class: 'main' }, h('span', { class: 'title' }, '手順がここに並びます'), h('span', { class: 'subtitle' }, '道具で直すと、1つずつ残ります')))); return; }
       S.steps.forEach((s, i) => {
         const off = s.on === false;
-        const sub = s.source === 'ai' ? `言葉「${s.by || ''}」から` : '自分で';
-        const eye = piButton(off ? 'eyeOff' : 'eye', { a11y: off ? `${stepName(s)}を戻す` : `${stepName(s)}を外す`, cls: `p05-eye ${off ? 'off' : ''}`, onTap: () => { this.P.toggle(i); this.haptic(); draw(); } });
-        const del = piButton('trash', { a11y: `${stepName(s)}を削除`, cls: 'p05-del', onTap: () => {
+        const name = stepName(s);
+        const sub = s.source === 'ai' ? `「${s.by || ''}」から` : '自分で';
+        // 使う・使わないはスイッチ。削除は取り消せるトーストを出す
+        const sw = toggle({ checked: !off, label: `${name}を使う`, onChange: () => { this.P.toggle(i); this.haptic(); draw(); } });
+        const del = piButton('trash', { a11y: `${name}を削除`, cls: 'p05-del', onTap: () => {
           this.P.remove(i); draw(); this.haptic('light');
-          this.c.rt.effect({ type: 'toast', text: '削除しました', icon: 'trash', undo: () => { this.P.undo(); draw(); } });
+          this.c.rt.effect({ type: 'toast', text: `『${name}』を削除しました`, icon: 'trash', undo: () => { this.P.undo(); draw(); } });
         } });
         list.append(h('div', { class: `row p05-hrow ${off ? 'off' : ''}`, role: 'listitem' },
-          h('span', { class: 'p05-hnum num', 'aria-hidden': 'true' }, String(i + 1)),
           h('span', { class: 'lead sym p05-hicon' }, pi(KIND_ICON[s.kind] || 'adjust', { size: 18 })),
-          h('span', { class: 'main' }, h('span', { class: 'title' }, stepName(s)), h('span', { class: 'subtitle' }, off ? `外しています・${sub}` : sub)),
-          eye, del));
+          h('span', { class: 'main' }, h('span', { class: 'title' }, name), h('span', { class: 'subtitle' }, off ? `使っていません・${sub}` : sub)),
+          del, sw));
       });
     };
     draw();
-    const content = h('div', {}, section(list, { footer: '目の記号で外すと、書き出しに入りません。元の写真はいつでも戻せます。' }));
+    const content = h('div', {}, section(list, { footer: 'スイッチを切った手順は、書き出しに入りません。元の写真はいつでも戻せます。' }));
     handle = openSheet(this.overlay, { title: '編集の履歴', content, detents: ['mid', 'high'], detent: 'mid', closeButton: true });
     this.darkSheet(handle);
     this.historyHandle = handle;
@@ -579,14 +615,14 @@ class Editor {
       const mb = estimateSize(opt.format, opt.size, ar);
       const long = EXPORT_SIZES.find((s) => s.key === opt.size).long;
       const dims = ar >= 1 ? `${long}×${Math.round(long / ar)}` : `${Math.round(long * ar)}×${long}`;
-      est.textContent = `約 ${mb < 1 ? mb.toFixed(1) : mb.toFixed(1)}MB・${dims}`;
+      est.replaceChildren(h('span', {}, `編集${active}か所・約${mb.toFixed(1)}MB`), h('span', {}, dims));
     };
-    upd();
     const active = S.steps.filter((s) => s.on !== false).length;
+    upd();
     let handle = null;
     const rowT = (title, ctl, sub) => h('div', { class: 'row' }, h('span', { class: 'main' }, h('span', { class: 'title' }, title), sub ? h('span', { class: 'subtitle' }, sub) : null), ctl);
     const content = h('div', { class: 'p05-exp' },
-      h('div', { class: 'p05-exp-prev' }, prev, h('div', { class: 'p05-exp-meta' }, h('b', {}, `手順 ${active}`), est)),
+      h('div', { class: 'p05-exp-prev' }, prev, h('div', { class: 'p05-exp-meta' }, h('b', {}, this.photo.info?.title || '写真'), est)),
       section(segment(EXPORT_FORMATS.map((f) => f.label), { value: 'JPEG', a11y: '形式', onChange: (_, i) => { opt.format = EXPORT_FORMATS[i].key; upd(); } }), { header: '形式' }),
       section(segment(EXPORT_SIZES.map((f) => f.label), { value: '原寸', a11y: '大きさ', onChange: (_, i) => { opt.size = EXPORT_SIZES[i].key; upd(); } }), { header: '大きさ' }),
       section(h('div', { class: 'inset' },

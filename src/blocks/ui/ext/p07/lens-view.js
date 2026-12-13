@@ -1,19 +1,21 @@
-// なにこれカメラのカメラ画面（ui.camera_view を visual_lens のときだけ差し替える）。
+// なにこれのカメラ画面（ui.camera_view を visual_lens のときだけ差し替える）。
 // live: 映像＋見つけた物の枠（調べる）／行の枠（文字）／訳の重ね描き（翻訳）。枠を押すとその物で止まる。
 // frozen: 止めた写真の上で範囲を角でつまむか、指で囲んで選び直す。結果は下のシート（mid の段）に出す。
 import { h, pressable } from '../../../../ui/dom.js';
-import { button, iconButton, segment, shutterButton, resultCard, chips, spinner, photoGrid } from '../../../../ui/kit.js';
-import { openSheet, showToast } from '../../../../ui/overlays.js';
+import { button, iconButton, shutterButton, chips, spinner, photoGrid, list, listRow, hitsText } from '../../../../ui/kit.js';
+import { openSheet, openDialog, showToast } from '../../../../ui/overlays.js';
 import { drawLensScene } from '../../../../render/ext/p07.js';
 import { SCENES, W, H, linesOf, blocksOf, boxPx, QA, sway } from '../../../ext/p07/world.js';
 import { ic, lensNode, askNode, camNode, MODES, MODE_LABEL, thumb, confWord } from './common.js';
 
 // 記号は土台の表から引く（copy なども土台の表にある）
 const btn = (o) => button(o);
+// 写真をクラウドに送ってよいと答えた実行（アプリを開いている間）
+const consented = new WeakSet();
 
 const HINT = {
   look: ['物に向けてください', '調べたい物を押してください'],
-  text: ['文字に向けてください', '撮ると文字を選べます'],
+  text: ['文字に向けてください', '撮ると行を選べます'],
   translate: ['文字に向けてください', ''],
 };
 
@@ -54,15 +56,19 @@ export function renderLens(item, c) {
 
   // ---- 下の段（モード・シャッター・履歴・写真から）。置き場所は T03 の段（c.t03）。モードの切り替え（ui.choice）は型がモードの段に置く
   const lastBtn = h('button', { class: 'p07-last', 'aria-label': '履歴' });
+  const lastWrap = h('div', { class: 'p07-last-wrap' }, lastBtn, h('span', { class: 'p07-last-cap', 'aria-hidden': 'true' }, '履歴'));
   pressable(lastBtn, () => c.exec('go:history'));
   const shutter = shutterButton({ onTap: () => { c.exec('haptic:light'); act('shutter'); } });
   shutter.setAttribute('aria-label', '撮って調べる');
   const photoBtn = h('button', { class: 'p07-photo glass clear', 'aria-label': '写真から調べる' }, ic('image'));
   pressable(photoBtn, () => pickPhoto());
   const slots = c.t03;
-  slots?.left.append(lastBtn); slots?.center.append(shutter); slots?.right.append(photoBtn);
+  slots?.left.append(lastWrap); slots?.center.append(shutter); slots?.right.append(photoBtn);
   const bottom = slots?.bottom || h('div');
-  root.append(stage, top, hint, origBtn);
+  // 文字モードで文字が読めた時の印（行ごとの枠は出さない）。押すと撮って行を選ぶ
+  const textCue = h('button', { class: 'p07-textcue glass clear', 'aria-label': '文字を読み取れます。撮って行を選ぶ' }, ic('scan-text'));
+  pressable(textCue, () => { c.exec('haptic:light'); act('shutter'); });
+  root.append(stage, top, hint, origBtn, textCue);
 
   // モードの segment（型がモードの段に置いた ui.choice の物）。表示を状態に合わせるために引く
   let seg = null;
@@ -159,7 +165,8 @@ export function renderLens(item, c) {
   function objBox(o) {
     return mark(`o:${o.id}`, () => {
       const word = confWord(o.conf);
-      const tag = h('span', { class: 'p07-tag' }, o.kind === 'code' ? ic('scan-barcode') : null, h('span', { class: 'n' }, o.kind === 'code' ? 'JAN' : o.label), word ? h('span', { class: 'q', title: word }, '?') : null);
+      const name = o.kind === 'code' ? 'JAN' : word ? `たぶん${o.label}` : o.label;
+      const tag = h('span', { class: `p07-tag ${word ? 'maybe' : ''}` }, o.kind === 'code' ? ic('scan-barcode') : null, h('span', { class: 'n' }, name));
       const e = h('button', { class: `p07-box ${o.kind === 'code' ? 'code' : ''}`, dataset: { obj: o.id }, 'aria-label': `${o.label}${word ? `、${word}` : ''}。押すと詳しく調べます` }, tag);
       pressable(e, () => { c.exec('haptic:selection'); act('pick', { id: o.id }); });
       e.classList.remove('pressable'); e.classList.add('p07-press');
@@ -181,21 +188,27 @@ export function renderLens(item, c) {
   function trMark(b) {
     return mark(`t:${b.id}`, () => {
       const e = h('div', { class: 'p07-tr', role: 'img', 'aria-label': `訳: ${b.ja}` });
-      e.style.background = sampleBg(b) || b.bg; e.style.color = b.fg; e.style.fontWeight = b.bold ? '700' : '600';
+      // 地は元の文字の周りの色（上の縁と下の縁の平均）で上から下へ塗り、縁は 4pt ぼかして看板になじませる
+      const bg = sampleBg(b);
+      // 後ろの映像はぼかして残し（光の当たり方がそのまま見える）、拾った色を薄く重ねて元の文字を消す
+      e.style.background = bg ? `linear-gradient(${bg.top}, ${bg.bot})` : b.bg; e.style.color = b.fg; e.style.fontWeight = b.bold ? '700' : '600';
       e.style.fontSize = `${b.fit.px}px`; e.style.lineHeight = `${b.fit.lh}px`;
       for (const r of b.fit.rows) e.append(h('span', {}, r));
       return e;
     });
   }
 
-  // 訳を置く所の地の色を、映像の枠の上下の縁から拾う（看板の色むらに合わせる）
+  // 訳を置く所の地の色を、映像の枠の上下の縁から拾う（看板の色むら・光の当たり方に合わせる）
   function sampleBg(b) {
     try {
       const p = boxPx(b.box, rt.t, curScene || 'sign');
-      const xs = [p.x + 2, p.x + p.w / 2, p.x + p.w - 2], ys = [p.y - 3, p.y + p.h + 3];
-      let r = 0, gg = 0, bb = 0, n = 0;
-      for (const x of xs) for (const y of ys) { const d = g.getImageData(Math.round(x * dpr), Math.round(y * dpr), 1, 1).data; r += d[0]; gg += d[1]; bb += d[2]; n++; }
-      return `rgb(${Math.round(r / n)},${Math.round(gg / n)},${Math.round(bb / n)})`;
+      const xs = [0.04, 0.2, 0.4, 0.6, 0.8, 0.96].map((f) => p.x + p.w * f);
+      const avg = (y) => {
+        let r = 0, gg = 0, bb = 0;
+        for (const x of xs) { const d = g.getImageData(Math.round(x * dpr), Math.round(y * dpr), 1, 1).data; r += d[0]; gg += d[1]; bb += d[2]; }
+        return `rgba(${Math.round(r / xs.length)},${Math.round(gg / xs.length)},${Math.round(bb / xs.length)},0.93)`;
+      };
+      return { top: avg(p.y - 4), bot: avg(p.y + p.h + 4) };
     } catch { return null; }
   }
 
@@ -205,7 +218,7 @@ export function renderLens(item, c) {
   function openResult() {
     const content = h('div', { class: 'p07-sheet' });
     sheet = openSheet(c.view.overlay, {
-      title: '', content, detents: ['low', 'mid', 'high'], detent: 'mid', modal: false, closeButton: true,
+      title: '', content, detents: ['low', 'mid', 'high'], detent: 'mid', modal: false, closeButton: false,
       onClose: () => { if (sheet) { sheet = null; sheetKey = ''; act('again'); } },
     });
     sheet.el.classList.add('p07-result-sheet');
@@ -223,54 +236,74 @@ export function renderLens(item, c) {
     else if (st.mode === 'text') content.append(textResult(st));
     else content.append(translateResult(st));
   }
+  // 小さな副ボタン（記号＋文字・淡い地・高さ 36）。主ボタン「保存」の横に並べる
+  const quiet = (label, iconName, onTap, a11y) => { const b = button({ label, iconName, variant: 'secondary', onTap, a11y }); b.classList.add('p07-quiet'); return b; };
   function lookResult(st) {
     const r = st.result;
-    const wrap = h('div', {});
+    const wrap = h('div', { class: 'p07-look' });
     if (r.kind === 'none') {
       wrap.append(h('div', { class: 'p07-none' }, h('div', { class: 'r-title' }, r.title), h('div', { class: 'r-text' }, r.text)),
-        h('div', { class: 'btn-row p07-pad' }, button({ label: 'もう一度', variant: 'secondary', onTap: () => act('again') })));
+        h('div', { class: 'p07-acts' }, button({ label: 'もう一度', variant: 'primary', onTap: () => act('again') })));
       return wrap;
     }
-    const media = thumb(st.scene, st.region, 160);
     const isCode = r.kind === 'code';
-    const card = resultCard({
-      media, title: isCode ? r.product : r.title, confidence: r.conf ?? 1,
-      text: isCode ? `JAN ${r.title}　${r.text}` : r.text,
-      source: 'device',
-      candidates: (r.cands || []).map((x) => ({ title: x.title, value: confWord(x.conf) ? '' : '', onTap: () => { act('candidate', { title: x.title }); } })),
-      actions: { save: st.saved ? null : () => { act('save'); showToast(c.view.overlay, { text: '保存しました', iconName: 'checkmark.circle' }); }, again: () => act('again') },
-    });
-    card.classList.add('p07-card');
-    const head = card.querySelector('.r-title');
+    const conf = r.conf ?? 1;
+    // 名前・確信度・説明（シートの地に直接置く。カードで囲まない）
+    const head = h('div', { class: 'r-title' }, h('span', { class: 'n' }, isCode ? r.product : r.title));
+    if (conf < 0.85 && conf >= 0.6) head.append(h('span', { class: 'conf' }, ic('exclamationmark'), '確認してください'));
     if (r.own) head.append(h('span', { class: 'p07-own' }, ic('graduation-cap'), '自分で教えた物'));
     if (r.picked) head.append(h('span', { class: 'p07-own plain' }, '選び直した名前'));
-    if (r.conf < 0.6) head.querySelector('.conf')?.remove();
-    // 確信度が低い時は候補を最初から開く
-    if ((r.conf ?? 1) < 0.85) card.querySelector('details')?.setAttribute('open', '');
-    const row = card.querySelector('.btn-row');
-    if (st.saved) row.prepend(button({ label: '保存済み', iconName: 'checkmark', variant: 'secondary', state: 'disabled', disabledReason: '履歴に保存してあります' }));
-    const web = button({ label: '調べる', iconName: 'globe', variant: 'secondary', onTap: () => { c.exec(`open:search:${r.web || r.title}`); showToast(c.view.overlay, { text: 'ブラウザで検索を開きます', iconName: 'globe' }); } });
-    row.insertBefore(web, row.children[st.saved ? 1 : 1] || null);
-    if (isCode) row.append(btn({ label: '番号', iconName: 'copy', variant: 'tertiary', a11y: '番号をコピー', onTap: () => copy(r.title, '番号をコピーしました') }));
-    const src = card.querySelector('.r-src');
-    if (src) src.append(h('span', { class: 'p07-src-note' }, isCode ? '・コードは端末内で読み取り' : '・画像のウェブ検索はしません'));
-    wrap.append(card);
-    if (r.teachable) {
-      const t = btn({ label: '自分の物として教える', iconName: 'graduation-cap', variant: 'tertiary', onTap: () => { closeSheet(); act('again'); c.exec('go:teach'); } });
-      wrap.append(h('div', { class: 'p07-teach-link' }, t));
+    wrap.append(head, h('div', { class: 'r-text' }, isCode ? `JAN ${r.title}　${r.text}` : r.text));
+    // 操作: 保存（主）＋小さな副ボタン
+    const acts = h('div', { class: 'p07-acts' });
+    acts.append(st.saved
+      ? button({ label: '保存済み', iconName: 'checkmark', variant: 'secondary', state: 'disabled', disabledReason: '履歴に保存してあります' })
+      : button({ label: '保存', variant: 'primary', onTap: () => { act('save'); showToast(c.view.overlay, { text: '保存しました', iconName: 'checkmark.circle' }); } }));
+    if (isCode) acts.append(quiet('番号をコピー', 'copy', () => copy(r.title, '番号をコピーしました')));
+    acts.append(quiet('ウェブで検索', 'globe', () => { c.exec(`open:search:${r.web || r.title}`); showToast(c.view.overlay, { text: 'ブラウザで検索を開きます', iconName: 'globe' }); }));
+    if (!isCode) acts.append(quiet('もう一度', 'arrow.clockwise', () => act('again')));
+    wrap.append(acts);
+    wrap.append(h('div', { class: 'p07-src' }, ic('smartphone'), isCode ? '端末内で読み取り。写真は送りません' : '端末内で推定。写真は送らず、ウェブは名前だけで検索します'));
+    // ほかの候補（区切り線の下の段。確信度が中以下なら最初から開く）
+    const cands = r.cands || [];
+    if (cands.length) {
+      const d = h('details', { class: 'p07-cands' }, h('summary', {}, h('span', {}, 'ほかの候補'), ic('chevron.down')));
+      d.append(list(cands.slice(0, 3).map((x) => ({ title: x.title, onTap: () => act('candidate', { title: x.title }), chevron: false, trailing: h('span', { class: 'p07-pick' }, 'これにする') })), { variant: 'plain' }));
+      if (conf < 0.85) d.setAttribute('open', '');
+      wrap.append(d);
     }
-    wrap.append(askSection(r.id));
+    if (r.teachable && !r.own) {
+      const t = listRow({ title: 'これを自分の物として教える', lead: { icon: 'graduation-cap' }, onTap: () => { closeSheet(); act('again'); c.exec('go:teach'); } });
+      wrap.append(h('div', { class: 'p07-teach-link plain-list' }, t));
+    }
+    wrap.append(askSection(r.id, st));
     return wrap;
   }
-  function askSection(objId) {
+  // 質問は写真をクラウドに送る。初めての時だけ送ってよいか聞く（2 回目からは注記だけ）
+  function askSection(objId, st) {
     const qs = QA[objId] || [];
     const box = h('section', { class: 'p07-ask' }, h('h3', {}, 'この写真について質問'));
     if (!qs.length) { box.append(h('p', { class: 'p07-muted' }, 'この物にはまだ質問の例がありません')); return box; }
     const a = askNode(rt);
-    const chipRow = chips(qs.map((x) => x.q), { kind: 'suggestion', onChange: (v) => { const q = v[0]; if (q) { a?.inst.actions.run({ q, obj: objId }); sheet?.setDetent('high'); setTimeout(() => answerEl?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 420); } } });
+    const send = (q) => { a?.inst.actions.run({ q, obj: objId }); sheet?.setDetent('high'); setTimeout(() => answerEl?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 420); };
+    let chipRow;
+    const reset = () => chipRow?.querySelectorAll('[aria-pressed="true"],.on,.selected').forEach((e) => { e.classList.remove('on', 'selected'); e.setAttribute('aria-pressed', 'false'); });
+    chipRow = chips(qs.map((x) => x.q), {
+      kind: 'suggestion',
+      onChange: (v) => {
+        const q = v[0]; if (!q) return;
+        if (consented.has(rt)) { send(q); return; }
+        openDialog(c.view.overlay, {
+          title: '写真をクラウドに送りますか？',
+          message: '質問に答えるため、この写真をクラウドに送ります。人の顔はぼかして送り、答えの後は残しません。',
+          buttons: [{ label: 'やめる', onTap: reset }, { label: '送る', role: 'primary', onTap: () => { consented.add(rt); send(q); } }],
+        });
+      },
+    });
     chipRow.classList.add('p07-chips');
     answerEl = h('div', { class: 'p07-answer', 'aria-live': 'polite' });
-    box.append(chipRow, answerEl, h('p', { class: 'p07-muted p07-consent' }, ic('message-circle-question-mark'), '写真をクラウドに送って答えます。人の顔はぼかします'));
+    answerEl._thumb = st ? () => thumb(st.scene, st.region, 40) : null;
+    box.append(chipRow, answerEl, h('p', { class: 'p07-muted p07-consent' }, ic('cloud-upload'), '質問すると写真をクラウドに送ります。人の顔はぼかします'));
     return box;
   }
   let lastAnswer = '';
@@ -281,7 +314,7 @@ export function renderLens(item, c) {
     if (key === lastAnswer) return; lastAnswer = key;
     answerEl.replaceChildren();
     if (!a.state || a.state === 'idle') return;
-    answerEl.append(h('div', { class: 'q' }, a.q));
+    answerEl.append(h('div', { class: 'q' }, answerEl._thumb ? h('span', { class: 'qt' }, answerEl._thumb()) : null, h('span', {}, a.q)));
     if (a.state === 'thinking') { answerEl.append(h('div', { class: 'p07-wait small' }, spinner(16), h('span', {}, '写真を送って考えています')), button({ label: 'やめる', variant: 'tertiary', onTap: () => askNode(rt)?.inst.actions.cancel() })); return; }
     const txt = h('div', { class: `a ${a.refused ? 'refused' : ''}` }, a.answer);
     if (a.state === 'streaming') txt.append(h('i', { class: 'caret', 'aria-hidden': 'true' }));
@@ -298,12 +331,13 @@ export function renderLens(item, c) {
       button({ label: all ? '選択を解除' : 'すべて選択', variant: 'tertiary', onTap: () => act('lines', { sel: all ? [] : lines.map((l) => l.i) }) })));
     box.append(h('div', { class: 'p07-quote' }, picked.length ? picked.map((l) => h('p', {}, l.text)) : h('p', { class: 'p07-muted' }, '写真の行を押すと選べます')));
     const text = picked.map((l) => l.text).join('\n');
-    box.append(h('div', { class: 'btn-row' },
+    const quietBtn = (o) => { const b = button({ ...o, variant: 'secondary' }); b.classList.add('p07-quiet'); return b; };
+    box.append(h('div', { class: 'p07-acts' },
       btn({ label: 'コピー', iconName: 'copy', variant: 'primary', state: picked.length ? 'normal' : 'disabled', disabledReason: '先に行を選んでください', onTap: () => { copy(text, `${picked.length}行をコピーしました`); act('save'); } }),
-      button({ label: 'PCに送る', iconName: 'monitor', variant: 'secondary', state: picked.length ? 'normal' : 'disabled', disabledReason: '先に行を選んでください', onTap: () => { c.exec('emit:send_pc'); act('save'); showToast(c.view.overlay, { text: 'PCに送りました', iconName: 'monitor' }); } })));
+      quietBtn({ label: 'PCに送る', iconName: 'monitor', state: picked.length ? 'normal' : 'disabled', disabledReason: '先に行を選んでください', onTap: () => { c.exec('emit:send_pc'); act('save'); showToast(c.view.overlay, { text: 'PCに送りました', iconName: 'monitor' }); } })));
     box.append(h('div', { class: 'p07-src r-src' }, ic('smartphone'), '端末内で読み取り・英語'));
     const id = (SCENES[st.scene]?.objects || [])[0]?.id;
-    if (id && QA[id]) box.append(askSection(id));
+    if (id && QA[id]) box.append(askSection(id, st));
     return box;
   }
   function translateResult(st) {
@@ -313,16 +347,25 @@ export function renderLens(item, c) {
     const list = h('div', { class: 'p07-pairs' });
     for (const b of bs) list.append(h('div', { class: 'pair' }, h('div', { class: 'ja' }, b.ja), h('div', { class: 'en' }, b.src)));
     box.append(list);
-    box.append(h('div', { class: 'btn-row' }, button({ label: '保存', variant: 'primary', state: st.saved ? 'disabled' : 'normal', disabledReason: '履歴に保存してあります', onTap: () => { act('save'); showToast(c.view.overlay, { text: '保存しました', iconName: 'checkmark.circle' }); } }), button({ label: 'もう一度', variant: 'secondary', onTap: () => act('again') })));
+    box.append(h('div', { class: 'p07-acts' }, button({ label: st.saved ? '保存済み' : '保存', variant: 'primary', state: st.saved ? 'disabled' : 'normal', disabledReason: '履歴に保存してあります', onTap: () => { act('save'); showToast(c.view.overlay, { text: '保存しました', iconName: 'checkmark.circle' }); } }), quiet('もう一度', 'arrow.clockwise', () => act('again'))));
     box.append(h('div', { class: 'p07-src r-src' }, ic('smartphone'), '端末内で翻訳・英語から日本語'));
     const id = (SCENES[st.scene]?.objects || [])[0]?.id;
-    if (id && QA[id]) box.append(askSection(id));
+    if (id && QA[id]) box.append(askSection(id, st));
     return box;
   }
   function copy(text, msg) {
     try { navigator.clipboard?.writeText(text)?.catch?.(() => {}); } catch { /* 模擬では失敗してもよい */ }
     showToast(c.view.overlay, { text: msg, iconName: 'checkmark.circle' });
   }
+
+  // 下の段の上端（画面の座標）。案内が出ていれば案内の上、無ければモードの段の上
+  const bandTop = () => {
+    const r0 = root.getBoundingClientRect(); if (!r0.height) return H - 200;
+    const k = H / r0.height;
+    const els = [hint.classList.contains('show') ? hint : null, slots?.modes, bottom].filter(Boolean);
+    const tops = els.map((e) => e.getBoundingClientRect()).filter((r) => r.height > 0).map((r) => (r.top - r0.top) * k);
+    return (tops.length ? Math.min(...tops) : H - 200) - 12;
+  };
 
   // ---- 毎フレーム
   let prevScene = null, sceneAt = 0, curScene = null, frozenT = 0, wasFrozen = false, shift = 0, adopted = false;
@@ -356,29 +399,40 @@ export function renderLens(item, c) {
     const showMarks = mix >= 1;
     if (showMarks && st.mode === 'look') {
       const objs = frozen ? [] : (st.objects || []);
-      for (const o of objs) { const e = objBox(o); place(e, boxPx(o.box, t, scene)); }
+      // 下の段（案内・モード・シャッター）の上で切る。枠は物の範囲から 8pt 内側に描き、隣の枠と離す
+      const floor = bandTop();
+      const rects = objs.map((o) => { const b = boxPx(o.box, t, scene), k = 8; const r = { x: b.x + k, y: b.y + k, w: b.w - 2 * k, h: b.h - 2 * k }; r.h = Math.min(r.h, floor - r.y); return r; });
+      objs.forEach((o, i) => {
+        const r = rects[i]; if (r.h < 36) return;
+        const e = objBox(o); place(e, r);
+        // 札を置く上の 34pt に別の枠か画面の上端がある時は、枠の内側の左上に置く
+        const room = rects.every((q, j) => j === i || q.y + q.h < r.y - 34 || q.x > r.x + 180 || q.x + q.w < r.x) && r.y > 96;
+        e.classList.toggle('tag-in', !room);
+      });
     }
-    if (showMarks && st.mode === 'text') {
-      const lines = frozen ? linesOf(scene) : (rt.ref('ocr.lines') || []);
+    if (showMarks && st.mode === 'text' && frozen) {
+      const lines = linesOf(scene);
       const sel = new Set(st.lines_sel || []);
       for (const l of lines) { const e = lineMark(l); const b = boxPx(l.box, t, scene); place(e, { x: b.x - 3, y: b.y - 2, w: b.w + 6, h: b.h + 4 }); const on = frozen && sel.has(l.i); if (e._on !== on) { e._on = on; e.classList.toggle('on', on); e.setAttribute('aria-pressed', String(on)); } e.classList.toggle('frozen', frozen); }
     }
     if (showMarks && st.mode === 'translate' && !showOrig) {
       const bs = rt.ref('tr.blocks') || [];
       const tilt = SCENES[scene]?.tilt || 0;
-      for (const b of bs) { const e = trMark(b); const p = boxPx(b.box, t, scene); place(e, { x: p.x - 4, y: p.y - 3, w: p.w + 8, h: p.h + 6 }, tilt); }
+      for (const b of bs) { const e = trMark(b); const p = boxPx(b.box, t, scene); place(e, { x: p.x - 8, y: p.y - 6, w: p.w + 16, h: p.h + 12 }, tilt); }
     }
     for (const [k, e] of pool) if (!e._seen) { e.remove(); pool.delete(k); }
 
     // 上・下・案内
     const found = st.mode === 'look' ? (st.objects || []).length > 0 : st.mode === 'text' ? (rt.ref('ocr.lines') || []).length > 0 : (rt.ref('tr.blocks') || []).length > 0;
-    let ht = frozen ? (st.mode === 'look' ? '指で囲むと選び直せます' : st.mode === 'text' ? '行を押して選んでください' : '') : HINT[st.mode || 'look'][found ? 1 : 0];
+    const allSel = st.mode === 'text' && frozen && (st.lines_sel || []).length === linesOf(st.scene).length;
+    let ht = frozen ? (st.mode === 'look' ? '指で囲むと選び直せます' : st.mode === 'text' ? (allSel ? '外したい行を押してください' : '選びたい行を押してください') : '') : HINT[st.mode || 'look'][found ? 1 : 0];
     if (!isTop) ht = '';
     if (hint._t !== ht) { hint._t = ht; hint.textContent = ht; hint.classList.toggle('show', !!ht); }
     lang.style.display = st.mode === 'translate' && !frozen ? '' : 'none';
     closeBtn.style.display = frozen ? '' : 'none';
     torchBtn.style.display = frozen ? 'none' : '';
     origBtn.style.display = st.mode === 'translate' && found ? '' : 'none';
+    textCue.style.display = st.mode === 'text' && found && !frozen ? '' : 'none';
     bottom.classList.toggle('hide', frozen);
     hint.classList.toggle('lift', frozen);
 

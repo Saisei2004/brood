@@ -1,52 +1,201 @@
 {
-  "about": "04 の残りの画面: タブ（メニュー・種目・設定）、詳細、セット結果 → 回数を直す（シート）→ もう1セット（休憩）→ 終わる → 記録",
-  "steps": [
-    {"tap": "launcher.icon:pose_fitness"},
-    {"wait": 700},
-    {"tap": "tab:menus_ui.list", "note": "メニューの一覧（T01）"},
-    {"wait": 500},
-    {"shot": "11-menus"},
-    {"tap": "text:脚の基本"},
-    {"wait": 600},
-    {"shot": "12-menu-detail"},
-    {"tap": "button:戻る"},
-    {"wait": 500},
-    {"tap": "tab:exercises_ui.list"},
-    {"wait": 500},
-    {"shot": "13-exercises"},
-    {"tap": "tab:settings", "note": "設定（T09）は土台が自動で作る"},
-    {"wait": 500},
-    {"shot": "14-settings"},
-    {"tap": "tab:history"},
-    {"wait": 500},
-    {"shot": "15-history-empty"},
-    {"tap": "tab:start"},
-    {"wait": 400},
-    {"tap": "text:脚の基本"},
-    {"until": "sets.state == 'active'", "timeout": 30000},
-    {"advanceSim": 30000},
-    {"until": "screen == set_summary", "timeout": 30000},
-    {"wait": 600},
-    {"tap": "button:回数を直す", "note": "回数を直す（シート・T07）"},
-    {"wait": 700},
-    {"shot": "16-fix-count"},
-    {"tap": "button:増やす"},
-    {"wait": 200},
-    {"tap": "button:保存"},
-    {"wait": 900},
-    {"shot": "17-summary-fixed"},
-    {"tap": "button:もう1セット", "note": "休憩（T11）"},
-    {"until": "screen == rest"},
-    {"wait": 1500},
-    {"shot": "18-rest"},
-    {"tap": "button:次へ"},
-    {"until": "sets.state == 'active'", "timeout": 30000},
-    {"advanceSim": 33000},
-    {"until": "screen == set_summary", "timeout": 30000},
-    {"wait": 500},
-    {"tap": "button:終わる", "note": "終わる → 記録（T12）"},
-    {"until": "screen == history"},
-    {"wait": 900},
-    {"shot": "19-history"}
-  ]
+ "about": "04 の残りの画面: 始める → 編集（メニューの一覧）・詳細、種目・設定のタブ、履歴（空）、声で止める・再開、セット結果 → 回数を直す（シート）→ 次のセット（休憩）→ メニューを終える → 履歴（その日のメニュー 1 行）→ 内訳",
+ "steps": [
+  {
+   "tap": "launcher.icon:pose_fitness"
+  },
+  {
+   "wait": 700
+  },
+  {
+   "tap": "button:編集",
+   "note": "メニューの編集は「始める」の右上から（タブを 4 つに減らした）"
+  },
+  {
+   "wait": 600
+  },
+  {
+   "shot": "11-menus"
+  },
+  {
+   "tap": "text:脚の基本"
+  },
+  {
+   "wait": 600
+  },
+  {
+   "shot": "12-menu-detail"
+  },
+  {
+   "tap": "button:戻る"
+  },
+  {
+   "wait": 400
+  },
+  {
+   "tap": "button:戻る"
+  },
+  {
+   "wait": 500
+  },
+  {
+   "tap": "tab:exercises_ui.list"
+  },
+  {
+   "wait": 500
+  },
+  {
+   "shot": "13-exercises"
+  },
+  {
+   "tap": "tab:settings",
+   "note": "設定（T09）は土台が自動で作る。ヘルスケアは既定でオフ"
+  },
+  {
+   "wait": 500
+  },
+  {
+   "shot": "14-settings"
+  },
+  {
+   "tap": "tab:history"
+  },
+  {
+   "wait": 500
+  },
+  {
+   "shot": "15-history-empty"
+  },
+  {
+   "tap": "tab:start"
+  },
+  {
+   "wait": 400
+  },
+  {
+   "tap": "text:脚の基本"
+  },
+  {
+   "until": "sets.state == 'active'",
+   "timeout": 30000
+  },
+  {
+   "advanceSim": 4000
+  },
+  {
+   "say": "ストップ",
+   "note": "2m 先から声で止める → 「『スタート』で再開します」"
+  },
+  {
+   "until": "sets.state == 'paused'",
+   "timeout": 10000
+  },
+  {
+   "wait": 600
+  },
+  {
+   "shot": "15v-voice-paused"
+  },
+  {
+   "say": "スタート"
+  },
+  {
+   "until": "sets.state == 'active'",
+   "timeout": 10000
+  },
+  {
+   "advanceSim": 30000
+  },
+  {
+   "say": "終わり",
+   "note": "録画の残りが足りない時は、声の「終わり」でセットを締める"
+  },
+  {
+   "until": "screen == set_summary",
+   "timeout": 30000
+  },
+  {
+   "wait": 600
+  },
+  {
+   "tap": "button:回数を直す",
+   "note": "回数の横の「編集」→ 回数を直す（シート・T07）"
+  },
+  {
+   "wait": 700
+  },
+  {
+   "shot": "16-fix-count"
+  },
+  {
+   "tap": "button:増やす"
+  },
+  {
+   "wait": 200
+  },
+  {
+   "tap": "button:保存"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "shot": "17-summary-fixed"
+  },
+  {
+   "tap": "button:次のセット",
+   "note": "休憩（T11）。輪の下地で減り方が分かる。声で「延長」「次」"
+  },
+  {
+   "until": "screen == rest"
+  },
+  {
+   "advanceSim": 22000
+  },
+  {
+   "wait": 800
+  },
+  {
+   "shot": "18-rest"
+  },
+  {
+   "tap": "button:次へ"
+  },
+  {
+   "until": "sets.state == 'active'",
+   "timeout": 30000
+  },
+  {
+   "advanceSim": 33000
+  },
+  {
+   "until": "screen == set_summary",
+   "timeout": 30000
+  },
+  {
+   "wait": 600
+  },
+  {
+   "tap": "text:ここで終了",
+   "note": "残りを飛ばすことが文言で分かる → 履歴"
+  },
+  {
+   "until": "screen == history"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "shot": "21-history"
+  },
+  {
+   "tap": "text:脚の基本"
+  },
+  {
+   "wait": 700
+  },
+  {
+   "shot": "22-session"
+  }
+ ]
 }

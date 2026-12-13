@@ -8,7 +8,7 @@ const VS = `attribute vec2 p; varying vec2 vUv; void main(){ vUv = vec2(p.x*0.5+
 const FS = `
 precision highp float;
 varying vec2 vUv;
-uniform sampler2D tImg, tClean, tBlur, tMaskA, tMaskB, tBrush;
+uniform sampler2D tImg, tClean, tBlur, tMaskA, tMaskB, tBrush, tBlurClean;
 uniform mat3 M; uniform vec2 srcPx; uniform float compare, time;
 uniform vec4 g1; // exposure contrast highlights shadows
 uniform vec4 g2; // saturation warmth tint vignette
@@ -51,7 +51,16 @@ void main(){
   float subj = clamp(mA.g * 1.15, 0.0, 1.0);
   float er = clamp((erase.x * mA.b + erase.y * mB.r) * 1.6, 0.0, 1.0);
   c = mix(c, texture2D(tClean, uv).rgb, er);
-  if (bgMode > 0.5 && bgMode < 1.5) c = mix(texture2D(tBlur, uv).rgb, c, subj);
+  if (bgMode > 0.5 && bgMode < 1.5) {
+    // 背景のぼかし: 元の写真のぼかし。消した人の所だけ、消した背景のぼかしに替える（ぼけた分だけ広く見る）
+    vec3 bl = texture2D(tBlur, uv).rgb;
+    if (erase.x + erase.y > 0.5) {
+      float we = 0.0; vec2 rr = 26.0 / srcPx;
+      for (int k = 0; k < 9; k++) { float a = float(k) * 0.698; vec2 q = uv + (k == 0 ? vec2(0.0) : vec2(cos(a), sin(a)) * rr); vec4 qa = texture2D(tMaskA, q), qb = texture2D(tMaskB, q); we = max(we, erase.x * qa.b + erase.y * qb.r); }
+      bl = mix(bl, texture2D(tBlurClean, uv).rgb, clamp(we * 2.0, 0.0, 1.0));
+    }
+    c = mix(bl, c, subj);
+  }
   c = tone(c, vec4(g1.x, g2.y, g2.x, g1.y), vec4(g2.z, g1.w, g1.z, 0.));
   for (int i = 0; i < 4; i++) {
     float code = i == 0 ? lReg.x : i == 1 ? lReg.y : i == 2 ? lReg.z : lReg.w;
@@ -73,7 +82,16 @@ void main(){
   c *= 1.0 - g2.w * 0.75 * vd * vd * 2.0;
   if (bgMode > 1.5 && bgMode < 2.5) c = mix(vec3(luma(c)), c, subj);
   if (bgMode > 2.5) { vec2 q = floor(vUv * vec2(28.0, 28.0 * srcPx.y / srcPx.x)); float ch = mod(q.x + q.y, 2.0) > 0.5 ? 0.82 : 0.66; c = mix(vec3(ch), c, subj); }
-  if (showReg > -0.5) { float w = regionW(showReg, showShape, uv, mA); c = mix(c, vec3(0.95, 0.2, 0.22), w * 0.42); }
+  if (showReg > -0.5) {
+    // 範囲の表示: state.danger の赤を 40% で重ね、縁に白い点線（写真は見え続ける）
+    float w = regionW(showReg, showShape, uv, mA);
+    c = mix(c, vec3(1.0, 0.231, 0.188), w * 0.4);
+    float e = 0.0; vec2 px = 2.5 / srcPx;
+    for (int k = 0; k < 8; k++) { float a = float(k) * 0.785398; vec2 q = uv + vec2(cos(a), sin(a)) * px; e += regionW(showReg, showShape, q, texture2D(tMaskA, q)); }
+    float edge = clamp(abs(e / 8.0 - w) * 4.0, 0.0, 1.0);
+    float dash = step(0.5, fract((gl_FragCoord.x + gl_FragCoord.y) / 14.0));
+    c = mix(c, vec3(1.0), edge * dash * 0.95);
+  }
   if (glow > 0.001) {
     float e = 0.0; vec2 px = 3.0 / srcPx;
     for (int k = 0; k < 8; k++) { float a = float(k) * 0.785398; e += texture2D(tMaskA, uv + vec2(cos(a), sin(a)) * px * 2.0).g; }
@@ -98,17 +116,17 @@ export function createRenderer(canvas) {
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
   const loc = gl.getAttribLocation(prog, 'p'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
   const U = new Proxy({}, { get: (o, k) => (k in o ? o[k] : (o[k] = gl.getUniformLocation(prog, k))) });
-  const texNames = ['tImg', 'tClean', 'tBlur', 'tMaskA', 'tMaskB', 'tBrush'];
+  const texNames = ['tImg', 'tClean', 'tBlur', 'tMaskA', 'tMaskB', 'tBrush', 'tBlurClean'];
   const texs = texNames.map((n, i) => { const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); gl.uniform1i(U[n], i); return t; });
   const upload = (i, src) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, texs[i]); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src); };
-  let photo = null;
+  let photo = null, ver = -1;
   const brush = document.createElement('canvas');
   return {
     gl,
     setPhoto(p) {
-      if (photo === p) return;
-      photo = p;
-      upload(0, p.image); upload(1, p.clean); upload(2, p.blur); upload(3, p.maskA); upload(4, p.maskB);
+      if (photo === p && ver === p.version) return; // 素材を読み終えたら version が上がるので載せ直す
+      photo = p; ver = p.version;
+      upload(0, p.image); upload(1, p.clean); upload(2, p.blur); upload(3, p.maskA); upload(4, p.maskB); upload(6, p.blurClean);
       brush.width = Math.round(p.w / 4); brush.height = Math.round(p.h / 4);
       upload(5, brush);
     },

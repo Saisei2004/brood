@@ -66,11 +66,10 @@ claim('ui.list', {
       for (const r of rows) { const k = dayLabel(r.created_at, rt.now()); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(r); }
       for (const [label, rs] of groups) {
         box.append(list(rs.map((r) => ({
-          title: r.title,
-          subtitle: [MODE_LABEL[r.mode], r.detail].filter(Boolean).join('・'),
-          value: hm(r.created_at),
+          // 右端は矢印だけ。保存済みの星は題名の前、時刻は副文の末尾
+          title: r.pinned ? h('span', { class: 'p07-title' }, h('span', { class: 'p07-pin', 'aria-hidden': 'true' }, icon('star')), h('span', {}, r.title)) : r.title,
+          subtitle: [MODE_LABEL[r.mode], r.detail, hm(r.created_at)].filter(Boolean).join('・'),
           lead: { thumb: thumb(r.scene, r.region, 56) },
-          trailing: r.pinned ? h('span', { class: 'p07-pin', 'aria-label': '保存済み' }, icon('star')) : null,
           onTap: item.tap ? () => c.act(item, { row: r }) : null,
           dataset: { rowId: r.id },
           a11y: `${r.title}、${MODE_LABEL[r.mode]}、${label} ${hm(r.created_at)}${r.pinned ? '、保存済み' : ''}`,

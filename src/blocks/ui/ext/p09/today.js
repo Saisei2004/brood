@@ -39,7 +39,7 @@ function kcalHero(d) {
 function weightHero(d) {
   const delta = d.delta;
   return [
-    h('div', { class: 'h-label' }, '7日平均', d.sample ? sampleTag() : null),
+    h('div', { class: 'h-label' }, '7日平均'),
     h('div', { class: 'h-row' },
       h('div', { class: 'h-num' }, h('span', { class: 'v' }, d.avg7 != null ? d.avg7.toFixed(1) : '—'), h('span', { class: 'u' }, 'kg')),
       h('div', { class: 'h-left' }, h('span', { class: 'k' }, '目標'), h('span', { class: 'n' }, Number(d.target).toFixed(1)), h('span', { class: 'k' }, 'kg'))),
@@ -87,12 +87,16 @@ claim('ui.chart', {
         foot = '今日は途中までの値です';
       } else if (item.id === 'week_pfc') {
         fig = chart({ kind: 'stacked_bar', title: '栄養の内訳（エネルギー比）', unit: 'kcal', series: [{ name: 'たんぱく質' }, { name: '脂質' }, { name: '炭水化物' }], data: days.map((d) => ({ label: d.label, ys: d.kcal ? [d.p_kcal, d.f_kcal, d.c_kcal] : [null, null, null] })), width: 340, height: 170 });
+        // 凡例は題のすぐ下（グラフを読む前に色の意味が分かるように）。帯の間に 1pt の隙間
+        fig.classList.add('p09-stack');
+        const lg = fig.querySelector('.legend'), hd = fig.querySelector('.c-head');
+        if (lg && hd) hd.after(lg);
         const r = node.ratio;
         if (r) head = h('div', { class: 'p09-ratio' }, ratioCell('たんぱく質', r.p, '13〜20'), ratioCell('脂質', r.f, '20〜30'), ratioCell('炭水化物', r.c, '50〜65'));
       } else {
         fig = chart({ kind: 'line', title: '体重', unit: 'kg', format: 'num1', series: [{ name: '毎日' }, { name: '7日平均' }], goal: node.target, data: days.map((d, i) => ({ label: (i % 6 === 0 && i <= days.length - 4) || i === days.length - 1 ? d.label : '', ys: [d.kg, d.avg7] })), width: 340, height: 190 });
       }
-      const sample = node.sample ? h('div', { class: 'p09-sample-note' }, sampleTag(), '見本の記録を含みます') : null;
+      const sample = node.sample ? h('div', { class: 'p09-sample-note' }, '見本の記録を含みます') : null;
       box.replaceChildren(h('div', { class: 'inset p09-chart-card' }, fig, head, foot ? h('div', { class: 'p09-foot' }, foot) : null, sample));
     };
     apply(); c.onData(() => { key = ''; apply(); }); c.live(apply);
@@ -125,7 +129,7 @@ function kcalTile(item, c) {
   const gauges = (c.screen?.body || []).filter((b) => b.type === 'ui.gauge').map((g) => ({ label: g.label, v: Number(c.val(g.value)) || 0, t: Number(c.val(g.target)) || 1 }));
   const key = JSON.stringify([v, goal, gauges.map((g) => [g.v, g.t])]);
   return [{
-    key: 'p09-kcal', size: 'l', name: String(c.val(item.label) ?? '摂取'), value: comma(v), unit: ` / ${comma(goal)} kcal`,
+    key: 'p09-kcal', size: 'l', name: '', value: comma(v), unit: `/ ${comma(goal)} kcal`,
     state: left >= 0 ? `残り ${comma(left)} kcal` : `目標を ${comma(-left)} kcal 超えました`,
     a11y: `摂取 ${v} キロカロリー、目標 ${goal}。${gauges.map((g) => `${g.label} ${Math.round(g.v)} グラム、目標 ${Math.round(g.t)} グラム`).join('、')}`,
     bodyKey: key, body: () => kcalBody(v, goal, gauges),

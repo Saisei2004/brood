@@ -42,3 +42,4 @@ import './ext/p07.js';
 import './ext/p08.js';
 import './ext/p09.js';
 import './ext/p10.js';
+import './ext/p04.js';

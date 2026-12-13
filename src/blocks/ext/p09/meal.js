@@ -42,7 +42,7 @@ claim('recipe.capture_ask', {
       o.slot_label = SLOT_LABEL[o.slot];
       o.request = req || db.all("SELECT * FROM data_requests WHERE status = 'open' ORDER BY created_at DESC LIMIT 1", [], 'data_requests')[0] || null;
       o.scene = req ? sceneFor(req.food) : o.slot === 'lunch' ? 'karaage' : 'asa';
-      o.request_text = o.request && sceneFor(o.request.food) === o.scene ? `学習用に${o.request.name}の写真をあと${Math.max(0, o.request.need - o.request.got)}枚集めています` : '';
+      o.request_text = o.request && sceneFor(o.request.food) === o.scene ? `判定を育てるために、${o.request.name}の写真をあと${Math.max(0, o.request.need - o.request.got)}枚集めています` : '';
       Object.assign(o, { state: 'aiming', regions: [], items: [], stage: -1, stage_label: '', used_cloud: false, quality: 'wait' });
       tOpen = api.now();
       api.exec('go:shoot');
@@ -159,7 +159,7 @@ claim('recipe.capture_ask', {
           let st = 0; for (let i = 0; i < 4; i++) if (dt >= marks[i]) st = i;
           if (!needCloud && st === 2) st = 3;
           o.stage = st; o.stage_label = STAGES[st];
-          o.hint = st === 2 ? '確信度の低い料理をクラウドで確かめています' : `${STAGES[st]}しています`;
+          o.hint = st === 2 ? '自信のない料理をクラウドで確かめています' : `${STAGES[st]}しています`;
           // 枠は順に出る。判定が済んだ枠には料理名
           o.regions = preds.filter((p) => dt > 60 * p.i).map((p) => ({ n: p.i + 1, box: p.box, label: dt >= marks[1] + 80 * p.i ? foods[p.top1]?.name : null, level: dt >= marks[1] ? confLevel(p.conf) : 'scan', checking: st === 2 && p.conf < 0.7 }));
           if (dt >= marks[4]) finishAnalysis();
@@ -173,11 +173,16 @@ claim('recipe.capture_ask', {
         set_grams(s) { const it = o.items[s.idx]; if (!it) return; const g = Math.max(0, Math.round(Number(s.grams))); editItem(s.idx, { grams: g, corrected: it.corrected || Math.abs(g - (it.est_grams ?? g)) > (it.est_grams ?? g) * 0.05 }); },
         pick(s) { const it = o.items[s.idx]; if (!it || !foods[s.food]) return; const f = foods[s.food]; editItem(s.idx, { food: s.food, name: f.name, unit: f.unit, unit_g: f.unit_g, conf: 1, corrected: s.food !== it.food || it.corrected }); },
         remove(s) { const items = o.items.filter((_, i) => i !== s.idx); setItems(items); o.regions = o.items.filter((x) => x.box).map((x) => ({ n: x.n, box: x.box, label: x.name, level: x.level })); },
+        // 外した品を元の場所に戻す（トーストの「取り消す」）
+        restore(s) { if (!s?.item || o.state !== 'result') return; const items = o.items.map((x) => ({ ...x })); items.splice(Math.min(s.idx ?? items.length, items.length), 0, { ...s.item }); setItems(items); o.regions = o.items.filter((x) => x.box).map((x) => ({ n: x.n, box: x.box, label: x.name, level: x.level })); },
+        // 食事の区分を変える（既定は撮った時刻から）
+        set_slot(s) { if (!SLOT_LABEL[s?.slot]) return; o.slot = s.slot; o.slot_label = SLOT_LABEL[s.slot]; setItems(o.items); },
         add_food(s) {
           const f = foods[s.food]; if (!f) return;
           const grams = Math.round(Number(s.grams) || f.unit_g);
           if (o.state === 'result') { setItems([...o.items, itemFor(s.food, grams, { conf: 1, source: 'manual' })]); api.exec('sheet:result'); return; }
-          const slot = slotAt(rt.now());
+          const slot = s.slot || rt.ui?.add_slot?.value || slotAt(rt.now());
+          if (rt.ui) delete rt.ui.add_slot;
           addToSlot({ slot, method: 'manual', items: [itemFor(s.food, grams, { source: 'manual' })] });
           api.exec(['close', `toast:${SLOT_LABEL[slot]}に${f.name}を追加しました`]);
         },

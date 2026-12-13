@@ -124,6 +124,14 @@ registerBlock('output.device_control', {
       db().update('automations', a.id, { last_run: api.wall() });
       out.auto_runs++;
       api.effect({ type: 'notify', text: `${a.name}: ${result}` });
+      // 画面を見ていても気づけるよう、なぜ・何をしたかの 1 文をトーストでも出す（通知は設定でオンにした時だけ）
+      const tr = a.trigger || {};
+      // トーストは 2 行に収める: 部屋が同じなら機器名だけ（「寝室が18℃を下回ったので、エアコンを暖房20℃で入れました」）
+      const sd = tr.kind === 'temp' ? dev(tr.dev) : null;
+      const because = sd ? `${sd.room || sd.name}が${tr.below ?? tr.above}℃を${tr.below != null ? '下回った' : '上回った'}ので、` : tr.kind === 'time' ? `${tr.at}になったので、` : tr.kind === 'arrive' ? '家に近づいたので、' : '';
+      const td = act.dev ? dev(act.dev) : null;
+      const short = td && sd && td.room === sd.room ? `${td.name}を${describe(td, act.set)}` : result;
+      api.effect({ type: 'toast', text: `${because}${past(short)}`, icon: 'clock' });
       api.signal('auto', { name: a.name, why, result });
     }
 
@@ -281,3 +289,11 @@ registerBlock('output.device_control', {
     return { update, actions, screens };
   },
 });
+
+// 「〜で入れる」「消す」→「〜で入れました」「消しました」（自動実行のトーストの文）
+function past(t) {
+  if (/る$/.test(t)) return t.replace(/る$/, 'ました');
+  if (/す$/.test(t)) return t.replace(/す$/, 'しました');
+  if (/(実行|施錠|解錠|起動|スリープ)$/.test(t)) return `${t}しました`;
+  return t;
+}

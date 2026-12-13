@@ -4,3 +4,4 @@ import './p03/start.js';
 import './p03/live.js';
 import './p03/summary.js';
 import './p03/history.js';
+import './p03/button.js';

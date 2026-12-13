@@ -16,7 +16,8 @@ export function splitBars(splits, distance_m, lapM = 1000) {
   });
   // 100m に満たない端数の区間はペースが揺れるだけなので出さない
   while (rows.length && rows[rows.length - 1].part && (distance_m - (rows.length - 1) * lapM) < 100) rows.pop();
-  if (!rows.length) return null;
+  // 1km の区間が 1 つも無い（1km 未満の記録）時は区間の段ごと出さない
+  if (!rows.some((r) => !r.part)) return null;
   const full = rows.filter((r) => !r.part);
   const fastest = Math.min(...(full.length ? full : rows).map((r) => r.pace));
   const slow = Math.max(...rows.map((r) => r.pace));
@@ -45,16 +46,29 @@ registerBlock('ui._p03_summary', {
     const titleText = h('span', {}, row.title);
     const title = h('button', { class: 'p03-title', 'aria-label': `題名 ${row.title}。押すと直せます` }, titleText, icon('pencil'));
     pressable(title, () => {
-      const input = h('input', { class: 'input p03-title-input', value: row.title, 'aria-label': '題名' });
-      const done = () => { const v = input.value.trim(); if (v && v !== row.title && row.id) { rt.db.update(table, row.id, { title: v }); row.title = v; } titleText.textContent = row.title; input.replaceWith(title); };
-      input.addEventListener('change', done); input.addEventListener('blur', done);
-      title.replaceWith(input); input.focus(); input.select();
+      // 枠なしの入力欄（--fill-quiet の地）＋右端の消去。キーボードの「完了」（Enter）で決まる
+      const input = h('input', { class: 'p03-title-input', value: row.title, 'aria-label': '題名', enterkeyhint: 'done' });
+      const clearBtn = h('button', { class: 'p03-title-clear', 'aria-label': '題名を消す' }, icon('xmark.circle'));
+      const field = h('div', { class: 'p03-title-field' }, input, clearBtn);
+      clearBtn.addEventListener('pointerdown', (e) => { e.preventDefault(); input.value = ''; input.focus(); });
+      let closed = false;
+      const done = () => {
+        if (closed) return; closed = true;
+        const v = input.value.trim(); if (v && v !== row.title && row.id) { rt.db.update(table, row.id, { title: v }); row.title = v; }
+        titleText.textContent = row.title; field.replaceWith(title);
+      };
+      input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); done(); } });
+      input.addEventListener('blur', done);
+      // 欄の外を押しても決まる
+      const outside = (e) => { if (!field.contains(e.target)) { document.removeEventListener('pointerdown', outside, true); done(); } };
+      document.addEventListener('pointerdown', outside, true);
+      title.replaceWith(field); input.focus(); input.select();
     });
     const when = h('div', { class: 'p03-when' }, `${jpDate(row.started_at)} ${hm(row.started_at)}・${SPORT[sport]}`);
 
     // 経路の地図（主役）
     const map = h('div', { class: 'p03-route', role: 'img', 'aria-label': `経路の地図。${((row.distance_m || 0) / 1000).toFixed(2)}km` });
-    map.innerHTML = routeSVG(row.route, { width: 370, height: 250, theme, pad: 30, key: `sum:${row.id || row.started_at}` });
+    map.innerHTML = routeSVG(row.route, { width: 370, height: 250, theme, pad: 24, ends: true, maxZoom: 1.2, key: `sum:${row.id || row.started_at}` });
 
     // 自己ベスト（1 つ）
     const best = row.best || {};
@@ -81,7 +95,7 @@ registerBlock('ui._p03_summary', {
 
     const bars = splitBars(row.splits, row.distance_m || 0, Number(rt.settings.autolap_m || 1000));
     const stop = row.elapsed_s && row.moving_s ? row.elapsed_s - row.moving_s : 0;
-    return h('div', { class: 'p03-summary' },
+    return h('div', { class: `p03-summary ${item.detail ? 'detail' : ''}` },
       h('div', { class: 'p03-head' }, title, when),
       map, pb,
       grid,

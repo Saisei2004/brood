@@ -61,7 +61,7 @@ export const KIND = {
     icon: 'desktopcomputer', iconOff: 'desktopcomputer.slash',
     on: (s) => s.power === 'on',
     text: (s) => (s.power === 'off' ? '電源オフ' : s.power === 'sleep' ? 'スリープ中' : s.locked ? 'ロック中' : '使用中'),
-    primary: (s) => (s.power === 'on' ? { set: { power: 'sleep' }, what: 'スリープ' } : s.power === 'sleep' ? { set: { power: 'on', locked: true }, what: '起こす' } : { set: { power: 'on', locked: true }, what: '起動（Wake on LAN）' }),
+    primary: (s) => (s.power === 'on' ? { set: { power: 'sleep' }, what: 'スリープ' } : s.power === 'sleep' ? { set: { power: 'on', locked: true }, what: '起こす' } : { set: { power: 'on', locked: true }, what: '起動する' }),
   },
   sensor: {
     icon: 'thermometer',

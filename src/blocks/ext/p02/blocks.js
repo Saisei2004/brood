@@ -67,7 +67,7 @@ own('proc.place_search', {
   create(api) {
     const rt = api.runtime, o = api.out;
     const world = W();
-    let lastQ = '', lastCat = '', by = null, selected = null, results = [], query = '';
+    let lastQ = '', lastCat = '', by = null, selected = null, results = [], query = '', wide = false;
     const near = () => { const n = api.input('near'); return n && n.x != null ? n : START; };
     const max = () => Number(api.get('max_results') ?? 12);
     const saved = (ref) => (ref && rt.db.has('places') ? rt.db.all('SELECT * FROM "places" WHERE ref = ?', [ref], 'places')[0] || null : null);
@@ -90,18 +90,21 @@ own('proc.place_search', {
         dist_m: Math.round(d), dist_text: fmtDist(d), open: st.open ?? null, open_text: st.text || '',
         line: [p.category_label || p.category, fmtDist(d), st.text].filter(Boolean).join('・'),
         address: p.address || '', web: p.web || null, phone: !!p.phone, saved: !!sv, saved_kind: sv?.kind || null,
-        info, photos: [{ kind: 'map', x: p.x, y: p.y, zoom: 1.8, label: '周辺' }, { kind: 'map', x: p.x, y: p.y, zoom: 0.32, label: '広い範囲' }, { kind: 'add', label: '写真を追加' }],
+        info, photos: photosOf(p),
         ...extra,
       };
     };
     const favorites = () => {
       if (!rt.db.has('places')) return [];
       const rows = rt.db.all('SELECT * FROM "places" WHERE kind IN (\'home\', \'work\') ORDER BY kind', [], 'places');
-      return rows.map((r) => {
+      const fav = rows.map((r) => {
         const walk = world.route(near(), r);
         const min = walk ? Math.max(1, Math.round(walk.distance_m / SPEED.walk / 60)) : null;
-        return { ...r, icon: r.kind === 'home' ? 'house.fill' : 'briefcase.fill', subtitle: min ? `徒歩 ${min}分` : '', ref: r.ref || null };
+        return { ...r, icon: r.kind === 'home' ? 'house.fill' : 'briefcase.fill', subtitle: min ? `徒歩${min}分` : '', ref: r.ref || null };
       });
+      // よく使う場所の横に「保存済み」（押すと保存した場所の一覧）
+      const n = rt.db.all('SELECT COUNT(*) AS n FROM "places" WHERE kind NOT IN (\'home\', \'work\')', [], 'places')[0]?.n || 0;
+      return [...fav, { id: 'saved', name: '保存済み', kind: 'saved', icon: 'bookmark.fill', subtitle: `${n}件` }];
     };
     let favCache = null, favAt = -1e9;
     const publish = () => {
@@ -111,7 +114,9 @@ own('proc.place_search', {
       o.results = results.map(rowOf);
       o.count = results.length;
       o.title = by === 'cat' ? `${query}　${results.length}件` : results.length ? `${results.length}件` : '';
-      o.empty_text = by ? `「${query}」に合う場所は近くに見つかりませんでした。言い方を変えるか、地図を動かして探してください。` : '';
+      o.empty_title = by ? `"${query}" は${wide ? '街の中に' : '近くに'}見つかりませんでした` : '';
+      o.empty_text = by ? (wide ? '言い方を変えて探せます' : '言い方を変えるか、広い範囲で探せます') : '';
+      o.can_widen = !!by && !wide;
       const pins = selected ? (results.some((r) => r.id === selected.ref) ? o.results : [{ ...selected, selected: true }]) : o.results;
       o.pins = pins.map((r) => ({ id: r.ref || r.id, x: r.x, y: r.y, name: r.name, selected: !!selected && (r.ref || r.id) === selected.ref }));
       o.selected = selected;
@@ -119,9 +124,10 @@ own('proc.place_search', {
       if (api.now() - favAt > 5000 || !favCache) { favCache = favorites(); favAt = api.now(); }
       o.favorites = favCache;
     };
-    const run = (q, cat) => {
-      query = q;
-      results = world.search(q, near(), { limit: max(), category: cat || null });
+    const run = (q, cat, w = false) => {
+      query = q; wide = w;
+      // 近く（1.5km 以内）から探す。「広い範囲で探す」で街の全体
+      results = world.search(q, near(), { limit: max(), category: cat || null }).filter((p) => wide || dist(near(), p) <= 1500);
       selected = null;
       publish();
     };
@@ -145,7 +151,10 @@ own('proc.place_search', {
       actions: {
         select(scope) { pick(scope.row || scope.ev?.row || scope.ev); },
         deselect() { if (selected) { selected = null; publish(); api.signal('deselected', {}); } },
+        // シートの × は 1 つ: 経路を見ている時は経路を閉じて詳細へ、詳細の時は選択を外す
+        close() { if (api.runtime.ref('route.planning')) api.exec('call:route.clear'); else if (selected) { selected = null; publish(); api.signal('deselected', {}); } },
         clear() { selected = null; results = []; by = null; query = ''; publish(); },
+        widen() { if (by) run(query, by === 'cat' ? catKey(lastCat) : null, true); },
         save() {
           if (!selected || !rt.db.has('places')) return;
           const sv = saved(selected.ref);
@@ -175,6 +184,17 @@ own('proc.place_search', {
     };
   },
 });
+// 場所の写真（Gemini で作った素材 fixtures/img/p02。実在の店ではない）。分類ごとの組から、場所ごとに決まった 2 枚。
+// 写真の無い分類（コンビニ・駐車場・薬局・学校など）は帯を出さない
+const PHOTO_SETS = { cafe: ['cafe_1', 'cafe_2', 'cafe_3'], food: ['food_1', 'food_2', 'food_3'], bakery: ['bakery_1', 'bakery_2'], park: ['park_1'], shrine: ['shrine_1', 'shrine_2'], station: ['station_1'], shop: ['shop_1', 'shop_2'], book: ['book_1'] };
+function photosOf(p) {
+  let set = PHOTO_SETS[p.category];
+  if (/甘味/.test(p.name || '')) set = ['sweets_1', 'cafe_2'];
+  if (!set) return [];
+  const h0 = [...String(p.id || p.name)].reduce((a, ch) => (a * 31 + ch.charCodeAt(0)) >>> 0, 7);
+  const pick = set.length <= 2 ? set : [set[h0 % set.length], set[(h0 + 1) % set.length]];
+  return [...pick.map((n) => ({ url: `fixtures/img/p02/${n}.jpg`, label: `${p.name}の写真` })), { kind: 'add', label: '写真を追加' }];
+}
 const catKey = (label) => Object.entries(CATEGORIES).find(([, c]) => c.label === label)?.[0] || null;
 
 // ---------------------------------------------------------------- 経路
@@ -214,7 +234,7 @@ own('proc.route', {
     return {
       actions: {
         plan() { planTo(api.input('to')); },
-        to_row(scope) { planTo(scope.row); },
+        to_row(scope) { if (scope.row?.kind === 'saved') { api.exec('go:saved'); return; } planTo(scope.row); },
         home() {
           const h = rt.db.has('places') ? rt.db.all('SELECT * FROM "places" WHERE kind = \'home\' LIMIT 1', [], 'places')[0] : null;
           if (h) { mode = 'walk'; planTo(h); }
@@ -232,6 +252,7 @@ own('proc.route_tracker', {
   primary: 'next_text',
   create(api) {
     const rt = api.runtime, o = api.out, world = W();
+    let pendingToast = null, lastRoute = null;
     let startedT = 0, nav = null, hint = null, along = 0, offSince = null, slowSince = null, said = new Set(), trip = null, offCount = 0, bannerUntil = -1;
     const cfgNum = (k, d) => { const v = Number(api.get(k)); return Number.isFinite(v) && v > 0 ? v : d; };
     const reset = () => Object.assign(o, { navigating: false, arrived: false, off_route: false, remaining_m: null, remaining_text: '', next_text: '', next_icon: 'arrow.up', next_dist_m: null, next_dist_text: '', then_text: '', eta_hm: '', minutes_left: null, progress: 0, dest_name: '', rerouting: false });
@@ -249,8 +270,9 @@ own('proc.route_tracker', {
     return {
       actions: {
         start() {
-          const r = api.input('route');
+          const r = api.input('route')?.points?.length ? api.input('route') : lastRoute;
           if (!r?.points?.length) { api.warn('経路がありません'); return; }
+          lastRoute = r;
           load(r); offCount = 0; startedT = api.now();
           reset(); o.navigating = true; o.dest_name = r.dest?.name || '';
           if (rt.db.has('trips')) trip = rt.db.insert('trips', { dest_name: o.dest_name, dest_ref: r.dest?.ref || null, mode: r.mode === 'transit' ? 'transit' : r.mode === 'car' ? 'car' : 'walk', started_at: api.wall(), offroutes: 0 }).id;
@@ -259,12 +281,21 @@ own('proc.route_tracker', {
         },
         stop() {
           if (!o.navigating && !o.arrived) return;
-          if (!o.arrived) end('cancelled');
+          const cancelled = !o.arrived, last = lastRoute;
+          if (cancelled) end('cancelled');
           reset(); nav = null;
           api.signal('ended', {});
+          // 途中で終えた時は、取り消し（＝再開）できるトーストを出す。画面が戻った後に出す（戻る時にトーストは消えるため）
+          if (cancelled && last) pendingToast = last;
         },
       },
-      update(t) { this_update(false, t); },
+      update(t) {
+        if (pendingToast) {
+          const r = pendingToast; pendingToast = null;
+          api.effect({ type: 'toast', text: '案内を終えました', icon: 'location', undo: () => { lastRoute = r; api.exec(['call:guide.start', 'go:navigation']); } });
+        }
+        this_update(false, t);
+      },
     };
     function this_update(force, t = api.now()) {
       if (!nav || (!o.navigating && !force)) return;
@@ -319,9 +350,10 @@ own('proc.route_tracker', {
       const slow = (loc.speed ?? 0) < 0.6;
       if (dd <= cfgNum('arrive_m', 20) && slow) slowSince ??= t; else slowSince = null;
       if (!force && (remaining <= cfgNum('arrive_m', 20) / 2 || (slowSince != null && t - slowSince >= 3000))) {
-        o.arrived = true; o.navigating = false; o.remaining_m = 0; o.remaining_text = '0 m'; o.progress = 1;
+        o.arrived = true; o.navigating = false; o.remaining_m = 0; o.remaining_text = '0m'; o.progress = 1;
+        o.points = [];   // 着いたら道の線は消す（目的地の先まで線が残らないように）
         const mins = Math.max(1, Math.round((api.now() - startedT) / 60000));
-        o.arrived_text = `${hmWall(api.wall())} 着・${fmtDist(along + remaining)}を${mins}分${offCount ? `・道を引き直した回数 ${offCount}` : ''}`;
+        o.arrived_text = `${hmWall(api.wall())}着・${fmtDist(along + remaining)}を${mins}分${offCount ? `・道を引き直した回数 ${offCount}` : ''}`;
         end('arrived');
         api.signal('arrive', { text: `${o.dest_name}に到着しました。案内を終わります。`, name: o.dest_name });
       }

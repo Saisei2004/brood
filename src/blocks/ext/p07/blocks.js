@@ -1,4 +1,4 @@
-// ペルソナ 07（なにこれカメラ）の処理系の部品。すべて visual_lens のときだけ効く（claim.js）。
+// ペルソナ 07（なにこれ）の処理系の部品。すべて visual_lens のときだけ効く（claim.js）。
 //   input.image_classify  映像の物を見つける（det）／自分で教えたモデル（mine: model: own）
 //   input.text            文字の行を読む（ocr）
 //   input.barcode         商品コードを読む（codes）

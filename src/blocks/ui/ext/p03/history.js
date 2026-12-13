@@ -1,14 +1,38 @@
 // 画面部品（p03 の内部）: 履歴（T01）と週・月の振り返り。
-// 週: この 7 日の距離の棒（今日を濃く）と合計、回数・時間・平均ペース。月: 日ごとの距離の濃さの暦と月の合計。
+// 週: 要約の 1 文 → この 7 日の距離の棒（整数の目盛り、今日だけアクセント）と合計、記録の件数・時間・平均ペース。
+// 月: 日ごとの距離の濃さの暦（凡例「濃いほど長い距離」）と月の合計。
 // 下に記録の一覧（先頭に経路の縮小地図）。押すと詳細。
 import { registerBlock } from '../../../../core/registry.js';
-import { h, jpDate, relDay } from '../../../../ui/dom.js';
+import { h, svg, jpDate, relDay } from '../../../../ui/dom.js';
 import { segment, list, section, emptyState, calendar } from '../../../../ui/kit.js';
-import { chart } from '../../../../ui/chart.js';
 import { routeSVG } from './_map.js';
 import { paceText, clock, SPORT } from '../../../ext/p03/_util.js';
 
 const DAY = 86400000;
+/** 週の距離の棒（ヘルスケアの週のグラフの作法）: 目盛りは整数 0・5・10…（3〜4 本）＋右に km、
+ *  今日以外は灰色（--label-tertiary 40%）、今日だけアクセント。値 0 の日は短い印だけ */
+function weekBars(data, { width = 346, height = 160 } = {}) {
+  const padR = 34, padT = 8, padB = 22, iw = width - padR, ih = height - padT - padB;
+  const max = Math.max(1, ...data.map((d) => d.y));
+  const step = max <= 10 ? 5 : max <= 30 ? 10 : 20;
+  const top = Math.max(step * 2, Math.ceil(max / step) * step);
+  const Y = (v) => padT + ih - (v / top) * ih;
+  const s = svg('svg', { class: 'p03-wk', viewBox: `0 0 ${width} ${height}`, height, role: 'img', 'aria-label': `この7日の距離。${data.map((d) => `${d.label}${d.y}km`).join('、')}` });
+  for (let v = 0; v <= top; v += step) {
+    s.append(svg('line', { class: 'g', x1: 0, x2: iw, y1: Y(v), y2: Y(v) }));
+    s.append(svg('text', { class: 'tick', x: iw + 6, y: Y(v) + 4 }, document.createTextNode(v === top ? `${v} km` : String(v))));
+  }
+  const bw = (iw / data.length) / 1.6;
+  data.forEach((d, i) => {
+    const x = (iw / data.length) * (i + 0.5) - bw / 2;
+    const today = i === data.length - 1;
+    const hgt = d.y > 0 ? Math.max(3, Y(0) - Y(d.y)) : 0;
+    if (hgt) { const r = Math.min(4, bw / 2, hgt); const y = Y(0) - hgt; s.append(svg('path', { class: today ? 'b today' : 'b', d: `M${x},${Y(0)}V${y + r}Q${x},${y} ${x + r},${y}H${x + bw - r}Q${x + bw},${y} ${x + bw},${y + r}V${Y(0)}Z` })); }
+    s.append(svg('text', { class: `tick ${today ? 'now' : ''}`, x: x + bw / 2, y: height - 4, 'text-anchor': 'middle' }, document.createTextNode(d.label)));
+  });
+  return s;
+}
+
 const sod = (ms) => { const d = new Date(ms); d.setHours(0, 0, 0, 0); return d.getTime(); };
 
 registerBlock('ui._p03_history', {
@@ -49,10 +73,14 @@ registerBlock('ui._p03_history', {
         const prev = rows.filter((r) => r.started_at >= today - 13 * DAY && r.started_at < today - 6 * DAY);
         const t = totals(wk), p = totals(prev);
         const diff = t.km - p.km;
+        // 要約の 1 文をグラフの上に（§5.15）
+        const verb = rows.some((r) => r.sport === 'run') ? '走りました' : '動きました';
+        const lead = prev.length ? `前の7日より${Math.abs(diff).toFixed(1)}km${diff >= 0 ? '多く' : '少なく'}${verb}` : `この7日で${t.km.toFixed(1)}km${verb}`;
         head = h('div', { class: 'chart-card p03-week' },
-          chart({ kind: 'bar', data, unit: 'km', height: 170, format: 'num1', title: 'この7日の距離', summary: { value: t.km.toFixed(1), unit: 'km' }, a11y: `この7日の距離、合計${t.km.toFixed(1)}km` }),
-          h('div', { class: 'p03-week-note' }, prev.length ? `前の7日より${Math.abs(diff).toFixed(1)}km${diff >= 0 ? '多い' : '少ない'}` : ''),
-          h('div', { class: 'p03-stats' }, stat('回数', String(t.n), '回'), stat('時間', clock(t.time), ''), stat('ランの平均', paceText(t.pace), '/km')));
+          h('div', { class: 'p03-week-lead' }, lead),
+          h('div', { class: 'p03-week-sum' }, h('span', { class: 'l' }, 'この7日の距離'), h('span', { class: 'v' }, t.km.toFixed(1), h('small', {}, 'km'))),
+          weekBars(data),
+          h('div', { class: 'p03-stats' }, stat('記録', String(t.n), '件'), stat('時間', clock(t.time), ''), stat('ランの平均', paceText(t.pace), '/km')));
       } else {
         const m0 = new Date(now); m0.setDate(1); m0.setHours(0, 0, 0, 0);
         const mrows = rows.filter((r) => r.started_at >= m0.getTime());
@@ -68,8 +96,9 @@ registerBlock('ui._p03_history', {
           el.setAttribute('aria-label', `${el.getAttribute('aria-label').split('、')[0]}、${km.toFixed(1)}km`);
         });
         const t = totals(mrows);
-        head = h('div', { class: 'chart-card p03-month' }, cal,
-          h('div', { class: 'p03-stats' }, stat(`${m0.getMonth() + 1}月の距離`, t.km.toFixed(1), 'km'), stat('回数', String(t.n), '回'), stat('時間', clock(t.time), '')));
+        const legend = h('div', { class: 'p03-legend' }, h('i', { style: { '--heat': '0.3' } }), h('i', { style: { '--heat': '0.6' } }), h('i', { style: { '--heat': '1' } }), h('span', {}, '濃いほど長い距離'));
+        head = h('div', { class: 'chart-card p03-month' }, cal, legend,
+          h('div', { class: 'p03-stats' }, stat(`${m0.getMonth() + 1}月の距離`, t.km.toFixed(1), 'km'), stat('記録', String(t.n), '件'), stat('時間', clock(t.time), '')));
       }
       const items = rows.slice(0, 30).map((r) => {
         const th = h('span', { class: 'p03-thumb', 'aria-hidden': 'true' });

@@ -30,16 +30,17 @@ claim('ui.text_editor', {
     let written = getEntry(rt, id)?.body ?? '';
     ta.value = written;
     const grow = () => { ta.style.height = 'auto'; ta.style.height = `${Math.max(140, ta.scrollHeight)}px`; };
-    const saved = h('span', { class: 'p06-ed-saved', role: 'status', 'aria-live': 'polite' });
+    // 保存の状態はいつも見せる（「<」は無く、完了だけ。手を止めると自動で保存する。06-4）
+    const saved = h('span', { class: 'p06-ed-saved show', role: 'status', 'aria-live': 'polite' }, isNew && !written ? '自動で保存します' : '保存済み');
     let tmr = null;
     const flush = () => {
       clearTimeout(tmr); tmr = null;
       const e = getEntry(rt, id); if (!e || ta.value === e.body) return;
       written = ta.value;
       rt.db.update(T, id, { body: ta.value });
-      saved.textContent = '保存済み'; saved.classList.add('show'); clearTimeout(saved._t); saved._t = setTimeout(() => saved.classList.remove('show'), 1600);
+      saved.textContent = '保存済み';
     };
-    ta.addEventListener('input', () => { grow(); clearTimeout(tmr); tmr = setTimeout(flush, 1000); drawTags(); });
+    ta.addEventListener('input', () => { grow(); clearTimeout(tmr); tmr = setTimeout(flush, 1000); drawTags(); saved.textContent = '保存中'; });
 
     // ---- 上: 日付・場所・天気・気分 ----
     const head = h('div', { class: 'p06-ed-head' });
@@ -88,7 +89,7 @@ claim('ui.text_editor', {
     // ---- 下: 道具（写真・場所・気分・声・問い）と録音中の帯 ----
     const tool = (ic, label, onTap, extra = '') => { const b = h('button', { class: `p06-tool ${extra}`, 'aria-label': label }, icon(ic), h('span', { class: 'l' }, label)); pressable(b, onTap); return b; };
     const micBtn = tool('mic', '声', () => { if (rt.perm.microphone === false) { showToast(c.view.overlay, { text: 'マイクへのアクセスがオフです', iconName: 'mic-off' }); return; } rt.exec(`start:${voice.id}`, { row: getEntry(rt, id) }); }, 'mic');
-    const askBtn = askNode && rt.settings.ai_on_device !== false ? tool('message-circle-question-mark', '問い', () => { flush(); rt.exec(`run:${askNode.id}`); setTimeout(() => box.closest('.scroll')?.scrollTo({ top: 1e5, behavior: 'smooth' }), 60); }) : null;
+    const askBtn = askNode && rt.settings.ai_on_device !== false ? tool('message-circle-question-mark', '問いかけ', () => { flush(); rt.exec(`run:${askNode.id}`); setTimeout(() => box.closest('.scroll')?.scrollTo({ top: 1e5, behavior: 'smooth' }), 60); }) : null;
     const tools = h('div', { class: 'p06-tools' }, tool('photo', '写真', pickSheet), tool('mappin', '場所', placeSheet), tool('face-slightly-smiling', '気分', moodSheet), voice ? micBtn : null, askBtn);
     const recTime = h('span', { class: 'p06-rec-t num' }, '0:00');
     const bars = h('span', { class: 'p06-rec-w', 'aria-hidden': 'true' }, Array.from({ length: 12 }, () => h('i')));
@@ -127,7 +128,8 @@ claim('ui.text_editor', {
       if (!alive()) return;
       flush();
       const r = finalize(rt, id);
-      if (r && isNew) showToast(c.view.overlay, { text: '記録しました', iconName: 'checkmark.circle' });
+      // 写真の上の操作（戻る・編集）の間に挟まらないよう、下に出す（J4）
+      if (r && isNew) showToast(c.view.overlay, { text: '記録しました', iconName: 'checkmark.circle' }).el.classList.add('p06-toast-low');
     });
     on('nav', () => {
       if (tmr) flush();
@@ -141,6 +143,7 @@ claim('ui.text_editor', {
       if (ch.table === T && ch.row?.id === id) {
         const e = getEntry(rt, id);
         if (e && e.body !== written && e.body !== ta.value) { written = e.body; ta.value = e.body; grow(); drawTags(); }
+        if (e && !tmr && !isEmptyEntry(rt, e)) saved.textContent = '保存済み';
         drawHead();
       }
       if (ch.table === A) drawMedia();
@@ -229,7 +232,8 @@ claim('ui.text_editor', {
           drawMedia();
         }
       }
-      const sh = sheet(c, { title: '写真を選ぶ', content: h('div', {}, h('p', { class: 'section-f p06-roll-h' }, '最近の写真（選んだ順に並びます）'), grid, addWrap), detent: 'high' });
+      // OS の写真の選び（模擬）。写真なおしと同じ形: 注記・「最近の項目」・隙間 2pt の 3 列（06-5）
+      const sh = sheet(c, { title: '写真', content: h('div', { class: 'p06-pick' }, h('p', { class: 'p06-pick-note' }, '選んだ写真だけをこのアプリに渡します。'), h('div', { class: 'p06-pick-h' }, '最近の項目'), grid, addWrap), detent: 'high' });
     }
 
     box.append(head, chips, ta, tags, media);

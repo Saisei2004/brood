@@ -1,0 +1,80 @@
+/* ペルソナ p04（姿勢トレ）専用。トークンだけで書く。要素は .p04-* で絞る。 */
+
+/* ---------- カメラ: 声の操作の帯（左上・状態の帯の下）---------- */
+.p04-voice { gap: var(--space-2); padding-left: var(--space-3); }
+.p04-voice .p04-mic { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; background: var(--overlay-good); color: #000; flex: none; animation: p04-listen 1.6s ease-in-out infinite; }
+.p04-voice .p04-mic .icon { width: 13px; height: 13px; }
+@keyframes p04-listen { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--overlay-good) 55%, transparent); } 50% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--overlay-good) 0%, transparent); } }
+.phone[data-reduce-motion="true"] .p04-voice .p04-mic { animation: none; }
+
+/* ---------- カメラ: 準備の案内（下）。2m 先から読める大きさ ---------- */
+.p04-guide { display: flex; flex-direction: column; align-items: center; gap: var(--space-2); padding: var(--space-5) var(--space-5) var(--space-5); border-radius: var(--radius-xl); background: rgba(0, 0, 0, 0.58); -webkit-backdrop-filter: blur(14px) saturate(1.4); backdrop-filter: blur(14px) saturate(1.4); color: #fff; text-align: center; box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.18); }
+.p04-guide-t { font-size: var(--type-title2); line-height: var(--lh-title2); font-weight: var(--w-bold); }
+.p04-guide-s { font-size: var(--type-headline); line-height: var(--lh-headline); font-weight: var(--w-semibold); color: rgba(255, 255, 255, 0.82); }
+.p04-guide.good { box-shadow: inset 0 0 0 2px var(--overlay-good); }
+.p04-guide.good .p04-guide-t { color: var(--overlay-good); }
+.p04-askmic { all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: var(--space-2); margin-top: var(--space-2); min-height: 44px; padding: 0 var(--space-5); border-radius: var(--radius-full); background: rgba(255, 255, 255, 0.16); color: #fff; font-size: var(--type-subhead); font-weight: var(--w-semibold); }
+.p04-askmic .icon { width: 18px; height: 18px; }
+/* 「すぐ始める」: 主ボタンにしない。文字のガラスの小さなボタン */
+.p04-bottom > .btn.p04-quick, .p04-bottom .p04-quick.btn { align-self: center; width: auto; min-height: 44px; padding: 0 var(--space-6); font-size: var(--type-subhead); background: rgba(255, 255, 255, 0.14); color: #fff; box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.25); }
+
+/* ---------- カメラ: 秒読み（中央のガラスの丸）---------- */
+.p04-cd { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; z-index: 4; }
+.p04-cd-ring { width: 160px; height: 160px; border-radius: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center; background: rgba(0, 0, 0, 0.5); -webkit-backdrop-filter: blur(18px) saturate(1.5); backdrop-filter: blur(18px) saturate(1.5); box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.25); color: #fff; }
+.p04-cd-n { font-family: var(--font-rounded); font-size: var(--type-metric-xl); line-height: var(--lh-metric-xl); font-weight: var(--w-semibold); font-variant-numeric: tabular-nums; }
+.p04-cd-pop { display: inline-block; animation: cd-pop 1s var(--ease-emphasized) both; }
+.p04-cd-l { font-size: var(--type-footnote); font-weight: var(--w-semibold); color: rgba(255, 255, 255, 0.78); margin-top: calc(-1 * var(--space-2)); }
+
+/* ---------- カメラ: 深さの目盛り（右端）---------- */
+.p04-depth { position: absolute; right: var(--gutter); top: 36%; display: flex; flex-direction: column; align-items: center; gap: var(--space-2); z-index: 3; transition: opacity var(--dur-fade-fast); }
+.p04-depth-l { font-size: var(--type-footnote); font-weight: var(--w-bold); color: #fff; padding: 2px var(--space-2); border-radius: var(--radius-xs); background: rgba(0, 0, 0, 0.5); }
+.p04-depth-bar { position: relative; width: 18px; height: 200px; border-radius: 9px; background: rgba(0, 0, 0, 0.5); box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.3); overflow: hidden; }
+.p04-depth-bar i { position: absolute; left: 0; right: 0; top: 0; background: rgba(255, 255, 255, 0.92); border-radius: 9px 9px 4px 4px; }
+.p04-depth-bar b { position: absolute; left: 0; right: 0; height: 2px; margin-top: -1px; background: #fff; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.45); }
+.p04-depth.ok .p04-depth-bar i { background: var(--overlay-good); }
+.p04-depth.ok .p04-depth-l { background: var(--overlay-good); color: #000; }
+
+/* ---------- カメラ: 指摘の帯（直し方＋状態）---------- */
+.p04-cue-tx { display: flex; flex-direction: column; }
+.p04-cue-s { font-size: var(--type-subhead); line-height: var(--lh-subhead); font-weight: var(--w-regular); color: rgba(255, 255, 255, 0.75); }
+
+/* ---------- カメラ: 操作（運動記録と同じ形: 終了は輪郭＋「長押し」）---------- */
+.p04-ctl { gap: var(--space-4); }
+.p04-ctl > * { flex: 1; min-height: 64px; }
+.p04-ctl .btn .icon, .p04-end .icon { fill: currentColor; }
+.hold.p04-end { background: rgba(0, 0, 0, 0.42); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); color: #FF6B62; box-shadow: inset 0 0 0 2px #FF6B62; padding: 0 var(--space-5); }
+.hold.p04-end .fill { background: rgba(255, 107, 98, 0.3); }
+.p04-end-label { display: flex; flex-direction: column; align-items: flex-start; line-height: 1.1; }
+.p04-end-label .l1 { font-size: var(--type-title3); font-weight: var(--w-semibold); }
+.p04-end-label .l2 { font-size: var(--type-caption); font-weight: var(--w-regular); color: rgba(255, 255, 255, 0.75); }
+
+/* ---------- 始める: メニューの行（再生の記号は線。塗りの丸を並べない）---------- */
+.p04-menus .row { align-items: center; min-height: 76px; }
+.p04-menus .row .title { font-size: var(--type-headline); font-weight: var(--w-semibold); }
+.p04-menus .row .subtitle { white-space: pre-line; }
+.p04-menus .lead.sym { background: transparent !important; color: var(--accent); box-shadow: inset 0 0 0 1.5px var(--accent); border-radius: 50%; }
+
+/* ---------- セットの結果 ---------- */
+.p04-hero { padding-bottom: var(--space-4); }
+.p04-r-num { display: flex; align-items: baseline; gap: var(--space-2); margin-top: var(--space-4); }
+.p04-r-num .n { font-family: var(--font-rounded); font-size: var(--type-metric-xl); line-height: var(--lh-metric-xl); font-weight: var(--w-semibold); letter-spacing: -1px; }
+.p04-r-num .of { font-family: var(--font-rounded); font-size: var(--type-title1); font-weight: var(--w-semibold); color: var(--label-secondary); }
+.p04-r-num .u { font-size: var(--type-title3); font-weight: var(--w-semibold); color: var(--label-secondary); }
+.p04-edit { all: unset; cursor: pointer; margin-left: auto; align-self: center; min-height: 44px; padding: 0 var(--space-3); font-size: var(--type-body); color: var(--accent); }
+.p04-r-note { margin-top: var(--space-2); font-size: var(--type-footnote); color: var(--label-secondary); }
+.p04-depth-chart .goal-t { fill: var(--label-secondary); font-weight: var(--w-semibold); }
+
+/* ---------- 休憩 ---------- */
+.p04-rest-voice { display: flex; align-items: center; justify-content: center; gap: var(--space-2); margin: var(--space-7) var(--gutter) 0; font-size: var(--type-subhead); color: var(--label-secondary); }
+.p04-rest-voice .icon { width: 16px; height: 16px; color: var(--accent); }
+
+/* ---------- 履歴 ---------- */
+.p04-h-lead { margin: var(--space-2) var(--gutter) var(--space-4); font-size: var(--type-title3); line-height: var(--lh-title3); font-weight: var(--w-semibold); }
+.p04-s-grid { grid-template-columns: 1fr 1fr; margin-bottom: var(--space-6); }
+.btn.p04-skip { flex-direction: column; gap: 0; line-height: 1.15; }
+.btn.p04-skip .p04-skip-s { font-size: var(--type-caption); font-weight: var(--w-regular); color: var(--label-secondary); }
+/* 準備中は案内を上に（下は足の位置の枠）。0回の数字は出さない */
+.p04-cam.is-ready .cam-top { right: var(--gutter); align-items: stretch; }
+.p04-cam.is-ready .cam-top .cam-top-row { align-self: flex-start; }
+.p04-cam.is-ready .cam-count { display: none; }
+[data-screen="menus_ui.detail"] .ui-list .section-h, [data-screen="menus_ui.detail"] [data-part="ui.list"] { margin-top: var(--space-5); }

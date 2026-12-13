@@ -26,6 +26,7 @@ claim('ui.camera_view', {
       const k = JSON.stringify(isCode ? [o.state, o.frames] : [o.state, o.quality, o.regions]);
       if (k === key) return; key = k;
       overlay.replaceChildren();
+      placed.length = 0;
       if (isCode) return codeOverlay(o);
       if (o.state === 'aiming') guideOverlay(o.quality === 'ok');
       for (const r of o.regions || []) regionBox(r);
@@ -50,14 +51,22 @@ claim('ui.camera_view', {
       const g = svg('g', { class: r.checking ? 'p09-pulse' : '' });
       g.append(svg('rect', { x, y, width: w, height: hh, rx: 12, fill: 'none', stroke: 'var(--overlay-outline)', 'stroke-width': 5 }));
       g.append(svg('rect', { x, y, width: w, height: hh, rx: 12, fill: 'none', stroke: col, 'stroke-width': 2.5, 'stroke-dasharray': r.level === 'scan' ? '6 5' : null }));
-      // 番号と料理名の札（枠の左上）
-      const label = r.label ? `${r.n} ${r.label}` : String(r.n);
-      const tw = 14 + label.length * 13;
-      g.append(svg('rect', { x: x + 6, y: y + 6, width: tw, height: 24, rx: 12, fill: 'rgba(0,0,0,0.62)' }));
-      const t = svg('text', { x: x + 13, y: y + 23, fill: '#fff', 'font-size': 14, 'font-weight': 600 }); t.textContent = label;
+      // 番号と料理名の札（枠の左上）。枠の幅より長い名前は「…」で切る（番号は残す）。先に置いた札と重なるなら枠の内側の下へ
+      const maxW = w - 12;
+      let label = r.label ? `${r.n} ${r.label}` : String(r.n);
+      const width = (t) => 14 + [...t].reduce((a, ch) => a + (/[ -~]/.test(ch) ? 8 : 14), 0);
+      while (width(label) > maxW && [...label].length > 3) label = `${[...label].slice(0, -2).join('')}…`;
+      const tw = Math.min(maxW, width(label));
+      let ly = y + 6;
+      const hit = (yy) => placed.some((p) => x + 6 < p.x + p.w && p.x < x + 6 + tw && yy < p.y + 24 && p.y < yy + 24);
+      if (hit(ly)) ly = y + hh - 30;
+      placed.push({ x: x + 6, y: ly, w: tw });
+      g.append(svg('rect', { x: x + 6, y: ly, width: tw, height: 24, rx: 12, fill: 'rgba(0,0,0,0.62)' }));
+      const t = svg('text', { x: x + 13, y: ly + 17, fill: '#fff', 'font-size': 14, 'font-weight': 600 }); t.textContent = label;
       g.append(t);
       overlay.append(g);
     }
+    const placed = [];
     function codeOverlay(o) {
       const [bx, by, bw, bh] = PACKAGE_CODE_BOX;
       const x = bx * W - 14, y = by * H - 14, w = bw * W + 28, hh = bh * H + 28;
@@ -79,8 +88,11 @@ claim('ui.camera_view', {
       drawOverlay();
       // 左上の札: 判定の場所（端末内／クラウド）と今のモデル
       const m = rt.nodes.get('dish')?.out.model;
-      const txt = isCode ? '見本の商品表で引きます' : o.state === 'analyzing' && o.stage === 2 ? 'クラウドで確認中' : m ? `端末内で判定・モデル ${m.version}` : '端末内で判定';
+      const txt = isCode ? '見本の商品一覧から探します' : o.state === 'analyzing' && o.stage === 2 ? 'クラウドで確認中' : '端末内で判定';
       if (badge.textContent !== txt) badge.textContent = txt;
+      // 結果のシートを開いている間は、撮る時の札と依頼の帯を下げる（シートとトーストの邪魔をしない）
+      const quiet = !isCode && (o.state === 'result' || o.state === 'saved');
+      if (badge.hidden !== quiet) badge.hidden = quiet;
     });
     return el;
   },
@@ -103,7 +115,7 @@ function camText(item, c) {
     const k = `${txt}|${o.state}|${o.stage}`;
     if (k === key) return; key = k;
     el.replaceChildren();
-    el.style.display = txt ? '' : 'none';
+    el.style.display = txt && o.state !== 'result' ? '' : 'none';
     if (o.state === 'analyzing' || o.state === 'scanning') el.append(spinner(16));
     el.append(h('span', {}, txt));
     if (o.state === 'analyzing' && node.id === 'meal') {
@@ -139,7 +151,8 @@ claim('ui.banner', {
     const box = h('div', { class: 'p09-cam-request' });
     let last = null;
     const apply = () => {
-      const v = String(c.val(item.text) ?? '');
+      const st = c.rt.nodes.get('meal')?.out.state;
+      const v = st === 'result' || st === 'saved' ? '' : String(c.val(item.text) ?? '');
       if (v === last) return; last = v;
       box.replaceChildren(v ? banner({ text: v, tone: 'info', onMedia: !!item._cam }) : '');
     };
@@ -153,6 +166,7 @@ claim('ui.button', {
   render(item, c, base) {
     if (item._cam && item.role === 'primary') return shutter(item, c);
     if (item.tap === 'run:pc') return pcButton(item, c, base);
+    if (item.tap === 'call:meal.save') return saveButton(item, c, base);
     return base(item, c);
   },
 });
@@ -189,9 +203,27 @@ function pcButton(item, c, base) {
     const n = c.rt.nodes.get('learn')?.out.pending ?? 0;
     const busy = ['sending', 'training', 'deploying'].includes(st);
     const k = `${busy}|${n > 0}`; if (k === key) return; key = k;
-    if (busy) box.replaceChildren(button({ label: '学習しています', variant: 'primary', block: true, state: 'disabled', disabledReason: '学習が終わるまでお待ちください' }));
-    else if (!n) box.replaceChildren(button({ label: 'PC に送って学習', iconName: item.icon, variant: 'primary', block: true, state: 'disabled', disabledReason: '送る写真がまだありません。料理を撮るとたまります' }));
+    if (busy) box.replaceChildren(button({ label: '仕上げています', variant: 'primary', block: true, state: 'disabled', disabledReason: 'PCで仕上げ終わるまでお待ちください' }));
+    else if (!n) box.replaceChildren(button({ label: item.label, iconName: item.icon, variant: 'primary', block: true, state: 'disabled', disabledReason: '送る写真がまだありません。料理を撮るとたまります' }));
     else box.replaceChildren(base(item, c));
   });
   return box;
+}
+
+// 「記録する」: 何を記録するかを文言に入れる（「記録する（5品・623 kcal）」）。確かめていない品があっても押せる（行を直すのは任意）
+function saveButton(item, c, base) {
+  const node = c.rt.nodes.get('meal');
+  const b = base(item, c);
+  (b.matches?.('.btn') ? b : b.querySelector('.btn') || b).classList.add('p09-save');
+  const lab = b.querySelector('.label') || b;
+  let key = '';
+  c.live(() => {
+    const o = node?.out || {};
+    const n = o.items?.length || 0, kcal = Math.round(o.total?.kcal || 0);
+    const k = `${n}|${kcal}|${o.slot}`; if (k === key) return; key = k;
+    const text = n ? `記録する（${n}品・${kcal.toLocaleString('ja-JP')} kcal）` : '記録する';
+    if (lab === b) b.textContent = text; else lab.textContent = text;
+    b.setAttribute('aria-label', n ? `${o.slot_label}として${n}品、${kcal}キロカロリーを記録する` : '記録する');
+  });
+  return b;
 }

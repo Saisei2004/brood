@@ -14,16 +14,16 @@ export function photoImg(file, { size = 160, ratio = 1, alt = '写真', cls = ''
   return h('img', { class: `p06-img ${cls}`, src: photoURL(file, size, ratio), alt, draggable: 'false' });
 }
 
-/** 記録の「場所・天気・気分・声」の 1 行（記号＋短い文字）。見本の記録には「見本」と付ける */
-export function metaLine(rt, e, { audio = true, sample = true, draft = true } = {}) {
+/** 記録の「場所・天気・気分・声」の 1 行（記号＋短い文字）。「見本」の札は sample: true の時だけ（見本と自分の記録が混ざる時。C14） */
+export function metaLine(rt, e, { audio = true, sample = false, draft = true, mood = true, star = true } = {}) {
   const parts = [];
   const add = (ic, text, cls = '') => parts.push(h('span', { class: `p06-meta-i ${cls}` }, ic ? icon(ic) : null, text));
   if (draft && e.status === 'draft') add(null, '書きかけ', 'draft');
   if (e.place?.name) add('mappin', e.place.name);
   if (e.weather?.c) add(WEATHER[e.weather.c]?.icon || 'cloud', `${e.weather.t}℃`);
-  const m = moodOf(e.mood); if (m) add(m.icon, m.label);
+  const m = mood && moodOf(e.mood); if (m) add(m.icon, m.label);
   if (audio) { const a = attachmentsOf(rt, e.id, 'audio'); if (a.length) add('mic', fmtDur(a.reduce((s, x) => s + (x.duration_ms || 0), 0))); }
-  if (e.starred) add('star', '', 'star');
+  if (star && e.starred) add('star', '', 'star');
   if (sample && e.sample) add(null, '見本', 'sample');
   return h('span', { class: 'p06-meta' }, parts);
 }
@@ -79,7 +79,7 @@ export function ensureLock(c) {
   if (s.unlocked || !rt.def.meta?.privacy?.lock) return;
   const host = c.view.host;
   if (!host || host.querySelector(':scope > .p06-lock')) return;
-  const mark = h('div', { class: 'p06-lock-mark', 'aria-hidden': 'true' }, icon('book.closed'));
+  const mark = h('div', { class: 'p06-lock-mark', 'aria-hidden': 'true' }, icon('lock.fill'));
   const status = h('div', { class: 'p06-lock-s', role: 'status' }, '開くときに本人か確かめます');
   const go = (how) => {
     if (el.classList.contains('busy')) return;

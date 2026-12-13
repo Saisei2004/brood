@@ -14,13 +14,16 @@ claim('ui.photo_grid', {
       const rows = (runQuery(c, item.source) || []).filter((a) => { const e = getEntry(c.rt, a.entry_id); return e && !e.deleted_at && e.status === 'saved'; });
       if (inEntry) { rc(box, ...entryPhotos(c, rows)); return; }
       if (!rows.length) { rc(box, emptyState({ iconName: 'photo', title: '写真がここに並びます', body: '記録に写真を足すと、月ごとにまとめて並びます' })); return; }
+      // 「見本」の札は、見本と自分の写真が混ざって並ぶ時だけ（見本だけなら上の帯 1 本で足りる。C14）
+      const own = rows.some((a) => !getEntry(c.rt, a.entry_id)?.sample), smp = rows.some((a) => getEntry(c.rt, a.entry_id)?.sample);
+      const mixed = own && smp;
       const months = new Map();
       for (const a of rows) { const d = new Date(a.taken_at ?? a.created_at); const k = `${d.getFullYear()}年${d.getMonth() + 1}月`; if (!months.has(k)) months.set(k, []); months.get(k).push(a); }
       rc(box, ...[...months].map(([k, list]) => h('section', { class: 'section p06-pm' },
         h('h2', { class: 'section-h' }, k, h('span', { class: 'p06-h-sub num' }, `${list.length}枚`)),
         h('div', { class: 'p06-pgrid', role: 'list' }, list.map((a) => {
           const e = getEntry(c.rt, a.entry_id);
-          const b = h('button', { class: 'p06-pcell', role: 'listitem', 'aria-label': `${jDate(a.taken_at ?? a.created_at)}の写真。${e?.title || ''}` }, photoImg(a.file, { size: 260, alt: '' }), e?.sample ? h('span', { class: 'p06-pcell-k' }, '見本') : null);
+          const b = h('button', { class: 'p06-pcell', role: 'listitem', 'aria-label': `${jDate(a.taken_at ?? a.created_at)}の写真。${e?.title || ''}` }, photoImg(a.file, { size: 260, alt: '' }), mixed && e?.sample ? h('span', { class: 'p06-pcell-k' }, '見本') : null);
           pressable(b, () => item.tap && e && c.exec(item.tap, { row: e }));
           return b;
         })))));

@@ -1,4 +1,4 @@
-// ペルソナ 07（なにこれカメラ）の映像の模擬。写実寄りの絵を Canvas で描く。依存なし・外部画像なし。
+// ペルソナ 07（なにこれ）の映像の模擬。Canvas の手続きの絵と、机の写真（fixtures/img/visual_lens/desk.webp）。
 // 場面: desk（机の上のポトス・マグカップ・眼鏡・ノート）/ book（英語の教科書のページ）/ sign（れんが壁の駅の案内）
 //       package（台所のグラノーラの箱とバーコード）/ mug_fixed（固定カメラから見たマグカップ。向き angle で回る）
 // 物の位置は src/blocks/ext/p07/world.js の表に合わせる（枠の重ね描きと一致させるため）。
@@ -476,10 +476,24 @@ function drawFixedBg(g, rnd) {
 
 // ================================================================ 公開
 const BUILDERS = { desk: drawDesk, book: drawBook, sign: drawSign, package: drawPackage, mug_fixed: drawFixedBg };
+// 写真の素材（fixtures/img/visual_lens/。絵の余白 M を含めた (W+2M)×(H+2M) の 2 倍の大きさ）。
+// 読み込めるまでは手続きの絵で代わりに描く。物の位置は world.js の表をこの写真に合わせてある
+const PHOTOS = { desk: 'desk.webp' };
+const photo = {};
+if (typeof Image !== 'undefined') {
+  for (const [sc, file] of Object.entries(PHOTOS)) {
+    const im = new Image();
+    im.decoding = 'async';
+    im.onload = () => { photo[sc] = im; for (const k of [...cache.keys()]) if (k.startsWith(`p07:${sc}:`)) cache.delete(k); };
+    im.src = new URL(`../../../fixtures/img/visual_lens/${file}`, import.meta.url).href;
+  }
+}
 function staticLayer(scene, dpr) {
-  return cacheGet(`p07:${scene}:${dpr}`, () => {
+  const ph = photo[scene];
+  return cacheGet(`p07:${scene}:${dpr}:${ph ? 'photo' : 'draw'}`, () => {
     const c = mkCanvas((W + 2 * M) * dpr, (H + 2 * M) * dpr);
     const g = c.getContext('2d');
+    if (ph) { g.drawImage(ph, 0, 0, c.width, c.height); return c; }
     g.scale(dpr, dpr); g.translate(M, M);
     (BUILDERS[scene] || drawDesk)(g, mulberry32(scene.length * 7919 + 13));
     return c;

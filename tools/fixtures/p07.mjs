@@ -1,4 +1,4 @@
-// ペルソナ 07（なにこれカメラ・visual_lens）の録画のフィクスチャ。tools/make-fixtures.mjs から読む（単独でも node tools/fixtures/p07.mjs で動く）。
+// ペルソナ 07（なにこれ・visual_lens）の録画のフィクスチャ。tools/make-fixtures.mjs から読む（単独でも node tools/fixtures/p07.mjs で動く）。
 // 作る物（fixtures/rec/visual_lens/）:
 //   desk_tour.json       舞台用。机→本→看板→商品の箱を順に映す 3 分（指の操作なし）
 //   desk_live.json       試験 T-DET-01。場面が 6 秒ごとに替わり、物を押しては戻る

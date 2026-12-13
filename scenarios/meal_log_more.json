@@ -1,51 +1,188 @@
 {
-  "about": "09 食事記録の残り: バーコード（見つかった・見本の表に無い）→ 手入力（よく記録する物→量）→ 食事の中身 → 振り返り → 体重 → 体重の入力 → 依頼から撮る（唐揚げ定食）→ 結果 → やめる",
-  "steps": [
-    {"tap": "launcher.icon:meal_log"},
-    {"wait": 900},
-    {"tap": "button:バーコード", "note": "バーコード（T03）"},
-    {"until": "screen == code_scan"},
-    {"wait": 500},
-    {"shot": "11-barcode-scan"},
-    {"until": "code.state == 'found'", "timeout": 10000},
-    {"wait": 900},
-    {"shot": "12-product"},
-    {"tap": "button:記録する"},
-    {"wait": 1200},
-    {"tap": "button:手入力", "note": "手入力（T07）"},
-    {"wait": 800},
-    {"shot": "13-add"},
-    {"tap": "text:鶏のから揚げ"},
-    {"wait": 400},
-    {"shot": "14-add-qty"},
-    {"tap": "button:追加"},
-    {"wait": 1200},
-    {"shot": "15-today-two"},
-    {"tap": "text:朝食　", "note": "食事の中身（シート）"},
-    {"wait": 800},
-    {"shot": "16-meal-detail"},
-    {"tap": "button:閉じる"},
-    {"wait": 600},
-    {"tap": "tab:weight"},
-    {"wait": 700},
-    {"shot": "17-weight"},
-    {"tap": "button:体重を入力"},
-    {"wait": 800},
-    {"shot": "18-weight-in"},
-    {"tap": "button:キャンセル", "note": "保存するシートの閉じる手段は左上の「キャンセル」1 つ（土台）"},
-    {"wait": 600},
-    {"tap": "tab:model"},
-    {"wait": 600},
-    {"tap": "text:鶏のから揚げをあと", "note": "依頼の料理を撮る"},
-    {"until": "meal.state == 'aiming'"},
-    {"wait": 1500},
-    {"shot": "19-shoot-request"},
-    {"tap": "css:.p09-shutter"},
-    {"until": "meal.state == 'result'", "timeout": 15000},
-    {"wait": 900},
-    {"shot": "20-result-lunch"},
-    {"tap": "button:記録する"},
-    {"wait": 1200},
-    {"shot": "21-model-after"}
-  ]
+ "about": "09 食事記録の残り: バーコード（右上）→ 行の＋で手入力（よく記録する物→量）→ 食事の中身 → 体重 → 体重の入力 → まとめ → 判定を育てる → 依頼から撮る（唐揚げ定食）→ 区分を昼食に → 行を開く → 外して取り消す → 記録",
+ "steps": [
+  {
+   "tap": "launcher.icon:meal_log"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "tap": "button:バーコード",
+   "note": "バーコード（T03）"
+  },
+  {
+   "until": "screen == code_scan"
+  },
+  {
+   "wait": 500
+  },
+  {
+   "shot": "11-barcode-scan"
+  },
+  {
+   "until": "code.state == 'found'",
+   "timeout": 10000
+  },
+  {
+   "wait": 900
+  },
+  {
+   "shot": "12-product"
+  },
+  {
+   "tap": "button:記録する"
+  },
+  {
+   "wait": 1200
+  },
+  {
+   "tap": "button:昼食に手入力で足す",
+   "note": "行の右の＋で、その食事に手入力で足す（T07）"
+  },
+  {
+   "wait": 800
+  },
+  {
+   "shot": "13-add"
+  },
+  {
+   "tap": "text:鶏のから揚げ"
+  },
+  {
+   "wait": 400
+  },
+  {
+   "shot": "14-add-qty"
+  },
+  {
+   "tap": "button:追加"
+  },
+  {
+   "wait": 1200
+  },
+  {
+   "shot": "15-today-two"
+  },
+  {
+   "tap": "text:朝食　",
+   "note": "食事の中身（シート）"
+  },
+  {
+   "wait": 800
+  },
+  {
+   "shot": "16-meal-detail"
+  },
+  {
+   "tap": "button:閉じる"
+  },
+  {
+   "wait": 600
+  },
+  {
+   "tap": "tab:weight"
+  },
+  {
+   "wait": 700
+  },
+  {
+   "shot": "17-weight"
+  },
+  {
+   "tap": "button:体重を入力"
+  },
+  {
+   "wait": 800
+  },
+  {
+   "shot": "18-weight-in"
+  },
+  {
+   "tap": "button:キャンセル",
+   "note": "保存するシートの閉じる手段は左上の「キャンセル」1 つ（土台）"
+  },
+  {
+   "wait": 600
+  },
+  {
+   "tap": "tab:review"
+  },
+  {
+   "wait": 600
+  },
+  {
+   "tap": "text:判定を育てる"
+  },
+  {
+   "wait": 600
+  },
+  {
+   "tap": "text:鶏のから揚げをあと",
+   "note": "依頼の料理を撮る"
+  },
+  {
+   "until": "meal.state == 'aiming'"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "shot": "19-shoot-request"
+  },
+  {
+   "tap": "css:.p09-shutter"
+  },
+  {
+   "until": "meal.state == 'result'",
+   "timeout": 15000
+  },
+  {
+   "wait": 900
+  },
+  {
+   "shot": "20-result-lunch"
+  },
+  {
+   "tap": "button:昼食",
+   "note": "食事の区分は時刻で選び、押せば変えられる"
+  },
+  {
+   "wait": 400
+  },
+  {
+   "tap": "css:.p09-dish:nth-child(2) .d-top",
+   "note": "行を押すと量と「外す」"
+  },
+  {
+   "wait": 500
+  },
+  {
+   "shot": "20b-result-open"
+  },
+  {
+   "tap": "button:外す"
+  },
+  {
+   "wait": 700
+  },
+  {
+   "shot": "20c-removed-undo"
+  },
+  {
+   "tap": "button:取り消す"
+  },
+  {
+   "wait": 600
+  },
+  {
+   "tap": "css:.p09-save"
+  },
+  {
+   "wait": 1200
+  },
+  {
+   "shot": "21-model-after"
+  }
+ ]
 }

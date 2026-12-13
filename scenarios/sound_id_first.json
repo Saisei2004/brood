@@ -1,0 +1,34 @@
+{
+  "about": "08 おとしるべを初めて開いた時: マイクの説明の 1 枚（T08）→ OS の確認 → すぐ聞き始める。拒否した時の画面も",
+  "perm": "ask",
+  "steps": [
+    {
+      "tap": "launcher.icon:sound_id",
+      "note": "初めて開いた時は、聞き始める前にマイクの説明を 1 枚だけ出す（§5.1）"
+    },
+    {
+      "wait": 1200
+    },
+    {
+      "shot": "41-mic-explain"
+    },
+    {
+      "tap": "button:続ける"
+    },
+    {
+      "wait": 700
+    },
+    {
+      "shot": "42-os-ask"
+    },
+    {
+      "tap": "button:許可"
+    },
+    {
+      "wait": 1500
+    },
+    {
+      "shot": "43-listening"
+    }
+  ]
+}

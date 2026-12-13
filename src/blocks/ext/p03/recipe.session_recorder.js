@@ -238,13 +238,21 @@ provide('recipe.session_recorder', {
           s = blank(); publish();
           rt.exec('close');
         },
+        // 破棄（まとめの「破棄」→ 確認の後）。書いた行を消して閉じる。取り消せない（確認で伝える）
+        discard(scope) {
+          const row = scope?.row || api.out.last_row, table = api.raw('table');
+          if (row?.id && rt.db?.has(table)) rt.db.remove(table, row.id, { soft: false });
+          s = blank(); set('last_row', null); publish();
+          rt.exec('close');
+        },
       },
       screens: () => ({
-        [`${id}_start`]: { type: 'map', template: 'T02', recipe: id, body: [{ type: 'ui.map', follow: 'user', zoom: 1.5 }, { type: 'ui._p03_start', rec: id }, { type: 'ui.button', label: '開始', icon: 'play.fill', role: 'primary', prominence: 'large', tap: `start:${id}` }] },
+        [`${id}_start`]: { type: 'map', template: 'T02', recipe: id, body: [{ type: 'ui.map', follow: 'user', zoom: 1.5 }, { type: 'ui._p03_start', rec: id }] },
         [`${id}_live`]: { type: 'stack', template: 'T04', recipe: id, body: [{ type: 'ui._p03_live', rec: id }] },
-        [`${id}_summary`]: { type: 'stack', template: 'T11', recipe: id, title: '', body: [{ type: 'ui._p03_summary', rec: id }, { type: 'ui.button', label: '保存', role: 'primary', tap: `call:${id}.save` }] },
+        [`${id}_summary`]: { type: 'stack', template: 'T11', recipe: id, title: '', body: [{ type: 'ui._p03_summary', rec: id }, { type: 'ui.button', label: '保存', role: 'primary', tap: `call:${id}.save` },
+          { type: 'ui.button', label: '破棄', role: 'tertiary', tap: `call:${id}.discard`, confirm: { title: 'この記録を破棄しますか？', message: 'この操作は取り消せません', ok: '破棄' } }] },
         [`${id}_list`]: { type: 'stack', template: 'T01', recipe: id, body: [{ type: 'ui._p03_history', rec: id, table: api.raw('table') }] },
-        [`${id}_detail`]: { type: 'stack', template: 'T11', recipe: id, title: '', body: [{ type: 'ui._p03_summary', rec: id, detail: true }] },
+        [`${id}_detail`]: { type: 'stack', template: 'T01', recipe: id, title: '', body: [{ type: 'ui._p03_summary', rec: id, detail: true }] },
       }),
     };
   },

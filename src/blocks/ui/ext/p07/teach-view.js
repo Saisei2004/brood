@@ -1,7 +1,7 @@
 // 物を教える画面（recipe.teach が作る camera 画面の ui.camera_view）。端末はスタンドに立てた固定カメラ。
 // 「これは〇〇」と言う → 回して見せる → 「おわり」→ PC の Claude が確かめ、足りない向きを頼む → 学習 → 正解率 → 使ってみる
 import { h } from '../../../../ui/dom.js';
-import { button, iconButton, statusPill, aiWaiting, linearProgress, spinner } from '../../../../ui/kit.js';
+import { button, iconButton, statusPill, aiWaiting, linearProgress, hitsText } from '../../../../ui/kit.js';
 import { drawLensScene } from '../../../../render/ext/p07.js';
 import { SCENES, W, H, SECTORS, HANDLE_SECTORS } from '../../../ext/p07/world.js';
 import { ic, teachNode, camNode } from './common.js';
@@ -46,18 +46,19 @@ export function renderTeach(item, c) {
         h('div', { class: 'p-eg' }, ic('mic'), h('span', {}, '例: これはうちのマグカップ')));
     } else if (st.state === 'collect' || st.state === 'request') {
       if (st.state === 'request') panel.append(askCard(st, false));
-      else panel.append(h('div', { class: 'p-title' }, `「${st.label}」を録画中`), h('div', { class: 'p-body' }, '少しずつ回して、いろいろな向きを見せてください。'));
+      else panel.append(h('div', { class: 'p-title' }, `「${st.label}」を録画中`), h('div', { class: 'p-body' }, '少しずつ回して、いろいろな向きを見せてください。終わったら「おわり」と言います。'));
       meter = h('div', { class: 'p-meter num' });
-      panel.append(h('div', { class: 'p-row' }, meter, button({ label: 'おわり', variant: 'primary', onTap: () => act('finish') })));
+      panel.append(h('div', { class: 'p-row' }, meter, button({ label: '終了', variant: 'primary', a11y: '録画を終了', onTap: () => act('finish') })));
     } else if (st.state === 'checking') {
-      panel.append(aiWaiting({ text: 'PCのClaudeが確かめています', stages: ['録画を送信', '向きを確認'], current: 1, onCancel: () => act('cancel') }));
+      panel.append(aiWaiting({ text: 'PCで確かめています', stages: ['録画を送信', '向きを確認'], current: 1, onCancel: () => act('cancel') }));
     } else if (st.state === 'training') {
       bar = linearProgress(st.progress || 0);
       panel.append(h('div', { class: 'p-title' }, '学習しています'), h('div', { class: 'p-body num' }, `録画から${st.samples}枚・${seenN}の向き。PCで作っています`), bar);
     } else if (st.state === 'report') {
-      panel.append(h('div', { class: 'p-kicker' }, ic('check-check'), '試験に合格'),
-        h('div', { class: 'p-big num' }, `${Math.round((st.accuracy || 0) * 100)}`, h('span', {}, '%')),
-        h('div', { class: 'p-body num' }, `正解率（試験の写真${st.tested || 0}枚）。取っ手の側からでも「${st.label}」と分かります。`),
+      const n = st.tested || 0, hit = Math.round((st.accuracy || 0) * n);
+      panel.append(h('div', { class: 'p-kicker' }, ic('check-check'), '覚えました'),
+        h('div', { class: 'p-title num' }, hitsText(hit, n, '枚')),
+        h('div', { class: 'p-body num' }, `録画に使わなかった写真で試しました。取っ手の側からでも「${st.label}」と分かります。`),
         h('div', { class: 'btn-row' }, button({ label: '使ってみる', variant: 'primary', onTap: () => act('deploy') }), button({ label: '教え直す', variant: 'secondary', onTap: () => act('redo') })));
     } else if (st.state === 'deployed') {
       panel.append(h('div', { class: 'p-title' }, `「${st.label}」を覚えました`), h('div', { class: 'p-body' }, 'カメラで映すと、この名前で出ます。'));
@@ -65,7 +66,7 @@ export function renderTeach(item, c) {
   }
   function askCard(st, compact) {
     return h('div', { class: `p-ask ${compact ? 'compact' : ''}` },
-      h('div', { class: 'from' }, ic('monitor'), 'PCのClaudeから'),
+      h('div', { class: 'from' }, ic('monitor'), 'PCで確認'),
       h('div', { class: 'say' }, st.ask),
       compact ? null : h('div', { class: 'p-body' }, '取っ手が右にある向きと、左にある向き。それぞれ2秒ほど映してください。'),
       compact ? null : h('div', { class: 'p-eg' }, ic('rotate-3d'), h('span', {}, 'オレンジの所がまだ見ていない向きです')));

@@ -58,7 +58,7 @@ claim('proc.geocode', {
       const near = city.places.filter((p) => p.kind !== 'station').map((p) => ({ p, d: Math.hypot(p.x - x, p.y - y) })).sort((a, b) => a.d - b.d)[0];
       const label = near && near.d < 180 ? `${near.p.name}付近` : '場所の名前なし';
       const coarse = (fix.acc ?? 10) > 500;
-      return { place: coarse ? `${label}（約 3 km）` : label, precision: coarse ? 'coarse' : 'full', lat: fix.lat, lon: fix.lon, acc_m: fix.acc };
+      return { place: coarse ? `${label}（約3km）` : label, precision: coarse ? 'coarse' : 'full', lat: fix.lat, lon: fix.lon, acc_m: fix.acc };
     };
     api.on(`${api.cfg.from}.fix`, (fix) => api.emit('place', name(fix)));
     return { actions: { run: () => name(api.input()) } };
@@ -105,7 +105,7 @@ claim('output.pc', {
   },
 });
 
-// ---- 見守り（画面を消しても聴き続ける）----
+// ---- 見守り（画面を消しても聞き続ける）----
 claim('ctrl.background', {
   create(api) {
     const rt = api.runtime;
@@ -120,7 +120,7 @@ claim('ctrl.background', {
     const summarize = (from, to) => {
       const rows = api.db.has('sound_events') ? api.db.all('SELECT * FROM "sound_events" WHERE started_at >= ? AND started_at <= ?', [from, to], 'sound_events') : [];
       const by = new Map();
-      for (const r of rows) { const k = r.status === 'candidate' ? `${r.name}?` : r.name; if (r.status === 'rejected') continue; const e = by.get(k) || { name: k, count: 0, times: [], candidate: r.status === 'candidate' }; e.count++; e.times.push(r.started_at); by.set(k, e); }
+      for (const r of rows) { if (r.status === 'rejected') continue; const cand = r.status === 'candidate'; const k = `${cand ? 'c' : 'f'}:${r.label}`; const e = by.get(k) || { name: r.name, label: r.label, count: 0, times: [], ids: [], candidate: cand }; e.count++; e.times.push(r.started_at); e.ids.push(r.id); by.set(k, e); }
       return { from, to, items: [...by.values()].sort((a, b) => b.count - a.count), notified: rows.filter((r) => r.notified).length };
     };
     const stop = (reason) => {
@@ -141,6 +141,8 @@ claim('ctrl.background', {
       actions: {
         start,
         stop: () => stop('user'),
+        // 見守りを始めずに、少しだけ（10 秒）今の音を聞く（「周りの音を見る」から）
+        peek() { if (api.out.on || rt.perm.microphone === false) return; api.set('peek_until', rt.t + 10000); api.set('peek_t0', rt.t); },
         run() { if (api.out.on) stop('user'); else start(); },
       },
     };

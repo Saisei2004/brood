@@ -34,7 +34,7 @@
     {"shot": "06-photo-pick"},
     {"tap": "button:1枚を追加"},
     {"wait": 800},
-    {"tap": "button:問い"},
+    {"tap": "button:問いかけ"},
     {"wait": 1600},
     {"note": "問いかけは端末内で推定。使うかどうかは書き手が決める"},
     {"shot": "07-editor-filled"},

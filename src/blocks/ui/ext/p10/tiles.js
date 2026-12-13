@@ -2,7 +2,8 @@
 // 状態は devices.state と output.device_control の出口（pending・flash）を合わせて出す。送信中は「送る先の値」を先に見せ、
 // 失敗したら元の値に戻して理由を出す（T06 の failed）。
 import { defineTileAdapter } from '../../../../app/tpl/T06.js';
-import { h, icon, pressable, hm, relDay } from '../../../../ui/dom.js';
+import { h, svg, icon, pressable, hm, relDay } from '../../../../ui/dom.js';
+import { showToast } from '../../../../ui/overlays.js';
 import { button, segment, slider, holdToConfirm, spinner, toggle } from '../../../../ui/kit.js';
 import { chart } from '../../../../ui/chart.js';
 import { runQuery } from '../../_shared.js';
@@ -30,7 +31,7 @@ defineTileAdapter('ui.device_card', { empty: (item, c) => ({ icon: 'house', titl
   const rows = (runQuery(c, item.source) || []).filter((d) => all || d.room === room);
   const sense = nodeOf(rt, 'input.device_event');
   const nodeId = nodeOf(rt)?.id || 'home';
-  const est = rt.settings.show_estimated !== false;
+  failToasts(c, rows);
   return rows.map((d) => {
     const k = kindOf(d);
     const { s, status, flash } = viewState(rt, d);
@@ -38,7 +39,6 @@ defineTileAdapter('ui.device_card', { empty: (item, c) => ({ icon: 'house', titl
     const t = {
       key: d.slug, size: d.tile || 's', group: all ? d.room : '', name: all ? shortName(d) : shortName(d),
       icon: on || !k.iconOff ? k.icon : k.iconOff, on, status, note: flash?.text,
-      tag: d.spec?.est && est && status === 'idle' ? '推定' : null,
       state: k.text(s),
       detail: (api) => detailView(d.slug, api),
       detailTitle: fullName(d),
@@ -52,15 +52,10 @@ defineTileAdapter('ui.device_card', { empty: (item, c) => ({ icon: 'house', titl
       const ser = sense?.out.series?.[d.slug] || [];
       t.icon = 'thermometer'; t.value = s.temp == null ? '—' : s.temp.toFixed(1); t.unit = '℃';
       t.state = `湿度 ${s.hum == null ? '—' : Math.round(s.hum)}%`;
-      if (d.tile === 'l') {
-        const ac = rt.db.all('SELECT * FROM "devices" WHERE kind = \'aircon\' AND room = ?', [d.room], 'devices')[0];
-        if (ac) { const as = viewState(rt, ac).s; t.state += `　エアコン ${as.power ? `${MODES[as.mode]}${as.set}℃` : 'オフ'}`; }
-        t.bodyKey = ser.map((x) => x.temp).join(',');
-        t.body = () => dayChart(ser, 340, 150);
-      } else {
-        t.bodyKey = ser.map((x) => x.temp).join(',');
-        t.body = () => sparkline(ser.map((x) => x.temp));
-      }
+      // タイルは軸なしの小さな線だけ（§10 P10 の sparkline）。目盛りのあるグラフは詳細のシートに置く
+      t.size = 'w';
+      t.bodyKey = ser.map((x) => x.temp).join(',');
+      t.body = () => sparkline(ser.map((x) => x.temp));
       t.a11y = `${fullName(d)}、${t.value}度、${t.state}。押して詳細`;
     }
     return t;
@@ -74,12 +69,30 @@ defineTileAdapter('scene_toast', (row, c) => {
   return `「${row.name}」${ls.total}台を操作${ls.skipped.length ? `。${ls.skipped[0]}は応答なし` : ''}`;
 }, { app: 'home_control' });
 
+// 失敗した操作は、タイルの理由に加えて「再試行」付きのトーストでも知らせる（§5.5）
+function failToasts(c, rows) {
+  const rt = c.rt, n = nodeOf(rt), seen = (rt._p10FailSeen ||= {});
+  for (const d of rows) {
+    const f = n?.out.flash?.[d.slug];
+    if (!f) { delete seen[d.slug]; continue; }
+    if (seen[d.slug] === f.until || !c.view?.overlay) continue;
+    seen[d.slug] = f.until;
+    showToast(c.view.overlay, { text: `${shortName(d)}に${f.text}`, iconName: 'exclamationmark.triangle', action: { label: '再試行', onTap: () => c.exec(`call:${n.id}.tap`, { slug: d.slug }) } });
+  }
+}
+
 // ---------- 小さなグラフ ----------
+// 軸なしの線（高さ 32pt）。上下は最小・最大の ±0.5℃ に収め、枠からはみ出さない。右に 24 時間の幅を文字で添える
 function sparkline(vals) {
   const box = h('div', { class: 'p10-spark', 'aria-hidden': 'true' });
   if (vals.length < 2) return box;
   const lo = Math.min(...vals), hi = Math.max(...vals);
-  box.append(chart({ kind: 'sparkline', data: vals.map((y, i) => ({ label: String(i), y })), width: 150, height: 44, yMin: lo - 0.3 }));
+  const W = 150, H = 32, y0 = lo - 0.5, y1 = hi + 0.5;
+  const X = (i) => 2 + (i / (vals.length - 1)) * (W - 6), Y = (v) => 2 + (1 - (v - y0) / (y1 - y0)) * (H - 4);
+  const d = vals.map((v, i) => `${i ? 'L' : 'M'}${X(i).toFixed(1)} ${Y(v).toFixed(1)}`).join(' ');
+  const s = svg('svg', { viewBox: `0 0 ${W} ${H}`, preserveAspectRatio: 'none' });
+  s.append(svg('path', { d, fill: 'none', stroke: 'currentColor', 'stroke-width': 1.75, 'stroke-linejoin': 'round', 'stroke-linecap': 'round', 'vector-effect': 'non-scaling-stroke' }));
+  box.append(h('div', { class: 'p10-spark-plot' }, s, h('i', { class: 'p10-spark-dot', style: { top: `${(Y(vals.at(-1)) / H) * 100}%` } })));
   box.append(h('div', { class: 'p10-spark-cap num' }, `24時間 ${lo.toFixed(1)}〜${hi.toFixed(1)}℃`));
   return box;
 }
@@ -130,7 +143,7 @@ function build(d, v, ctx) {
     case 'sensor': hero.append(sensorView(d, v, ctx)); break;
     default: hero.append(h('div', {}, k.text(s)));
   }
-  if (d.spec?.est && rt.settings.show_estimated !== false) out.push(h('p', { class: 'p10-note' }, icon('info.circle'), '赤外線の機器は状態を返さないため、表示は最後に送った命令からの推定です。本体のボタンで操作すると合わなくなります'));
+  if (d.spec?.est && rt.settings.show_estimated !== false) out.push(h('p', { class: 'p10-note' }, icon('info.circle'), '赤外線の機器は状態を返さないため、表示は最後に送った設定です。本体のリモコンで操作すると合わなくなります'));
   out.push(infoRows(d));
   out.push(historyView(d, rt));
   return out;
@@ -159,11 +172,12 @@ function lightView(d, v, ctx0) {
   const fill = h('i', { class: 'vs-fill' });
   const num = h('div', { class: 'vs-num num' });
   const vs = h('div', { class: `p10-vslider ${on ? 'on' : ''}`, role: 'slider', tabindex: 0, 'aria-label': '明るさ', 'aria-valuemin': 1, 'aria-valuemax': 100 }, fill, num, h('div', { class: 'vs-ico' }, icon(on ? 'lightbulb' : 'lightbulb.slash')));
-  const paint = () => { fill.style.height = `${on ? level : 0}%`; num.textContent = on ? `${level}%` : 'オフ'; vs.setAttribute('aria-valuenow', level); };
+  // 数字が灯りの面に入る高さでは、数字を黒にする（明るい黄色の上の白い文字は読めない）
+  const paint = () => { fill.style.height = `${on ? level : 0}%`; num.textContent = on ? `${level}%` : 'オフ'; vs.classList.toggle('full', on && level >= 84); vs.setAttribute('aria-valuenow', level); };
   paint();
   let drag = null;
   vs.addEventListener('pointerdown', (e) => { drag = { y: e.clientY, l0: on ? level : 0 }; setBusy(true); vs.setPointerCapture(e.pointerId); });
-  vs.addEventListener('pointermove', (e) => { if (!drag) return; const r = vs.getBoundingClientRect(); level = Math.max(1, Math.min(100, Math.round(drag.l0 + ((drag.y - e.clientY) / r.height) * 100))); fill.style.height = `${level}%`; num.textContent = `${level}%`; vs.classList.add('on'); });
+  vs.addEventListener('pointermove', (e) => { if (!drag) return; const r = vs.getBoundingClientRect(); level = Math.max(1, Math.min(100, Math.round(drag.l0 + ((drag.y - e.clientY) / r.height) * 100))); fill.style.height = `${level}%`; num.textContent = `${level}%`; vs.classList.add('on'); vs.classList.toggle('full', level >= 84); });
   const end = () => { if (!drag) return; const moved = level !== drag.l0; drag = null; setBusy(false); if (moved) send({ power: true, level }, `明るさ ${level}%`); };
   vs.addEventListener('pointerup', end); vs.addEventListener('pointercancel', end);
   vs.addEventListener('keydown', (e) => { if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); level = Math.max(1, Math.min(100, level + (e.key === 'ArrowUp' ? 10 : -10))); send({ power: true, level }); } });
@@ -224,7 +238,7 @@ function heaterView(d, v, { send }) {
     h('div', { class: `p10-state-big ${on ? 'on' : ''}` }, icon('heater'), on ? '入っています' : '切れています'),
     on ? bigPower('切る', () => send({ power: false }), true) : holdToConfirm({ label: '長押しで入れる', iconName: 'power', onConfirm: () => send({ power: true }, '入れる') }),
     sendingLine(v),
-    h('p', { class: 'p10-note' }, icon('exclamationmark.triangle'), `${d.spec?.watt ?? ''}W の暖房器具です。誤って入らないよう、入れる時だけ長押しにしています。タイルを押すと切れます`));
+    h('p', { class: 'p10-note' }, icon('exclamationmark.triangle'), `${d.spec?.watt ?? ''}Wの暖房器具です。誤って入らないよう、入れる時だけ長押しにしています。家の画面で押すと切れます`));
 }
 
 // 鍵: 施錠はすぐ、解錠は長押し
@@ -237,18 +251,21 @@ function lockView(d, v, { send }) {
     h('p', { class: 'p10-note' }, icon('info.circle'), `電池 ${d.spec?.battery ?? '—'}%。家の外から解錠する時は、もう一度確かめます`));
 }
 
+// 記号＋文字の 2 列の操作（塗りの大きなボタンを並べない）
+function actTile(ic, label, onTap) { const b = h('button', { class: 'p10-act' }, icon(ic), h('span', {}, label)); pressable(b, onTap); return b; }
+
 // PC: スリープ・画面ロック・音量・シャットダウン（長押し）
 function pcView(d, v, { send, setBusy }) {
   const s = v.s, awake = s.power === 'on';
   const vol = slider({ value: s.vol ?? 30, min: 0, max: 100, label: '音量', onChange: (x) => { setBusy(true); clearTimeout(vol._t); vol._t = setTimeout(() => { setBusy(false); send({ vol: Math.round(x) }); }, 500); } });
   return h('div', { class: 'p10-pc' },
     h('div', { class: `p10-state-big ${awake ? 'on' : ''}` }, icon(awake ? 'desktopcomputer' : 'desktopcomputer.slash'), kindOf(d).text(s)),
-    awake ? h('div', { class: 'btn-row' }, button({ label: 'スリープ', variant: 'primary', onTap: () => send({ power: 'sleep' }) }), button({ label: '画面をロック', variant: 'secondary', onTap: () => send({ locked: true }) }))
+    awake ? h('div', { class: 'p10-acts' }, actTile('moon', 'スリープ', () => send({ power: 'sleep' }, 'スリープ')), actTile('lock', '画面をロック', () => send({ locked: true }, '画面をロック')))
       : bigPower(s.power === 'sleep' ? '起こす' : '起動する', () => send({ power: 'on', locked: true }), true),
     sendingLine(v),
     awake ? h('div', { class: 'p10-field' }, h('div', { class: 'p10-label' }, '音量'), vol) : null,
     awake ? holdToConfirm({ label: '長押しでシャットダウン', iconName: 'power', onConfirm: () => send({ power: 'off' }) }) : null,
-    h('p', { class: 'p10-note' }, icon('info.circle'), 'PC の常駐ソフトに送ります。止まっている時は Wake on LAN で起こします'));
+    h('p', { class: 'p10-note' }, icon('info.circle'), '止まっている時は、PCを起こしてから送ります'));
 }
 
 // 温湿度計: 今の値・24 時間のグラフ・この値を見ている自動実行
@@ -269,7 +286,7 @@ function unreachableView(d, v, { c, rt }) {
   const last = d.spec?.last_seen ? `最後に応答したのは${relDay(d.spec.last_seen, rt.now()) === '今日' ? '今朝' : relDay(d.spec.last_seen, rt.now())} ${hm(d.spec.last_seen)}です` : '';
   const retry = button({ label: probing ? '確かめています' : '再試行', variant: 'primary', block: true, state: probing ? 'loading' : 'normal', onTap: () => c.exec(`call:${nodeOf(rt)?.id || 'home'}.retry`, { slug: d.slug }) });
   return h('div', { class: 'p10-unreach' },
-    h('div', { class: 'p10-state-big muted' }, icon('wifi.slash'), '応答がありません'),
+    h('div', { class: 'p10-state-big alert' }, icon('wifi.slash'), '応答がありません'),
     h('p', { class: 'p10-sub' }, `${hub}から返事がありません。${last}`),
     h('div', { class: 'p10-field' }, h('div', { class: 'p10-label' }, '確かめること'),
       h('ol', { class: 'p10-causes' },
@@ -279,14 +296,19 @@ function unreachableView(d, v, { c, rt }) {
     retry);
 }
 
+// つなぎ方と届くまでの時間は、ふだん見なくてよいので畳む
 function infoRows(d) {
   const r = route(d);
-  return h('div', { class: 'p10-field' }, h('div', { class: 'inset', role: 'list' },
-    h('div', { class: 'row', role: 'listitem' }, h('span', { class: 'main' }, h('span', { class: 'title' }, '経路')), h('span', { class: 'value' }, ROUTE[r])),
-    h('div', { class: 'row', role: 'listitem' }, h('span', { class: 'main' }, h('span', { class: 'title' }, '応答の速さ')), h('span', { class: 'value num' }, `約${(latencyOf(d) / 1000).toFixed(1)}秒`))));
+  const rows = h('div', { class: 'inset', role: 'list' },
+    h('div', { class: 'row', role: 'listitem' }, h('span', { class: 'main' }, h('span', { class: 'title' }, 'つなぎ方')), h('span', { class: 'value' }, ROUTE[r])),
+    h('div', { class: 'row', role: 'listitem' }, h('span', { class: 'main' }, h('span', { class: 'title' }, '届くまで')), h('span', { class: 'value num' }, `約${(latencyOf(d) / 1000).toFixed(1)}秒`)));
+  const head = h('button', { class: 'p10-fold', 'aria-expanded': 'false' }, h('span', {}, 'つなぎ方'), icon('chevron.down'));
+  const box = h('div', { class: 'p10-field p10-folded' }, head, rows);
+  pressable(head, () => { const open = box.classList.toggle('open'); head.setAttribute('aria-expanded', String(open)); });
+  return box;
 }
 
-const SRC = { tap: 'タイル', detail: '詳細', scene: '場面', auto: '自動', undo: '取り消し', retry: '送り直し' };
+const SRC = { tap: '家の画面から', detail: 'この画面から', scene: '場面', auto: '自動', undo: '取り消し', retry: '送り直し' };
 function historyView(d, rt) {
   const rows = rt.db.all('SELECT * FROM "commands" WHERE dev = ? ORDER BY created_at DESC LIMIT 4', [d.slug], 'commands');
   if (!rows.length) return h('div', { class: 'p10-field' }, h('div', { class: 'p10-label' }, '最近の操作'), h('p', { class: 'p10-sub' }, 'まだ操作していません。上のボタンで送ると、ここに届いたかどうかが残ります'));

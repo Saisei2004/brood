@@ -236,9 +236,25 @@ function mutedPalette(P) {
   for (const k of Object.keys(P.poi)) out.poi[k] = desat(P.poi[k], 0.45);
   return out;
 }
+// 位置ゲーム（p01）の地図: 道・街区・地の明るさを 3 段に分け、緑と水を少し濃く（色を落としても霞ませない）
+const PAL_GAME_LIGHT = {
+  ...PAL_LIGHT,
+  land: '#DCE7D3', block: '#CEDBC3', building: '#BCC9B1', buildingStroke: '#ABB99F',
+  park: '#A6D48A', forest: '#93C67A', bank: '#C7E1B3', school: '#D6DEC9', field: '#D3D6AE', hospital: '#DED6CF', sport: '#C6DDB2', station: '#D2D7CB', stationBld: '#BAC2B2', farm: '#CFDDB9', farm2: '#C7D8AF',
+  water: '#7DBDE8', minor: '#FFFFFF', minorCase: '#B9C5AE', major: '#FFF4D2', majorCase: '#CDBF8E', path: '#F6F9F1', pathOnLand: '#BFCAB4', bridgeCase: '#ADB8A2',
+  rail: '#9EA697', railInner: '#DCE7D3', halo: '#DCE7D3',
+};
+const PAL_GAME_DARK = {
+  ...PAL_DARK,
+  land: '#18222C', block: '#1D2934', building: '#25333F', buildingStroke: '#2D3C4A',
+  park: '#1B3A2E', forest: '#18352A', bank: '#1B3029', school: '#212C33', field: '#26302B', hospital: '#2A2830', sport: '#1D3329', station: '#232E38', stationBld: '#33414E', farm: '#1B2C26', farm2: '#1E3029',
+  water: '#163E60', minor: '#3B4C5D', minorCase: '#141C24', major: '#4F6072', majorCase: '#141C24', path: '#334352', pathOnLand: '#2C3A47', bridgeCase: '#46586A',
+  rail: '#4A5868', railInner: '#18222C', halo: '#18222C',
+};
 const PALETTES = {
   'light:standard': PAL_LIGHT, 'dark:standard': PAL_DARK,
   'light:muted': mutedPalette(PAL_LIGHT), 'dark:muted': mutedPalette(PAL_DARK),
+  'light:game': PAL_GAME_LIGHT, 'dark:game': PAL_GAME_DARK,
 };
 
 // ---------------------------------------------------------------- 文字
@@ -1148,7 +1164,7 @@ function renderCity(M, opts) {
   const T = makeTransform(opts);
   const { w, h, z } = T;
   const theme = opts.theme === 'dark' ? 'dark' : 'light';
-  const style = opts.style === 'muted' ? 'muted' : 'standard';
+  const style = opts.style === 'muted' || opts.style === 'game' ? opts.style : 'standard';
   const P = PALETTES[theme + ':' + style];
   const labelsOn = opts.labels !== false;
   const padTop = (opts.padding && opts.padding.top) || 0, padBottom = (opts.padding && opts.padding.bottom) || 0;

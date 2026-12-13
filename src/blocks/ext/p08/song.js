@@ -1,5 +1,5 @@
-// p08 曲を当てる（input.song_recognize）。録画の song の話題（いま流れている曲の目録 id）を模擬の時計で聴き、
-// 同じ曲を need ms 聴けたら「探している」→「見つけた」。15 秒（max）で見つからなければ「見つかりませんでした」。
+// p08 曲を当てる（input.song_recognize）。録画の song の話題（いま流れている曲の目録 id）を模擬の時計で聞き、
+// 同じ曲を need ms 聞けたら「探している」→「見つけた」。15 秒（max）で見つからなければ「見つかりませんでした」。
 // 割れる（うるさい）時は 1 回だけ extend_on_noisy 延ばす。30 分以内の同じ曲は新しい行を作らず回数を増やす。
 // 出口: state（idle|listening|searching|found|none）・level（0〜1）・elapsed・limit・hint・auto・result・found_auto
 // 出来事: start・match（新しい曲。data.write が書く）・repeat・none
@@ -10,7 +10,7 @@ import { CATALOG } from './catalog.js';
 
 const dur = (v, d) => { const m = /^([0-9.]+)(ms|s|min|h)$/.exec(String(v ?? '')); return m ? +m[1] * { ms: 1, s: 1000, min: 60000, h: 3600000 }[m[2]] : d; };
 const SEARCH_MS = 900;          // 署名を送って照合している間（模擬）
-const AUTO_MAX = 3600e3;        // 自動で聴き続けるのは最大 1 時間
+const AUTO_MAX = 3600e3;        // 自動で聞き続けるのは最大 1 時間
 const REPEAT_WINDOW = 30 * 60e3;
 
 claim('input.song_recognize', {
@@ -77,12 +77,12 @@ claim('input.song_recognize', {
           let id = s?.id || null;
           if (api.out.auto && id === lastAutoId) id = null;
           if (id && id === heard.id) heard.ms += dt; else heard = { id, ms: id ? dt : 0 };
-          // 聴き取りの補足（割れ・話し声・小さすぎ）。ちらつかないよう 1.5 秒は残す
+          // 聞き取りの補足（割れ・話し声・小さすぎ）。ちらつかないよう 1.5 秒は残す
           const speech = nodeOfType(rt, 'input.sound_classify')?.out.top?.find((x) => x.label === 'speech')?.score || 0;
           const h = mic.clip ? 'loud' : speech > 0.6 ? 'speech' : (mic.db ?? -60) < -50 ? 'quiet' : null;
           if (h) { set('hint', h); hintUntil = t + 1500; if (h === 'loud') noisy = true; } else if (t > hintUntil) set('hint', null);
           if (heard.id && heard.ms >= (s?.need || 4000)) { pending = heard.id; searchUntil = t + SEARCH_MS; set('state', 'searching'); return; }
-          if (api.out.auto) { if (t - api.out.auto_t0 > AUTO_MAX) { cancel(); rt.effect({ type: 'notify', text: '自動で聴くのを 1 時間で止めました', title: rt.def.meta.name }); } return; }
+          if (api.out.auto) { if (t - api.out.auto_t0 > AUTO_MAX) { cancel(); rt.effect({ type: 'notify', text: '自動で聞くのを1時間で止めました', title: rt.def.meta.name }); } return; }
           if (api.out.elapsed >= api.out.limit) {
             if (noisy && !extended) { extended = true; set('limit', api.out.limit + ext); set('extended', true); }
             else none();

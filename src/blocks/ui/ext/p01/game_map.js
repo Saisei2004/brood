@@ -35,18 +35,20 @@ ownFor('ui.map', {
     const ground = h('div', { class: 'p01-tilt', style: { left: `${UX}px`, top: `${UY}px`, transform: `perspective(${PERSP}px) rotateX(${TILT}deg)` } });
     const r = circleR * ZOOM;
     ground.innerHTML = `<svg class="p01-self" width="${r * 2 + 40}" height="${r * 2 + 40}" viewBox="${-r - 20} ${-r - 20} ${r * 2 + 40} ${r * 2 + 40}" aria-hidden="true">
-      <circle class="reach-fill" r="${r}"/><circle class="reach" r="${r}"/>
-      <ellipse cx="0" cy="3" rx="15" ry="15" class="arrow-shadow"/>
-      <path class="arrow-side" d="M0 -20L15 15L0 7L-15 15Z" transform="translate(0 2)"/>
-      <path class="arrow-top" d="M0 -20L15 15L0 7L-15 15Z"/><path class="arrow-hi" d="M0 -20L0 7L-15 15Z"/></svg>`;
+      <circle class="reach-fill" r="${r}"/><circle class="reach" r="${r}"/></svg>`;
+    // 自分の印（地面に貼った矢印）は、ノラリより前に置く（どれが自分か一目で分かるように）
+    const me = h('div', { class: 'p01-tilt p01-me', style: { left: `${UX}px`, top: `${UY}px`, transform: `perspective(${PERSP}px) rotateX(${TILT}deg)` } });
+    me.innerHTML = `<svg class="p01-self" width="80" height="80" viewBox="-40 -40 80 80" aria-hidden="true">
+      <ellipse cx="0" cy="4" rx="21" ry="21" class="arrow-shadow"/>
+      <path class="arrow-side" d="M0 -24L18 18L0 9L-18 18Z" transform="translate(0 3)"/>
+      <path class="arrow-top" d="M0 -24L18 18L0 9L-18 18Z"/><path class="arrow-hi" d="M0 -24L0 9L-18 18Z"/></svg>`;
     const fog = h('div', { class: 'p01-fog' });
     const pinLayer = h('div', { class: 'p01-pins' });
-    el.append(tilt, ground, fog, pinLayer);
+    el.append(tilt, ground, fog, pinLayer, me);
 
-    // ---- 上: 今日の距離と状態の帯
-    const dist = h('div', { class: 'p01-dist glass', role: 'status' }, glyph('footsteps'), h('span', { class: 'v num' }, '0.00'), h('span', { class: 'u' }, 'km'));
+    // ---- 上: 知らせる事がある時だけの帯（位置が不正確・乗り物・初めての安全の案内）。歩いた距離は持ち物のシートへ
     const band = h('div', { class: 'p01-band glass', role: 'status', style: { display: 'none' } }, h('span', { class: 'ic' }), h('span', { class: 'tx' }));
-    const top = h('div', { class: 'p01-map-top' }, dist, band);
+    const top = h('div', { class: 'p01-map-top' }, band);
     el.append(top);
 
     // ---- 下: 浮く 3 つ（toolbar）
@@ -54,7 +56,7 @@ ownFor('ui.map', {
     const bottom = h('div', { class: 'p01-map-bottom' });
     tb.forEach((t, i) => {
       const primary = t.role === 'primary';
-      const b = h('button', { class: `p01-fab ${primary ? 'primary glass tint' : 'glass'}`, 'aria-label': t.label }, glyph(t.icon), primary ? null : h('span', { class: 'lb' }, t.label));
+      const b = h('button', { class: `p01-fab ${primary ? 'primary glass tint' : 'glass'}`, 'aria-label': t.label }, glyph(t.icon), h('span', { class: 'lb' }, t.label));
       pressable(b, () => c.exec(t.tap));
       if (t.icon === 'binoculars') { b.append(h('span', { class: 'p01-count num', 'aria-hidden': 'true', style: { display: 'none' } })); b._count = true; }
       bottom.append(b);
@@ -66,11 +68,11 @@ ownFor('ui.map', {
     const C = city();
     const drawCity = (p) => {
       rc = { x: Math.round(p.x), y: Math.round(p.y) };
-      world.innerHTML = C.renderSVG({ width: SIZE, height: SIZE, center: rc, zoom: ZOOM, theme, style: 'muted', labels: false });
+      world.innerHTML = C.renderSVG({ width: SIZE, height: SIZE, center: rc, zoom: ZOOM, theme, style: 'game', labels: false });
     };
 
     // ---- 毎フレーム
-    let hd = null, lastKey = '', lastBand = '', lastDist = '';
+    let hd = null, lastKey = '', lastBand = '', safetyUntil = rt._p01safety ? -1 : null;
     const pinEls = new Map();
     const project = (wx, wy, u, hdeg) => {
       const dx = (wx - u.x) * ZOOM, dy = (wy - u.y) * ZOOM;
@@ -94,19 +96,41 @@ ownFor('ui.map', {
       spin.style.transform = `rotate(${-hd}deg)`;
       const vehicle = !!rt.ref('walk.vehicle');
       el.classList.toggle('weak', !ok);
-      // 帯
+      // 帯。位置が定まった最初の 1 回だけ、歩きながら使う時の安全の案内を 6 秒（その起動で 1 回）
+      if (ok && safetyUntil === null) { safetyUntil = performance.now() + 6000; rt._p01safety = true; }
       if (vehicle) setBand('vehicle', '歩いている時だけ遊べます');
       else if (!ok) setBand('weak', '位置が不正確です。空の見える所へ移動してください');
+      else if (safetyUntil > 0 && performance.now() < safetyUntil) setBand('safety', '周りに気をつけて歩いてください');
       else setBand('', '');
-      const km = (Number(rt.ref('walk.distance_m') ?? 0) / 1000).toFixed(2);
-      if (km !== lastDist) { lastDist = km; dist.querySelector('.v').textContent = km; dist.setAttribute('aria-label', `今日歩いた距離 ${km}キロメートル`); }
       // ノラリ
       const list = ok && !vehicle ? (rt.ref(pinsFrom) || []).filter((sp) => !gone.has(String(sp.key))) : [];
       const seen = new Set();
       const placed = [];
+      // 画面の位置を先に決める: 自分の印から 24pt 以上離し、ノラリ同士も重ならないよう横へずらす。下の操作の帯（120pt）には出さない
+      const spots = [];
       for (const sp of list) {
         const p = project(sp.x, sp.y, u, hd);
-        if (p.y < 150 || p.y > H + 40 || p.x < -60 || p.x > W + 60) continue;
+        const size = Math.max(30, Math.min(92, 70 * p.s * (sp.rarity === 3 ? 1.2 : sp.rarity === 2 ? 1.08 : 1)));
+        spots.push({ sp, p: { ...p }, size });
+      }
+      spots.sort((a, b) => a.p.y - b.p.y);
+      for (let pass = 0; pass < 4; pass++) {
+        for (const a of spots) {
+          // 絵の箱（足元が p）と、自分の印の箱（半径 20＋間 24）が重なれば、近い方の横へ出す
+          const half = a.size * 0.36, top = a.p.y - a.size * 0.9, M = 20 + 24;
+          if (a.p.x + half > UX - M && a.p.x - half < UX + M && a.p.y > UY - M && top < UY + M) {
+            const right = a.p.x > UX || (a.p.x === UX && a.sp.x >= u.x);
+            a.p.x = right ? UX + M + half : UX - M - half;
+          }
+          for (const b of spots) {
+            if (a === b) continue;
+            const ox = (a.size + b.size) * 0.42 - Math.abs(a.p.x - b.p.x), oy = Math.max(a.size, b.size) * 0.85 - Math.abs(a.p.y - b.p.y);
+            if (ox > 0 && oy > 0) { const sgn = a.p.x < b.p.x || (a.p.x === b.p.x && a.sp.key < b.sp.key) ? -1 : 1; a.p.x += (sgn * ox) / 2; b.p.x -= (sgn * ox) / 2; }
+          }
+        }
+      }
+      for (const { sp, p, size } of spots) {
+        if (p.y < 150 || p.y > H - 120 || p.x < -60 || p.x > W + 60) continue;
         seen.add(sp.key);
         let pe = pinEls.get(sp.key);
         if (!pe) {
@@ -119,7 +143,6 @@ ownFor('ui.map', {
         }
         const d = Math.round(Math.hypot(sp.x - u.x, sp.y - u.y));
         pe._sp = { ...sp, d };
-        const size = Math.max(30, Math.min(92, 70 * p.s * (sp.rarity === 3 ? 1.2 : sp.rarity === 2 ? 1.08 : 1)));
         pe.style.transform = `translate(${(p.x - size / 2).toFixed(1)}px, ${(p.y - size * 0.93).toFixed(1)}px)`;
         pe.style.width = pe.style.height = `${size.toFixed(1)}px`;
         pe.style.zIndex = String(Math.round(p.y));
@@ -142,7 +165,7 @@ ownFor('ui.map', {
       band.style.display = text ? '' : 'none';
       band.className = `p01-band glass ${kind}`;
       band.querySelector('.tx').textContent = text;
-      band.querySelector('.ic').replaceChildren(kind === 'vehicle' ? glyph('bus') : kind === 'weak' ? icon('exclamationmark.triangle') : glyph('footsteps'));
+      band.querySelector('.ic').replaceChildren(kind === 'vehicle' ? glyph('bus') : kind === 'weak' ? icon('exclamationmark.triangle') : kind === 'safety' ? icon('figure.walk') : glyph('footsteps'));
     }
     function tapPin(sp) {
       if (!sp) return;
@@ -163,7 +186,7 @@ defineTemplate('T02', (view, sd, c, o) => {
 }, { variant: 'heading', app: 'location_game' });
 
 /** 遠いノラリを押した時の知らせ（位置の記号のトースト） */
-export function farToast(c, m) { c.rt.effect({ type: 'toast', text: `あと${m}m近づいてください`, icon: 'location' }); }
+export function farToast(c, m) { c.rt.effect({ type: 'toast', text: `あと${m}m近づくと捕まえられます`, icon: 'location' }); }
 
 export function goneKeys(rt) {
   const g = new Set(rt._p01gone || []);

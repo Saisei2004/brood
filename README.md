@@ -234,21 +234,21 @@ node mock/tools/run-test.mjs --app pose_fitness --test T-COUNT-01
 - ランチャーは 10 本の小アプリと作成中の 1 本（食事記録）。作成中のアイコンは名前の下に小さく「作成中」。長押しは背景を暗くして押したアイコンだけを持ち上げ、記録の件数は開いて数えた後だけ出す。
 - 文字の大きさの設定（Dynamic Type）、VoiceOver の通しの確認はしていない（aria の名前・役割は付けてある）。
 
-### p07 なにこれカメラ（ペルソナ 07、id visual_lens）
+### p07 なにこれ（ペルソナ 07、id visual_lens）
 
 - 定義: `../spec/apps/07-visual_lens.yaml`（生 4KB 弱）。T03 の 1 画面で「調べる・文字・翻訳」を切り替え、流れは `recipe.capture_ask`（live → 止める → 結果 → 範囲の選び直し → 保存）。教える流れは `recipe.teach` が作る camera 画面 `teach`。
 - 部品（`src/blocks/ext/p07/`・`src/blocks/ui/ext/p07/`）: `input.image_classify`（model: own で教えた物）・`input.text`・`input.barcode`・`proc.translate`（枠に収まらない数 overflow を出す）・`proc.ask_ai`（VLM の模擬。答えを流す）・`proc.redact`（素通し）・`recipe.capture_ask`・`recipe.teach`、画面は `ui.camera_view`・`ui.choice`・`ui.list`・`ui.image_view`・`ui.card`。共有の型名なので `p07/claim.js` で「visual_lens の時だけ」に包む。
-- 映像: `src/render/ext/p07.js`（机の上のポトス・マグカップ・眼鏡・ノート／英語の教科書のページ／れんが壁の駅の案内／台所のグラノーラの箱と本物の EAN-13／固定カメラのマグカップ。向きで取っ手と柄が回る）。物と行の位置の正解は `src/blocks/ext/p07/world.js` にあり、絵と認識の両方が同じ表を見る。
+- 映像: `src/render/ext/p07.js`（机の上のポトス・マグカップ・眼鏡・ノートは写真 `fixtures/img/visual_lens/desk.webp`（Gemini で作った物。読み込むまでは手続きの絵）／英語の教科書のページ／れんが壁の駅の案内／台所のグラノーラの箱と本物の EAN-13／固定カメラのマグカップ。向きで取っ手と柄が回る）。物と行の位置の正解は `src/blocks/ext/p07/world.js` にあり、絵と認識の両方が同じ表を見る。
 - 録画（`tools/fixtures/p07.mjs`）: `desk_tour`（舞台用）・`desk_live`・`sign_translate`・`mug_teach`。試験は画面が無いので、録画の `touch`（act: mode/shutter/pick/again）と `speech` を部品が自分で読む。試験 T-DET-01・T-TRN-01・T-TEACH-01。
-- 割り切り・未実装: 認識・訳・答えは場面ごとの決まった値（質問は物ごとに 1〜3 個の例だけ。自由入力は無い）。「調べる（ウェブ）」は効果 open を出すだけ。「写真から」は模擬の 4 枚。ライトは見た目だけ。ピンチの拡大、訳す言語の切り替え、手書き文字、QR の中身の表示、教えた物の一覧・削除、学習の本物（PC 側）は無い。人物の特定と可食の判定は断る文言だけで、顔の検出は無い。
+- 割り切り・未実装: 認識・訳・答えは場面ごとの決まった値（質問は物ごとに 1〜3 個の例だけ。自由入力は無い）。「ウェブで検索」は効果 open を出すだけ。写真をクラウドに送る同意は、アプリを開いている間だけ覚える。「写真から」は模擬の 4 枚。ライトは見た目だけ。ピンチの拡大、訳す言語の切り替え、手書き文字、QR の中身の表示、教えた物の一覧・削除、学習の本物（PC 側）は無い。人物の特定と可食の判定は断る文言だけで、顔の検出は無い。
 
 ### p02 道帳（ペルソナ 02、id maps）
 
-- 定義: `../spec/apps/02-maps.yaml`（生 8.9KB・gzip 2.9KB）。画面は 探す（T02: 検索・結果・詳細・経路の候補 3 本）・案内中（T02: 案内板・外れの帯・到着）・保存した場所（T01）・その地図（T02）。部品は `src/blocks/ext/p02/`（`input.location`・`proc.place_search`・`proc.route`・`proc.route_tracker`。maps の時だけ自分の実装、`own.js`）。
-- 街: `src/render/ext/p02.js` が `map.js` の手続き生成の街に店 23 軒・住所・営業時間・道のグラフ（最短路・別の候補）・早緑線（中央駅↔弥生町駅、7 分ごと）を足す。地名も店も架空。
+- 定義: `../spec/apps/02-maps.yaml`（生 8.9KB・gzip 2.9KB）。画面は 探す（T02: 検索・結果・詳細（分類ごとの写真 `fixtures/img/p02/`、Gemini で作った架空の店）・経路の候補）・案内中（T02: 案内板・外れの帯・到着）・保存した場所（T01）・その地図（T02）。部品は `src/blocks/ext/p02/`（`input.location`・`proc.place_search`・`proc.route`・`proc.route_tracker`。maps の時だけ自分の実装、`own.js`）。
+- 街: `src/render/ext/p02.js` が `map.js` の手続き生成の街に店 23 軒・住所・営業時間・道のグラフ（曲がりの手間を足した最短路。別の候補は時間・曲がる数・重なりで絞り、違いが言える物だけ「最短」「曲がる所が少ない」などの注記で並べる）・早緑線（中央駅↔弥生町駅、7 分ごと）を足す。地名も店も架空。
 - 試験（`node tools/run-test.mjs --app maps --test <id>`）: T-ARRIVE-01（到着の通知が本当の到着から ±10 秒）・T-OFFROUTE-01（外れてから 8 秒以内に気づく）・T-NOISE-01（止まって揺れるだけでは外れも到着も出さない）。録画は `tools/fixtures/p02.mjs`（walk_home・wrong_turn・noisy_wait）。
 - 台本: `scenarios/maps.json`（探す→詳細→経路→案内→到着）、`scenarios/maps_more.json`（声で検索・保存・見つからない時・電車の候補・外れの帯・保存した場所・修正モード）。
-- 未実装: 文字の入力（声か台本の `say` だけ）・看板やカメラで探す・オフラインの地図・駐車位置・2D/3D の切り替えと航空写真・ピンの集約（多い時に数でまとめる）・お店の写真（地図の札だけ）・電車は 1 路線だけで乗り換えなし・車の渋滞と通行止め・「共有」「電話」「写真を追加」は押しても何も起きない・標準の地図アプリへの引き渡しは効果の名前だけ。
+- 未実装: 文字の入力（声か台本の `say` だけ）・看板やカメラで探す・オフラインの地図・駐車位置・2D/3D の切り替えと航空写真・お店ごとの写真（分類ごとの共通の写真を 2 枚）・電車は 1 路線だけで乗り換えなし・車の渋滞と通行止め・「共有」「電話」「写真を追加」は押しても何も起きない・標準の地図アプリへの引き渡しは効果の名前だけ。
 
 ### p05 写真なおし（ペルソナ 05）
 
@@ -272,23 +272,33 @@ node mock/tools/run-test.mjs --app pose_fitness --test T-COUNT-01
 
 ### p03 運動記録（ペルソナ 03、id activity）
 
-- 定義: `../spec/apps/03-activity.yaml`（生 2KB 台）。画面は `recipe.session_recorder`（`src/blocks/ext/p03/`）が作る: `run_start`（T02。p02 の本実装に `ui.map follow: user`＋浮いた「開始」）、`run_live`（T04。中身は `ui._p03_live`）、`run_summary`・`run_detail`（T11）、`run_list`（T01。週の棒・月の濃さの暦・一覧）。
+- 定義: `../spec/apps/03-activity.yaml`（生 2KB 台）。画面は `recipe.session_recorder`（`src/blocks/ext/p03/`）が作る: `run_start`（T02。p02 の本実装に `ui.map follow: user`、シートの中に GPS の帯 → 種目 → 直径 80pt の「開始」。シートの地は中身で終わり、タブバーは地図の上に浮く）、`run_live`（T04。中身は `ui._p03_live`。一時停止は塗りの主ボタン、終了は輪郭の「終了／長押し」、自動一時停止は帯 1 本、ロックの案内は鍵の下で長押しでも解除）、`run_summary`（T11。「保存」＋文字の「破棄」→ 確認 → `call:run.discard`）、`run_detail`（T01。一覧から開くので「<」で戻る）、`run_list`（T01。要約の 1 文・週の棒（p03 で描く。整数の目盛り・今日だけアクセント）・月の濃さの暦と凡例・一覧）。
+- `ui.button` は activity だけ `role: tertiary`（文字のボタン）と `confirm: {title, message, ok}`（押す前の確認）を読む（`src/blocks/ui/ext/p03/button.js`）。
 - 共有の型名（`input.location`・`input.pedometer`・`input.activity`・`input.ble`・`proc.gps_clean`・`proc.distance_speed`・`output.live_activity`・`output.keep_awake`・`recipe.session_recorder`）は、p01・p02 と同じく「activity の時だけ p03 の実装」に包む（`p03/_util.js` の provide）。既定の出口は先に登録した担当の物なので、定義では `gps.fix`・`clean.point` と名前で書く。
 - 出口: `gps.fix`{t,x,y,lat,lon,accuracy,speed,alt}・`gps.quality`・`gps.ready`、`clean.point`・`clean.dropped`、`dist.distance_m`・`speed`・`pace_s`・`max_jump_mps`・`history`、`run.state`（idle|recording|auto_paused|paused|finished）・`moving`・`waiting`・`distance_m`・`moving_s`・`elapsed_s`・`splits`・`lap_text`・`route`・`pos`・`locked`・`last_row`。出来事 `run.start/auto_pause/auto_resume/pause/resume/lap/finish`。
 - 録画の話題: `location`（1Hz）・`pedometer`（2 秒ごと）・`activity`（5Hz の energy＝1 秒窓の加速度の分散）・`motion_activity`・`heart_rate`。街の座標は種 7、緯度経度の原点は 35.6, 139.6。
-- フィクスチャ: `tools/fixtures/p03.mjs` → `fixtures/rec/activity/sample_run_5k.json`（早緑川の遊歩道を 5.0km、信号で 3 回＋最後に止まる、GPS が 1 回 110m 飛ぶ、橋の下で精度 40m の点）と履歴の見本パック `shared/run/demo_history_v1.json`。
+- フィクスチャ: `tools/fixtures/p03.mjs` → `fixtures/rec/activity/sample_run_5k.json`（早緑川の南岸の遊歩道を東へ → 街の道（`city.route`）を南・西・北へ戻る周回 5.0km、曲がり角の信号で 3 回＋最後に止まる、GPS が 1 回 110m 飛ぶ、高架の下で精度 40m の点）と履歴の見本パック `shared/run/demo_history_v1.json`（同じ周回から切る）。まとめの地図は開始＝白丸・終了＝塗りの丸（`_map.js` の `endMarks`）。
 - 試験（`node tools/run-test.mjs --app activity --test <id>`）: T02-DIST（距離 ±3%）・T03-JUMP（飛びを捨てる）・T05-STOP（止まるまで中央値 2 秒以下・最大 3.5 秒以下）・T06-GO（再開まで中央値 1.5 秒以下・最大 2.5 秒以下）・T09-MOVING（移動時間 ±3 秒）。ラベルは `label.stop`・`label.go`・`label.value.course_m` など（recTruth に追加）。
-- 未実装: 記録を捨てる操作、トンネルの補間（dead_reckoning）、区間（セグメント）の照合、止め忘れの通知、心拍計のつなぎ込みの画面、ロック画面の表示は出口だけ、記録中の点の表（track_points）は持たず道は記録の行の route に間引いて入れる。履歴の空の状態は見本パックがあるため台本では撮っていない。自転車の速さの表示は数字だけで、自転車用の画面は作っていない。
+- 未実装: トンネルの補間（dead_reckoning）、区間（セグメント）の照合、止め忘れの通知、心拍計のつなぎ込みの画面、ロック画面の表示は出口だけ、記録中の点の表（track_points）は持たず道は記録の行の route に間引いて入れる。履歴の空の状態は見本パックがあるため台本では撮っていない。自転車の速さの表示は数字だけで、自転車用の画面は作っていない。
+
+### p04 姿勢トレ（ペルソナ 04、id pose_fitness）
+
+- 定義: `../spec/examples/04-pose-fitness.yaml`（名前は 6 字の「姿勢トレ」、タブは 始める・種目・履歴・設定、ヘルスケアは既定オフ）。拡張は `src/blocks/ext/p04.js`（処理系）と `src/blocks/ui/ext/p04/`（画面）、見た目は `src/styles/ext/p04.css`。
+- 処理系（pose_fitness の時だけ土台を包む）: `proc.cue_scheduler`（状態の指摘を直し方の言葉に。出口 `detail` に元の文）、`recipe.set_progress`（出口 `sets_left` = メニューの残りのセット数）、`recipe.history`（画面 `history`＝その日のメニュー 1 行、`history_session`＝セットの内訳）。
+- カメラの画面は `defineTemplate('T03', …, { app: 'pose_fitness' })`（`p04/session.js`）。2m 先から使う前提: 準備は上に大きな案内（自動で始まる・「スタート」と言っても始まる）と下の小さな「すぐ始める」、0 回の数字は隠す。秒読みは中央のガラスの丸。実施中は聞いている印つきの帯「『ストップ』で止まります」、深さの目盛り（札・目標の線・届くと緑）、指摘は 2 行、終了は輪郭の「終了／長押し」（運動記録と同じ形）。マイクが未設定なら「声で操作する」で権限を求める。
+- 画面部品の差し替え: `ui.list`（cards → 行の一覧。「前回」は sessions から）、`ui._detail`（「始める」・前回）、`ui.card`（結果: 回数＋編集、深さ・指摘を言葉で）、`ui.chart`（膝の角度に「この線より下なら十分」）、`ui.timer`（休憩に声の操作の案内）、`ui.button`（「ここで終了」に「残りNセットは行いません」）。
+- 台本: `pose_fitness.json`（準備 → 秒読み → 実施 → 指摘 → 結果）、`pose_fitness_more.json`（編集・詳細・種目・設定・空の履歴・声で止める（15v）・回数を直す・休憩・ここで終了 → 履歴 → 内訳）。録画の残りが足りない 2 セット目以降は、声の「終わり」で締める。
+- 未実装: 2 セット目以降の映像（録画は 1 セット分。2 セット目はすぐ終わる）、画面のどこを押しても一時停止（§5.12 の設定）、見本の履歴（記録が無いので「まだ使っていません」と出す）。
 
 ### p08 音の認識（ペルソナ 08、id sound_id）
 
-- 定義: `../spec/apps/08-sound_id.yaml`（生 8.6KB・gzip 3.3KB）。タブは 聴く（T10）・履歴・周りの音・設定。曲の結果は T10 のパネルと全画面の詳細（T11 変種）。曲名・歌手・ジャケットはすべて架空（`src/blocks/ext/p08/catalog.js` の 7 曲、絵は `ui/ext/p08/art.js` が描く抽象の図柄）。
-- 処理（`src/blocks/ext/p08/`）: `input.song_recognize`（聴く→探す→結果／見つからない／騒がしい時は 1 回だけ 8 秒延長／同じ曲を 30 分以内なら回数だけ増やす／自動で聴き続ける）、`input.sound_classify`（0.75 秒の窓で上位 3 つと 3 分のタイムライン）、`proc.threshold`（しきい値を 3 窓続けて超えたら確定、届かなかった物は候補として残す）、`proc.filter`（同じ音は 60 秒出さない）、`output.notify`（時間指定・夜は音なし・確認した／違う）、`ctrl.background`（見守り・止まった理由を必ず知らせる・まとめ）、`proc.geocode`（自宅は「自宅」だけにぼかす）。共有の部品名は `p08/claim.js` で「sound_id の時だけ」に包む。
-- 画面（`src/blocks/ui/ext/p08/`）: 履歴（曲／周りの音、日ごとの区切り、検索、地図で見る、長押しで場所だけ消す、左へ払って削除）、周りの音（いま聞こえる音・しきい値の線・タイムライン・知らせる音・記録・まとめ）、新しい音を教える（名前→普段の音 30 秒→鳴らして 8 回自動切り出し→似た別の音→簡易版ですぐ使う→PC で本学習と試験）、通知の帯（効果 `notify` を画面の上に出す）。
+- 定義: `../spec/apps/08-sound_id.yaml`（生 8.6KB・gzip 3.3KB）。タブは 聞く（T10）・履歴・周りの音・設定。曲の結果は T10 のパネルと全画面の詳細（T11 変種）。曲名・歌手・ジャケットはすべて架空（`src/blocks/ext/p08/catalog.js` の 7 曲、絵は `ui/ext/p08/art.js` が描く抽象の図柄）。
+- 処理（`src/blocks/ext/p08/`）: `input.song_recognize`（聞く→探す→結果／見つからない／騒がしい時は 1 回だけ 8 秒延長／同じ曲を 30 分以内なら回数だけ増やす／自動で聞き続ける）、`input.sound_classify`（0.75 秒の窓で上位 3 つと 3 分のタイムライン）、`proc.threshold`（設定の「知らせる感度」（控えめ・標準・敏感）から境目を決め、1.5 秒続けて超えたら確定、届かなかった物は候補として残す）、`proc.filter`（同じ音は 60 秒出さない）、`output.notify`（時間指定・夜は音なし・確認した／違う）、`ctrl.background`（見守り・止まった理由を必ず知らせる・まとめ・`peek` で見守らずに 10 秒だけ聞く）、`proc.geocode`（自宅は「自宅」だけにぼかす）。共有の部品名は `p08/claim.js` で「sound_id の時だけ」に包む。
+- 画面（`src/blocks/ui/ext/p08/`）: 履歴（曲／周りの音、日ごとの区切り、検索、地図で見る、長押しで場所だけ消す、左へ払って削除）、周りの音（「見守りの手助けです。聞き逃すことがあります。」を常に出す・確認なしで始める・いま聞こえる音は棒と知らせる位置の線だけで数字は出さない・タイムライン・知らせる音（火災報知器に本体の警報に従う断り）・記録・まとめの「かもしれない音」から違う／覚えさせる）、新しい音を教える（名前→普段の音 30 秒→鳴らして 8 回自動切り出し→似た別の音→簡易版ですぐ使う→PC で仕上げる（残り時間と進み具合）→使い始める）、通知の帯（効果 `notify` を不透明の地で画面の上に出し、後ろを薄く暗くする）。
 - 録画: `tools/fixtures/p08.mjs` → `fixtures/rec/sound_id/`（demo_day 330 秒・night_monitor 30 分・daytime_noise 10 分。話題 mic・sound（0.75 秒ごとの各音の点数）・song・loc）。
 - 試験: T-DEMO（曲 1 回・5 秒以内、泣き声 1 回、ドアチャイム 0.65 は候補止まり）・T-AMB-MISS（見逃し: 泣き声 3・火災 1、テレビの 2 窓の泣き声と 1 窓の火災は出さない）・T-AMB-FP（誤検知: しきい値付近の音 10 分で通知 0）。
-- 台本: `sound_id`（聴く・探す・結果・最近・見つからない・自動・履歴と地図・詳細・見守り・通知・候補の長押し・音を教える 6 段・まとめ）、`sound_id_more`（周りの音の空の履歴・払って削除・見つからない→周りの音を見る・設定・教える最初・修正モード）。
-- 未実装: 本物の照合とクラウド（目録は架空 7 曲の決まった答え）、ハミング検索、オフラインの照合、ライブアクティビティ（出力を写すだけ）、PC の本学習と自作の音の埋め込み（模擬）、夜の音なしでも火災報知器だけは鳴らす例外、マイクを拒否した状態を舞台から作る切り替え（画面は作ってある）、設定の権限名の日本語（土台）。`auto_listen` はペルソナに合わせて既定オン（DESIGN-SYSTEM はオフ）。
+- 台本: `sound_id`（聴く・探す・結果・最近・見つからない・自動・履歴と地図・詳細・見守り・通知・候補の長押し・音を教える 6 段・まとめ）、`sound_id_more`（周りの音の空の履歴・払って削除・見つからない→周りの音を見る（10 秒だけ聞く）・設定・教える最初・修正モード）、`sound_id_first`（初めて開いた時のマイクの説明→OS の確認→聞き始め）。
+- 未実装: 本物の照合とクラウド（目録は架空 7 曲の決まった答え）、ハミング検索、オフラインの照合、ライブアクティビティ（出力を写すだけ）、PC で仕上げる学習と自作の音の埋め込み（模擬）、夜の音なしでも火災報知器だけは鳴らす例外、マイクを拒否した状態を舞台から作る切り替え（画面は作ってある）、設定の権限名の日本語（土台）。`auto_listen` はペルソナに合わせて既定オン（DESIGN-SYSTEM はオフ）。
 
 ### p09 食事記録（ペルソナ 09、id meal_log）
 
@@ -314,9 +324,9 @@ node mock/tools/run-test.mjs --app pose_fitness --test T-COUNT-01
 ### p01 ノラリさんぽ（ペルソナ 01、id location_game）
 
 - 定義: `../spec/apps/01-location_game.yaml`（生 6.8KB・gzip 2.9KB）。種類 24 と持ち物は `shared/norari/species_v1.json`。ノラリの絵は `src/render/ext/p01/creatures.js`（SVG で手描き、番号から描く）、カメラ映像の模擬は `src/render/ext/p01/scene.js`（すみか 4 種）。
-- 画面: 冒険（型 T02 の変種 heading＝自分中心・50° 傾けた色を落とした地図、ノラリは地面に立つ絵、40m の輪、下に浮く「ノラリ帳・メニュー・近く」）→ 出会い（T03、ui.ar_view。床を探す → 上へはじいて投げる → 揺れる。輪・おやつ・AR の入り切り・逃げる）→ 捕まえた（T11。回せる絵・つよさ・場所・日時、紙吹雪はここだけ 1 回）→ ノラリ帳（3 列、捕まえた=色・見かけた=影＋名前・まだ=影＋番号、すみかで絞る）→ 種類。近くのシート・メニュー（持ち物）・捕まえたノラリの一覧。
+- 画面: 冒険（型 T02 の変種 heading＝自分中心・50° 傾けた地図。色は map.js の style `game`（淡い緑の地・白い道・上 20% だけ霧）。自分の矢印はピンより前の層、ノラリは自分の印と下 120pt を避けて立つ。左上は警告と最初の安全案内だけ。下に浮く「ノラリ帳・持ち物・近く」は全部文字付き）→ 出会い（T03、ui.ar_view。背景は Gemini で作った路上の写真 `fixtures/img/p01/ar_*.jpg`（すみか 4 種、読めない時は手続きの絵）。初回だけ「上へはじいて投げます」の案内。床を探す → 投げる → 揺れる）→ 捕まえた（T11。回せる絵・つよさ（上限と 1 行の説明）・場所・日時、紙吹雪 20 片はノラリの後ろに 1 回）→ ノラリ帳（上の切り替え「種類／捕まえた子」。種類は 3 列、捕まえた=色・見かけた=影＋名前・まだ=番号と？、すみかのチップで絞る）→ 種類（進化はまだ出さない）。近くのシート（距離が主文、遠い子は押すと行の中に案内）・持ち物（今日歩いた距離も）。
 - 出現は scripts.spawn（55m のマス × 15 分の枠、近くの公園・川・駅前で「すみか」を決める）。捕まえる確率は scripts.catch_roll（輪の小ささ・投げの良さ・レア度・おやつ）。
 - 録画: `walk_morning`（駅の中で GPS が弱い → 歩く → 44 秒でポストンのそばに止まる。ランチャーの既定）、`walk_gps_jump`（120m の飛び）、`bus_ride`（バス 2 分）。`tools/fixtures/p01.mjs`。
 - 試験: T-JUMP-01（飛びを捨てる・距離が増えすぎない）、T-BUS-01（乗り物の間は数えない）、T-SPAWN-01（歩くとノラリが 3 匹以上出る）。
-- 台本: `location_game`（本筋）、`location_game_more`（空のノラリ帳・近くのシート・メニュー・空の一覧・AR を切った舞台・逃げる）、`location_game_bus`（`--url rec=bus_ride` で乗り物の帯）。
+- 台本: `location_game`（本筋）、`location_game_more`（空のノラリ帳・近くのシート・持ち物・ノラリ帳の「捕まえた子」（空）・AR を切った舞台・逃げる）、`location_game_bus`（`--url rec=bus_ride` で乗り物の帯）。
 - 未実装: みちしるべ（回すと持ち物が出る場所）・まゆとかえる・おとも・育成と進化（種類の画面に「進化」の行だけ出す）・さんぽの記録の画面・ノラリの名前の付け直し・お気に入り・逃がす・夜の出現の確認（模擬の時計が朝）・本物の床の検出と端末の傾き（射影は固定）・投げる時の回転（カーブ）・音の素材（効果の記録だけ）・VoiceOver の実機確認（球のボタンは Enter/ダブルタップでまっすぐ投げる）。

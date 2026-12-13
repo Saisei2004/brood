@@ -36,7 +36,7 @@ claim('input.sound_classify', {
         }
         const name = (k) => (k.startsWith('custom_') ? customRows.find((c) => `custom_${c.id}` === k)?.name || '自作の音' : SOUND_JA[k] || k);
         const ranked = Object.entries(scores).sort((a, b) => b[1] - a[1]);
-        const top = ranked.filter(([, v]) => v >= 0.15).slice(0, api.raw('top_k') ?? 3).map(([k, v]) => ({ label: k, name: name(k), score: v, icon: SOUND_ICON[k.startsWith('custom_') ? 'custom' : k] || 'waveform' }));
+        const top = ranked.filter(([, v]) => v >= 0.15).slice(0, api.raw('top_k') ?? 3).map(([k, v]) => ({ label: k, name: name(k), score: v, bed: BED.has(k), icon: SOUND_ICON[k.startsWith('custom_') ? 'custom' : k] || 'waveform' }));
         api.set('top', top);
         api.set('quiet', !ranked.length || ranked[0][1] < 0.35);
         api.set('names', Object.fromEntries(ranked.map(([k]) => [k, name(k)])));

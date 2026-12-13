@@ -2,14 +2,15 @@
 // 食事の中身、よく食べた物、追加撮影の依頼、モデルの版。ほかに学習の流れ（ui.steps）と商品のカード（ui.card）。
 import { claim } from '../../../ext/p09/claim.js';
 import { h, icon, pressable } from '../../../../ui/dom.js';
-import { list, listRow, section, slider, emptyState, button, linearProgress, stepsList, spinner } from '../../../../ui/kit.js';
+import { list, listRow, section, slider, segment, emptyState, button, linearProgress, stepsList, spinner } from '../../../../ui/kit.js';
 import { drawMealThumb } from '../../../../render/ext/p09.js';
 import { normKana, amountText, nutrientsOf } from '../../../ext/p09/food.js';
-import { sampleTag } from './today.js';
 
 const comma = (n) => (n == null ? '—' : Math.round(n).toLocaleString('ja-JP'));
 const md = (ms) => { const d = new Date(ms); return `${d.getMonth() + 1}/${d.getDate()}`; };
 const NOTE = '栄養の値は見本の表（架空の値）から出しています';
+// 判定の正しさは率（%）で出さない（§5.14）。10 回試した時の数で言う
+const tenOf = (p) => `10回中${Math.round((p ?? 0) * 10)}回正しい`;
 
 function thumb(scene, box, size = 56) {
   const d = Math.min(2, window.devicePixelRatio || 1);
@@ -22,12 +23,14 @@ function foodsMap(rt) { const m = {}; for (const f of rt.db.all('SELECT * FROM f
 
 claim('ui.list', {
   render(item, c, base) {
-    const fn = { slots, dishes, found, items: mealItems, top_foods: topFoods, requests, versions }[item.id];
+    const fn = { slots, dishes, found, items: mealItems, top_foods: topFoods, requests, versions, grow }[item.id];
     return fn ? fn(item, c) : base(item, c);
   },
 });
 
 // ---------- 今日: 食事の区切り（朝・昼・夕・間食）----------
+// 撮る入口は下の大きな「撮る」1 つ。行を押すとその食事として撮る。右の「＋」は手入力（検索）で足す
+const SLOT_ICON = { breakfast: 'sunrise', lunch: 'sun.max', dinner: 'moon', snack: 'cup.and.saucer' };
 function slots(item, c) {
   const box = h('section', { class: 'section p09-slots' });
   let key = '';
@@ -36,10 +39,12 @@ function slots(item, c) {
     const k = JSON.stringify(rows); if (k === key) return; key = k;
     const inset = h('div', { class: 'inset', role: 'list' });
     for (const r of rows) {
+      const add = h('button', { class: 'p09-slot-add', 'aria-label': `${r.label}に手入力で足す` }, icon('plus'));
+      add.addEventListener('pointerdown', (e) => e.stopPropagation());
+      pressable(add, (e) => { e?.stopPropagation?.(); c.rt.ui.add_slot = { value: r.slot }; c.exec('sheet:add'); });
       if (r.empty) {
-        const el = listRow({ title: r.label, subtitle: 'まだ記録がありません', lead: { thumb: glyph('plus') }, media: true, chevron: false, onTap: () => c.exec('call:meal.start', { slot: r.slot }), a11y: `${r.label}、まだ記録がありません。撮る` });
+        const el = listRow({ title: r.label, lead: { thumb: glyph(SLOT_ICON[r.slot] || 'fork.knife') }, media: true, chevron: false, trailing: add, onTap: () => c.exec('call:meal.start', { slot: r.slot }), a11y: `${r.label}。押すと${r.label}として撮る` });
         el.classList.add('p09-empty');
-        el.append(h('span', { class: 'p09-slot-act' }, icon('camera'), '撮る'));
         inset.append(el);
         continue;
       }
@@ -53,71 +58,92 @@ function slots(item, c) {
 }
 
 // ---------- 判定の結果: 料理ごとの行 ----------
+// 1 品 1 行（サムネイル・名前・量・kcal）。押すと開いて量のスライダーと「外す」。
+// 候補から選んでほしい品だけ、候補のチップを横 1 列で出す。食事の区分（朝・昼・夕・間食）は上で切り替える
+const SLOTS = [['breakfast', '朝食'], ['lunch', '昼食'], ['dinner', '夕食'], ['snack', '間食']];
 function dishes(item, c) {
   const node = c.rt.nodes.get('meal');
   const box = h('div', { class: 'p09-dishes' });
+  const slotBox = h('div', { class: 'p09-slotpick' });
   const head = h('div', { class: 'p09-total' });
   const rowsBox = h('div', { class: 'inset', role: 'list' });
   const foot = h('p', { class: 'section-f' });
-  box.append(head, rowsBox, foot);
-  let shape = '', vals = '';
+  box.append(slotBox, head, rowsBox, foot);
+  let shape = '', vals = '', slotKey = '';
+  const open = new Set();
   const rowEls = [];
   const apply = () => {
     const o = node?.out || {};
     const items = o.items || [];
-    const s = JSON.stringify(items.map((it) => [it.food, it.level, it.cands?.length]));
+    if (o.slot !== slotKey) {
+      slotKey = o.slot;
+      slotBox.replaceChildren(segment(SLOTS.map((x) => x[1]), { value: SLOTS.find((x) => x[0] === o.slot)?.[1], a11y: '食事の区分', onChange: (_, i) => c.exec('call:meal.set_slot', { slot: SLOTS[i][0] }) }));
+    }
+    const s = JSON.stringify([items.map((it) => [it.food, it.level, it.cands?.length]), [...open]]);
     const v = JSON.stringify([items.map((it) => it.grams), o.total]);
     if (s !== shape) { shape = s; vals = ''; build(items); }
     if (v !== vals) { vals = v; refresh(o, items); }
   };
   function build(items) {
     rowsBox.replaceChildren(); rowEls.length = 0;
-    if (!items.length) { rowsBox.append(h('div', { class: 'p09-none' }, '料理がありません。「料理を足す」から追加できます')); return; }
     const o = node.out;
     items.forEach((it, idx) => {
       const r = { it };
-      const name = h('span', { class: 'd-name' }, it.name);
-      const conf = it.level === 'mid' ? h('span', { class: 'p09-conf' }, icon('exclamationmark'), '確認してください') : it.level === 'low' ? h('span', { class: 'p09-conf low' }, icon('questionmark.circle'), '候補から選んでください') : null;
-      const src = h('span', { class: 'd-src' }, icon(it.source === 'cloud' ? 'cloud-upload' : it.source === 'manual' ? 'square.and.pencil' : 'smartphone'), it.source === 'cloud' ? 'クラウドで推定' : it.source === 'manual' ? '手入力' : '端末内で推定');
+      const isOpen = open.has(idx);
+      const conf = it.level === 'mid' ? h('span', { class: 'p09-conf' }, '確認してください') : it.level === 'low' ? h('span', { class: 'p09-conf' }, '候補から選んでください') : null;
+      r.sub = h('span', { class: 'd-amt' });
       r.kcal = h('span', { class: 'd-kcal' });
-      const del = h('button', { class: 'd-del', 'aria-label': `${it.name}を外す` }, icon('xmark'));
-      pressable(del, () => c.exec('call:meal.remove', { idx }));
-      const top = h('div', { class: 'd-top' }, it.box ? thumb(o.scene, it.box, 52) : glyph('square.and.pencil'),
-        h('div', { class: 'd-main' }, h('div', { class: 'd-line' }, h('span', { class: 'd-n' }, String(it.n)), name), h('div', { class: 'd-sub' }, conf, src)), del);
-      const row = h('div', { class: `p09-dish ${it.level}`, role: 'listitem' }, top);
+      const line = h('button', { class: 'd-top', 'aria-expanded': String(isOpen), 'aria-label': `${it.name}。押すと量を直せます` },
+        it.box ? thumb(o.scene, it.box, 44) : glyph('square.and.pencil'),
+        h('span', { class: 'd-main' }, h('span', { class: 'd-name' }, it.name), h('span', { class: 'd-sub' }, conf || r.sub)),
+        r.kcal, h('span', { class: 'chev' }, icon(isOpen ? 'chevron.up' : 'chevron.down')));
+      pressable(line, () => { open.has(idx) ? open.delete(idx) : open.add(idx); apply(); });
+      const row = h('div', { class: `p09-dish ${it.level} ${isOpen ? 'open' : ''}`, role: 'listitem' }, line);
       if (it.level === 'low' && it.cands?.length) {
-        const chipsEl = h('div', { class: 'd-cands', role: 'group', 'aria-label': '候補' });
+        const chipsEl = h('div', { class: 'd-cands', role: 'group', 'aria-label': `${it.name}の候補` });
         for (const cd of it.cands.slice(0, 3)) {
-          const b = h('button', { class: `chip ${cd.food === it.food ? 'on' : ''}` }, cd.name);
+          const b = h('button', { class: `chip ${cd.food === it.food ? 'on' : ''}`, 'aria-pressed': String(cd.food === it.food) }, cd.name);
           pressable(b, () => c.exec('call:meal.pick', { idx, food: cd.food }));
           chipsEl.append(b);
         }
         row.append(chipsEl);
       }
-      const unitG = it.unit_g || 100;
-      const max = Math.max(unitG * 2.5, (it.est_grams || it.grams) * 2);
-      r.amount = h('span', { class: 'd-amt' });
-      const sl = slider({ value: it.grams, min: 0, max, label: `${it.name}の量`, onChange: (g) => { const step = unitG >= 100 ? 5 : 1; c.exec('call:meal.set_grams', { idx, grams: Math.round(g / step) * step }); } });
-      row.append(h('div', { class: 'd-qty' }, h('span', { class: 'd-k' }, '量'), r.amount, r.kcal, sl));
-      r.slider = sl;
+      if (isOpen) {
+        const unitG = it.unit_g || 100;
+        const max = Math.max(unitG * 2.5, (it.est_grams || it.grams) * 2);
+        r.amount = h('span', { class: 'd-amt' });
+        const sl = slider({ value: it.grams, min: 0, max, label: `${it.name}の量`, onChange: (g) => { const step = unitG >= 100 ? 5 : 1; c.exec('call:meal.set_grams', { idx, grams: Math.round(g / step) * step }); } });
+        const del = h('button', { class: 'd-del' }, '外す');
+        pressable(del, () => {
+          const removed = { ...node.out.items[idx] };
+          open.clear();
+          c.exec('call:meal.remove', { idx });
+          c.rt.effect({ type: 'toast', text: `${removed.name}を外しました`, icon: 'trash', undo: () => c.exec('call:meal.restore', { idx, item: removed }) });
+        });
+        const src = h('span', { class: 'd-src' }, it.source === 'cloud' ? 'クラウドで推定' : it.source === 'manual' ? '手入力' : '端末内で推定');
+        row.append(h('div', { class: 'd-qty' }, h('span', { class: 'd-k' }, '量'), r.amount, sl, h('div', { class: 'd-foot' }, src, del)));
+      }
       rowEls.push(r);
       rowsBox.append(row);
     });
+    const addRow = listRow({ title: '料理を足す', lead: { icon: 'plus' }, action: true, onTap: () => c.exec('sheet:add') });
+    addRow.classList.add('p09-add');
+    rowsBox.append(addRow);
   }
   function refresh(o, items) {
     items.forEach((it, i) => {
       const r = rowEls[i]; if (!r) return;
       r.kcal.textContent = `${comma(it.kcal)} kcal`;
-      r.amount.textContent = it.amount;
+      r.sub.textContent = it.amount;
+      if (r.amount) r.amount.textContent = it.amount;
     });
     const t = o.total || {};
     const nCheck = items.filter((it) => it.level !== 'high').length;
     head.replaceChildren(
-      h('div', { class: 't-k' }, '合計'),
       h('div', { class: 't-v' }, comma(t.kcal), h('small', {}, ' kcal')),
       h('div', { class: 't-pfc' }, `たんぱく質 ${Math.round(t.p ?? 0)} g・脂質 ${Math.round(t.f ?? 0)} g・炭水化物 ${Math.round(t.c ?? 0)} g`),
-      nCheck ? h('div', { class: 't-note' }, `${nCheck} 品は確かめてから記録してください`) : null);
-    foot.textContent = `${o.used_cloud ? '確信度の低い料理だけクラウドで確かめました（顔・位置情報は消して送信）。' : 'すべて端末内で判定しました。'}${NOTE}`;
+      nCheck ? h('div', { class: 't-note' }, `${nCheck}品は確かめると正確になります`) : null);
+    foot.textContent = `${o.used_cloud ? '自信のない料理だけクラウドで確かめました（顔・位置情報は消して送信）。' : 'すべて端末内で判定しました。'}${NOTE}`;
   }
   apply(); c.live(apply);
   return box;
@@ -175,7 +201,7 @@ function mealItems(item, c) {
     const photo = meal?.scene ? h('div', { class: 'p09-photo' }, thumb(meal.scene, null, 120)) : null;
     const inset = h('div', { class: 'inset', role: 'list' });
     for (const r of rows) inset.append(listRow({ title: r.name, subtitle: `${Math.round(r.grams)} g・${r.source === 'cloud' ? 'クラウドで推定' : r.source === 'device' ? '端末内で推定' : r.source === 'barcode' ? 'バーコード' : '手入力'}${r.corrected ? '・直した' : ''}`, value: `${comma(r.kcal)} kcal` }));
-    box.replaceChildren(h('div', { class: 'p09-detail-head' }, photo, h('div', {}, h('div', { class: 't-v' }, comma(t.kcal), h('small', {}, ' kcal')), h('div', { class: 't-pfc' }, `たんぱく質 ${Math.round(t.p)} g・脂質 ${Math.round(t.f)} g・炭水化物 ${Math.round(t.c)} g`), meal?.sample ? sampleTag('見本の記録') : null)),
+    box.replaceChildren(h('div', { class: 'p09-detail-head' }, photo, h('div', {}, h('div', { class: 't-v' }, comma(t.kcal), h('small', {}, ' kcal')), h('div', { class: 't-pfc' }, `たんぱく質 ${Math.round(t.p)} g・脂質 ${Math.round(t.f)} g・炭水化物 ${Math.round(t.c)} g`), meal?.sample ? h('div', { class: 't-pfc' }, '見本の記録です') : null)),
       section(inset, { footer: NOTE }));
   };
   apply(); c.onData(() => { key = ''; apply(); });
@@ -196,20 +222,33 @@ function topFoods(item, c) {
   return box;
 }
 
-// ---------- 学習: 追加撮影の依頼・モデルの版 ----------
+// ---------- まとめ: 判定を育てる画面への入口（主なタブには置かない）----------
+function grow(item, c) {
+  const box = h('div');
+  const apply = () => {
+    const m = c.rt.nodes.get('dish')?.out.model;
+    const ask = c.rt.db.all("SELECT * FROM data_requests WHERE status = 'open' ORDER BY created_at DESC LIMIT 1", [], 'data_requests')[0];
+    const sub = [m ? tenOf(m.top1) : null, ask ? `${ask.name}の写真を集めています` : null].filter(Boolean).join('・');
+    box.replaceChildren(section(h('div', { class: 'inset', role: 'list' }, listRow({ title: item.title || '判定を育てる', subtitle: sub, lead: { icon: 'desktopcomputer' }, onTap: () => c.act(item) })), { footer: '自分の写真をPCで仕上げて、料理の判定を正しくします' }));
+  };
+  apply(); c.onData(apply);
+  return box;
+}
+
+// ---------- 判定を育てる: 追加撮影の依頼・これまでの判定 ----------
 function requests(item, c) {
   const box = h('div');
   const apply = () => {
     const rows = c.rt.db.all("SELECT * FROM data_requests WHERE status = 'open' ORDER BY created_at DESC", [], 'data_requests');
-    if (!rows.length) { box.replaceChildren(section(h('div', { class: 'inset' }, h('div', { class: 'p09-none' }, '今は頼まれている料理はありません')), { header: 'もう少し撮ってほしい料理' })); return; }
+    if (!rows.length) { box.replaceChildren(section(h('div', { class: 'inset' }, h('div', { class: 'p09-none' }, 'PCで仕上げると、間違いが多かった料理がここに並びます')), { header: 'もう少し撮ってほしい料理' })); return; }
     const inset = h('div', { class: 'inset', role: 'list' });
     for (const r of rows) {
       const left = Math.max(0, r.need - r.got);
-      const el = listRow({ title: `${r.name}をあと ${left} 枚`, subtitle: `PC の学習で間違いが多かった料理です。集めた ${r.got} / ${r.need} 枚`, lead: { icon: 'camera' }, onTap: () => c.act(item, { row: r }) });
+      const el = listRow({ title: `${r.name}をあと${left}枚`, subtitle: `間違いが多かった料理（${r.got}/${r.need}枚）`, lead: { icon: 'camera' }, onTap: () => c.act(item, { row: r }) });
       el.querySelector('.main').append(h('div', { class: 'p09-bar thin' }, h('i', { style: { width: `${(r.got / r.need) * 100}%` } })));
       inset.append(el);
     }
-    box.replaceChildren(section(inset, { header: 'もう少し撮ってほしい料理', footer: '撮った時に料理が合っていれば、学習用の写真として数えます' }));
+    box.replaceChildren(section(inset, { header: 'もう少し撮ってほしい料理', footer: '料理が合っていれば、育てる写真に数えます' }));
   };
   apply(); c.onData(apply);
   return box;
@@ -219,10 +258,10 @@ function versions(item, c) {
   const apply = () => {
     const rows = c.rt.db.all('SELECT * FROM models ORDER BY created_at DESC', [], 'models');
     box.replaceChildren(list(rows.map((m) => ({
-      title: m.version === 'base-v1' ? '最初のモデル' : `モデル ${m.version}`,
-      subtitle: `正解率 ${Math.round(m.top1 * 100)}%・${m.n ? `自分の写真 ${m.n} 枚で学習` : '一般の写真だけ'}・${md(m.deployed_at || m.created_at)} 配置`,
+      title: m.version === 'base-v1' ? 'はじめの判定' : `${md(m.deployed_at || m.created_at)}に入れ替えた判定`,
+      subtitle: `${tenOf(m.top1)}・${m.n ? `自分の写真${m.n}枚で育てた` : '一般の写真だけ'}`,
       trailing: m.active ? h('span', { class: 'p09-tag on' }, '使用中') : null,
-    })), { header: 'モデルの版', footer: '正解率は、学習に使っていない自分の写真で測った値です' }));
+    })), { header: 'これまでの判定', footer: '育てるのに使っていない自分の写真で、10回試して確かめた数です' }));
   };
   apply(); c.onData(apply);
   return box;
@@ -242,17 +281,17 @@ claim('ui.steps', {
       const cur = pc.state === 'done' ? 4 : running ? pc.stage : 0;
       const card = h('div', { class: 'inset p09-pipe-card' });
       card.append(h('div', { class: 'pp-head' },
-        h('div', {}, h('div', { class: 'pp-k' }, '今のモデル'), h('div', { class: 'pp-v' }, model ? `${model.version}` : '—', model ? h('small', {}, `正解率 ${Math.round(model.top1 * 100)}%`) : null)),
+        h('div', {}, h('div', { class: 'pp-k' }, '今の判定の正しさ'), h('div', { class: 'pp-v' }, model ? `10回中${Math.round(model.top1 * 10)}回` : '—')),
         h('div', {}, h('div', { class: 'pp-k' }, '送る前の写真'), h('div', { class: 'pp-v' }, `${lc.pending ?? 0}`, h('small', {}, `枚・直した物 ${lc.corrected ?? 0}`)))));
       card.append(stepsList((item.steps || []).map((s) => ({ label: s.label })), cur));
       if (running) {
         card.append(h('div', { class: 'pp-run' }, h('div', { class: 'pp-line' }, spinner(14), h('span', {}, pc.detail || '')), linearProgress(pc.progress || 0)));
       } else if (pc.state === 'done') {
-        card.append(h('div', { class: 'pp-done' }, icon('checkmark.circle'), h('span', {}, `${pc.detail}。正解率 ${Math.round(pc.acc * 100)}%`)));
+        card.append(h('div', { class: 'pp-done' }, icon('checkmark.circle'), h('span', {}, `${pc.detail}。${tenOf(pc.acc)}`)));
       } else {
-        card.append(h('div', { class: 'pp-note' }, '自宅の PC と同じ Wi-Fi の時だけ送ります。写真は PC の中だけで使い、クラウドには上げません'));
+        card.append(h('div', { class: 'pp-note' }, '自宅のPCと同じWi-Fiの時だけ送ります。写真はPCの中だけで使い、クラウドには上げません'));
       }
-      box.replaceChildren(h('h2', { class: 'section-h' }, '自分の写真で判定を育てる'), card);
+      box.replaceChildren(h('p', { class: 'p09-text' }, '自分の写真で、料理の判定を育てます'), card);
     };
     apply(); c.live(apply);
     return box;
@@ -276,7 +315,7 @@ claim('ui.card', {
       }
       const cell = (k2, v, u) => h('div', { class: 'cell' }, h('span', { class: 'k' }, k2), h('span', { class: 'v' }, v, h('small', {}, u)));
       box.replaceChildren(h('div', { class: 'inset pr-card' },
-        h('div', { class: 'pr-head' }, h('div', { class: 'pr-name' }, p.name), sampleTag()),
+        h('div', { class: 'pr-head' }, h('div', { class: 'pr-name' }, p.name)),
         h('div', { class: 'pr-sub' }, `${p.serving}（${p.serving_g} g）当たり・番号 ${p.barcode}`),
         h('div', { class: 'pr-kcal' }, comma(p.kcal * q), h('small', {}, ' kcal')),
         h('div', { class: 'pr-grid' }, cell('たんぱく質', (p.p * q).toFixed(1), ' g'), cell('脂質', (p.f * q).toFixed(1), ' g'), cell('炭水化物', (p.c * q).toFixed(1), ' g'), cell('食塩相当量', (p.salt * q).toFixed(1), ' g'))));

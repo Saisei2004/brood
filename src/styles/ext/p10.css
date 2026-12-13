@@ -1,8 +1,10 @@
 /* ペルソナ 10（家電操作）専用。トークンだけを使う。型 T06 の見た目は src/app/tpl/T06.js が持つ */
 
 /* ---- タイルの中の小さなグラフ ---- */
-.p10-spark { width: 100%; display: flex; flex-direction: column; gap: var(--space-1); color: var(--accent); }
-.p10-spark svg { width: 100%; height: 44px; display: block; }
+.p10-spark { width: 100%; display: flex; flex-direction: column; gap: var(--space-2); color: var(--accent); }
+.p10-spark-plot { position: relative; height: 32px; }
+.p10-spark svg { width: 100%; height: 32px; display: block; overflow: visible; }
+.p10-spark-dot { position: absolute; right: 0; width: 7px; height: 7px; margin: -3.5px -1px 0 0; border-radius: 50%; background: currentColor; box-shadow: 0 0 0 2px var(--surface-card-on-grouped); }
 .p10-spark-cap { font-size: var(--type-caption); line-height: var(--lh-caption); color: var(--label-secondary); text-align: right; }
 
 /* ---- 詳細シート ---- */
@@ -27,10 +29,12 @@
 .p10-light { display: grid; grid-template-columns: 124px 1fr; gap: var(--space-6); align-items: stretch; }
 .p10-vslider { position: relative; height: 300px; border-radius: var(--radius-xl); background: var(--fill-quiet-2); overflow: hidden; touch-action: none; cursor: ns-resize; }
 .p10-vslider .vs-fill { position: absolute; left: 0; right: 0; bottom: 0; background: var(--label-tertiary); transition: height var(--dur-fade-fast) var(--ease-fade-fast); }
-.p10-vslider.on .vs-fill { background: var(--accent); }
+/* 灯りの面は山吹の明るい値（ライトの暗い値は文字用で、面に塗ると黄土色に濁る）。記号は黒 */
+.p10-vslider.on .vs-fill { background: var(--accent-d); }
 .p10-vslider .vs-num { position: absolute; top: var(--space-4); left: 0; right: 0; text-align: center; font-size: var(--type-title2); line-height: var(--lh-title2); font-weight: var(--w-semibold); color: var(--label-primary); mix-blend-mode: normal; }
 .p10-vslider .vs-ico { position: absolute; bottom: var(--space-5); left: 0; right: 0; display: grid; place-items: center; color: var(--label-secondary); }
-.p10-vslider.on .vs-ico { color: var(--on-accent); }
+.p10-vslider.on .vs-ico { color: #000; }
+.p10-vslider.full .vs-num { color: #000; }
 .p10-vslider .vs-ico .icon { width: 28px; height: 28px; }
 .p10-side { display: flex; flex-direction: column; gap: var(--space-4); justify-content: flex-start; }
 .p10-ct { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); }
@@ -41,7 +45,8 @@
 /* エアコン: 温度の ± */
 .p10-ac { display: flex; flex-direction: column; gap: var(--space-5); }
 .p10-dial { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); padding: var(--space-6) var(--space-4); border-radius: var(--radius-xl); background: var(--fill-quiet); }
-.p10-dial.on { background: var(--accent-container); }
+.p10-dial.on .p10-temp { color: var(--label-primary); }
+.p10-dial.on .p10-label { color: var(--accent); }
 .p10-dial-c { text-align: center; }
 .p10-pm { width: 60px; height: 60px; border-radius: 50%; display: grid; place-items: center; background: var(--surface-raised); color: var(--label-primary); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12); }
 .p10-pm .icon { width: 26px; height: 26px; }
@@ -64,9 +69,26 @@
 .p10-danger, .p10-pc { display: flex; flex-direction: column; gap: var(--space-4); }
 .p10-state-big { display: flex; align-items: center; gap: var(--space-4); font-size: var(--type-title2); line-height: var(--lh-title2); font-weight: var(--w-semibold); }
 .p10-state-big .icon { width: 30px; height: 30px; padding: 11px; box-sizing: content-box; border-radius: 50%; background: var(--fill-quiet); color: var(--label-secondary); }
-.p10-state-big.on .icon { background: var(--accent); color: var(--on-accent); }
+.p10-state-big.on .icon { background: var(--accent-d); color: #000; }
 .p10-state-big.warn .icon { background: color-mix(in srgb, var(--state-warning) 18%, transparent); color: var(--state-warning); }
 .p10-state-big.muted { color: var(--label-secondary); }
+/* 応答なし: シートで一番大事な文。灰色（＝無効）にせず、文字は主の色、記号は注意の色 */
+.p10-state-big.alert { font-size: var(--type-title3); line-height: var(--lh-title3); color: var(--label-primary); }
+.p10-state-big.alert .icon { background: color-mix(in srgb, var(--state-warning) 16%, transparent); color: var(--state-warning); }
+
+/* PC のスリープ・ロック: 記号＋文字の 2 列（塗りの大きなボタンを並べない） */
+.p10-acts { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); }
+.p10-act { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-3); padding: var(--space-4); border-radius: var(--radius-l); background: var(--fill-quiet); color: var(--label-primary); font-size: var(--type-subhead); font-weight: var(--w-semibold); text-align: left; }
+.p10-act .icon { width: 22px; height: 22px; color: var(--label-secondary); }
+
+/* 畳んだ「つなぎ方」 */
+.p10-fold { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 44px; font-size: var(--type-footnote); font-weight: var(--w-semibold); color: var(--label-secondary); }
+.p10-fold .icon { width: 16px; height: 16px; transition: transform var(--dur-fade-fast); }
+.p10-folded { gap: 0; }
+.p10-folded > .inset { display: none; }
+.p10-folded.open > .inset { display: block; }
+.p10-folded.open .p10-fold .icon { transform: rotate(180deg); }
+.p10-draft-foot { width: 100%; }
 
 /* 温湿度計 */
 .p10-sensor { display: flex; flex-direction: column; gap: var(--space-5); }
@@ -89,7 +111,7 @@
 .p10-new .chips { padding: 0; flex-wrap: wrap; overflow: visible; }
 .p10-new .chip.on { background: var(--accent); color: var(--on-accent); }
 .p10-new .p10-stepv { flex: none; min-width: 48px; text-align: right; color: var(--label-secondary); }
-.p10-preview { margin-top: 0; margin-bottom: 0; padding: var(--space-4); border-radius: var(--radius-m); background: var(--accent-container); font-size: var(--type-callout); line-height: var(--lh-callout); }
+.p10-preview { margin: 0 0 var(--space-3); padding: 0 var(--space-2); font-size: var(--type-subhead); line-height: var(--lh-subhead); color: var(--label-primary); text-align: center; }
 .p10-new .btn.disabled { opacity: 0.4; }
 
 /* ---- 履歴 ---- */
@@ -119,16 +141,18 @@
 .p10-scan-guide .bl { left: 0; bottom: 0; border-right: 0; border-top: 0; border-bottom-left-radius: 14px; }
 .p10-scan-guide .br { right: 0; bottom: 0; border-left: 0; border-top: 0; border-bottom-right-radius: 14px; }
 .p10-scan-top { position: absolute; top: calc(var(--safe-top) + 4px); left: var(--gutter); right: var(--gutter); display: flex; align-items: center; gap: var(--space-3); z-index: 3; }
-.p10-scan-top .pill { color: var(--media-overlay-text); }
-.p10-scan-bottom { position: absolute; left: 0; right: 0; bottom: 0; padding: var(--space-8) var(--gutter) calc(var(--safe-bottom) + var(--space-4)); display: flex; flex-direction: column; align-items: center; gap: var(--space-5);
-  background: linear-gradient(transparent, rgba(0, 0, 0, 0.55)); z-index: 3; }
+/* 上の案内: 明るい木目の上でも読めるよう、暗い地のガラス（regular） */
+.p10-scan-top .pill { color: #fff; background: rgba(0, 0, 0, 0.5); -webkit-backdrop-filter: blur(16px) saturate(1.4); backdrop-filter: blur(16px) saturate(1.4); box-shadow: none; border: 0; }
+/* 下の暗い帯（映像の上の文字は下敷きを必ず敷く §2.1.5）。注意の文はシャッターのすぐ上、帯の濃い所に置く */
+.p10-scan-bottom { position: absolute; left: 0; right: 0; bottom: 0; padding: 120px var(--gutter) calc(var(--safe-bottom) + var(--space-4)); display: flex; flex-direction: column; align-items: center; gap: var(--space-4);
+  background: linear-gradient(rgba(0, 0, 0, 0), rgba(0, 0, 0, 0.5) 45%, rgba(0, 0, 0, 0.68)); z-index: 3; }
 .p10-scan-hint { margin: 0; color: var(--media-overlay-text); font-size: var(--type-footnote); line-height: var(--lh-footnote); text-align: center; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6); max-width: 300px; }
 .p10-scan-wait { position: absolute; left: var(--space-3); right: var(--space-3); bottom: calc(var(--safe-bottom) + var(--space-3)); border-radius: var(--radius-xl); background: var(--surface-raised); color: var(--label-primary); box-shadow: var(--glass-shadow); z-index: 4; }
 .p10-scan-wait .steps-line { flex-wrap: wrap; row-gap: var(--space-2); }
 
 /* 下書き: 写真から作ったリモコン画面 */
 .p10-draftpad .p10-key { display: flex; align-items: center; justify-content: center; gap: var(--space-2); }
-.p10-key.wide { grid-column: 1 / -1; background: var(--accent-container); }
+.p10-key.wide { grid-column: 1 / -1; }
 .p10-key.miss { background: transparent; color: var(--label-tertiary); font-weight: var(--w-regular); box-shadow: inset 0 0 0 1.5px var(--fill-quiet-2); }
 .p10-key.miss .icon { width: 14px; height: 14px; }
 .p10-draft-meta { display: flex; flex-direction: column; gap: var(--space-3); align-items: flex-start; }

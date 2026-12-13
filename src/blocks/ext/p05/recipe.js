@@ -48,25 +48,32 @@ export const ASPECTS = [
 /** 写真ごとに分かっていること（描画の範囲と同じ。Node の試験と AI の模擬が使う） */
 export const PHOTO_META = {
   beach_portrait: {
-    hasSky: true, skyArea: 0.36, subjects: 1, passersby: ['p1', 'p2'], tilt: 2.3, scene: '海辺',
+    hasSky: true, skyArea: 0.43, subjects: 1, passersby: ['p1', 'p2'], tilt: 2.3, scene: '海辺',
     auto: { exposure: 14, contrast: 16, highlights: -28, shadows: 14, saturation: 10, warmth: 6 },
     note: '空が白っぽく、水平が 2.3° 傾いています',
   },
   street_dusk: {
-    hasSky: true, skyArea: 0.27, subjects: 1, passersby: ['p1'], tilt: 0, scene: '街角',
+    hasSky: true, skyArea: 0.14, subjects: 1, passersby: ['p1'], tilt: 0, scene: '街角',
     auto: { exposure: 18, contrast: 8, highlights: -14, shadows: 30, saturation: 6, warmth: 0 },
     note: '影の側が暗く沈んでいます',
   },
   street_night: {
-    hasSky: false, skyArea: 0.03, subjects: 1, passersby: ['p1'], tilt: 0, scene: '夜の通り',
+    hasSky: false, skyArea: 0, subjects: 1, passersby: ['p1'], tilt: 0, scene: '夜の通り',
     auto: { exposure: 30, contrast: 4, highlights: -20, shadows: 38, saturation: 0, warmth: -4 },
     note: '全体が暗く、粒が目立ちます',
   },
   park_tree: {
-    hasSky: true, skyArea: 0.41, subjects: 0, passersby: ['p1'], tilt: 0, scene: '公園',
+    hasSky: true, skyArea: 0.37, subjects: 0, passersby: ['p1'], tilt: 0, scene: '公園',
     auto: { exposure: 6, contrast: 12, highlights: -18, shadows: 8, saturation: 8, warmth: 4 },
     note: '明るさは整っています',
   },
+};
+
+/** カメラロールの残りの写真（範囲を持たない） */
+export const GENERIC_META = {
+  hasSky: false, skyArea: 0, subjects: 0, passersby: [], tilt: 0, scene: '写真',
+  auto: { exposure: 8, contrast: 10, highlights: -12, shadows: 10, saturation: 6, warmth: 0 },
+  note: '明るさと影を少し整えます',
 };
 
 // ---------------------------------------------------------------- 手順の名前（履歴の一覧に出す）
@@ -85,11 +92,11 @@ export function stepName(s) {
     }
     case 'subject': return { blur: '背景をぼかす', mono: '背景を白黒に', clear: '背景を透明に', keep: '人を選ぶ' }[s.bg] || '人の切り抜き';
     case 'erase': return s.targets?.length > 1 ? `通行人を消す（${s.targets.length}人）` : '通行人を消す';
-    case 'local': return s.name || `${REGION_LABEL[s.region] || '部分'}を補正`;
+    case 'local': return s.name || `${REGION_LABEL[s.region] || '範囲'}を補正`;
     default: return s.kind;
   }
 }
-export const REGION_LABEL = { sky: '空', subject: '人', background: '背景', radial: '円の範囲', brush: '塗った範囲' };
+export const REGION_LABEL = { sky: '空', subject: '人物', background: '背景', radial: '円で囲んだ範囲', brush: '指で塗った範囲' };
 const signed = (v) => (v > 0 ? `+${Math.round(v)}` : `${Math.round(v)}`).replace('-', '−');
 const signedDeg = (v) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v).toFixed(1)}°`;
 export { signed, signedDeg };
@@ -137,74 +144,86 @@ const RULES = [
   {
     intent: 'sky_blue', words: [/空/, /(青|蒼|澄|晴)/],
     make: (m) => [{ kind: 'local', region: 'sky', source: 'ai', name: '空を青く', params: { warmth: -62, saturation: 46, exposure: -22, contrast: 12 } }],
-    lines: (m) => [`空の範囲（写真の ${Math.round(m.skyArea * 100)}%）を見つけました`, '色温度 −62・彩度 +46・明るさ −22'],
+    summary: () => '空を選んで、青く・少し暗くします',
+    lines: (m) => [`空の範囲（写真の ${Math.round(m.skyArea * 100)}%）`, '色温度 −62・彩度 +46・明るさ −22'],
     needs: 'sky',
   },
   {
     intent: 'sky_sunset', words: [/空/, /(夕焼|夕日|赤く|オレンジ)/],
     make: () => [{ kind: 'local', region: 'sky', source: 'ai', name: '空を夕焼けに', params: { warmth: 55, saturation: 30, exposure: -8, tint: 12 } }],
-    lines: (m) => [`空の範囲（写真の ${Math.round(m.skyArea * 100)}%）を見つけました`, '色温度 +55・彩度 +30・色合い +12'],
+    summary: () => '空を選んで、夕焼けの色にします',
+    lines: (m) => [`空の範囲（写真の ${Math.round(m.skyArea * 100)}%）`, '色温度 +55・彩度 +30・色合い +12'],
     needs: 'sky',
   },
   {
     intent: 'blur_bg', words: [/背景/, /(ぼか|ボケ|ぼけ)/],
     make: () => [{ kind: 'subject', bg: 'blur', source: 'ai' }],
-    lines: () => ['人の範囲を見つけました', '人の外側をぼかします'],
+    summary: () => '人物を選んで、背景をぼかします',
+    lines: () => ['人物の範囲', '人物の外側をぼかす'],
     needs: 'subject',
   },
   {
     intent: 'erase_people', words: [/(通行人|後ろの人|奥の人|他の人|人を消|人消)/],
     make: (m) => [{ kind: 'erase', targets: [...m.passersby], source: 'ai' }],
-    lines: (m) => [`消せる人を ${m.passersby.length} 人見つけました`, '周りの景色で埋めます'],
+    summary: (m) => `後ろの${m.passersby.length}人を消して、周りの景色で埋めます`,
+    lines: (m) => [`消せる人 ${m.passersby.length}人`, '周りの景色で埋める'],
     needs: 'passersby',
   },
   {
     intent: 'face_bright', words: [/(顔|肌|人)/, /(明る|暗い)/],
     make: () => [{ kind: 'local', region: 'subject', source: 'ai', name: '人を明るく', params: { exposure: 26, shadows: 20, warmth: 6 } }],
-    lines: () => ['人の範囲を見つけました', '明るさ +26・影 +20'],
+    summary: () => '人物を選んで、明るくします',
+    lines: () => ['人物の範囲', '明るさ +26・影 +20'],
     needs: 'subject',
   },
   {
     intent: 'straighten', words: [/(水平|傾|まっすぐ|真っ直ぐ)/],
     make: (m) => [{ kind: 'geom', straighten: m.tilt || 0, aspect: 'free', quarter: 0, flip: false, source: 'ai' }],
-    lines: (m) => [m.tilt ? `水平線が ${m.tilt.toFixed(1)}° 傾いています` : '傾きは見つかりませんでした', m.tilt ? `${m.tilt.toFixed(1)}° 回して直します` : '回しません'],
+    summary: (m) => (m.tilt ? `傾いた水平線を${m.tilt.toFixed(1)}°回して直します` : '傾きは見つかりませんでした'),
+    lines: (m) => [m.tilt ? `回転 ${m.tilt.toFixed(1)}°` : '回転なし'],
   },
   {
     intent: 'warm', words: [/(暖か|温か|あたたか|夕方っぽ|ぬくもり)/],
     make: () => [{ kind: 'adjust', key: 'warmth', value: 28, source: 'ai' }],
-    lines: () => ['写真全体の色温度 +28'],
+    summary: () => '写真全体を暖かい色にします',
+    lines: () => ['色温度 +28'],
   },
   {
     intent: 'cool', words: [/(涼し|冷た|青っぽ|クール)/],
     make: () => [{ kind: 'adjust', key: 'warmth', value: -28, source: 'ai' }],
-    lines: () => ['写真全体の色温度 −28'],
+    summary: () => '写真全体を涼しい色にします',
+    lines: () => ['色温度 −28'],
   },
   {
     intent: 'bright', words: [/(明るく|明るい|暗い)/],
     make: () => [{ kind: 'adjust', key: 'exposure', value: 30, source: 'ai' }, { kind: 'adjust', key: 'shadows', value: 22, source: 'ai' }],
+    summary: () => '写真全体を明るくします',
     lines: () => ['明るさ +30・影 +22'],
   },
   {
     intent: 'vivid', words: [/(鮮やか|色を濃|くっきり|はっきり)/],
     make: () => [{ kind: 'adjust', key: 'saturation', value: 26, source: 'ai' }, { kind: 'adjust', key: 'contrast', value: 14, source: 'ai' }],
+    summary: () => '色を少し鮮やかにします',
     lines: () => ['彩度 +26・コントラスト +14'],
   },
   {
     intent: 'mono', words: [/(白黒|モノクロ)/],
     make: () => [{ kind: 'filter', name: 'mono', amount: 1, source: 'ai' }],
-    lines: () => ['フィルタ「白黒」'],
+    summary: () => '白黒にします',
+    lines: () => ['フィルター「白黒」'],
   },
   {
     intent: 'film', words: [/(フィルム|昔|レトロ|懐かし)/],
     make: () => [{ kind: 'filter', name: 'film', amount: 0.85, source: 'ai' }],
-    lines: () => ['フィルタ「フィルム」85%'],
+    summary: () => 'フィルムで撮ったような色にします',
+    lines: () => ['フィルター「フィルム」85%'],
   },
 ];
 
 export const PROMPT_SUGGESTIONS = ['空を青く', '背景をぼかして', '通行人を消して', '水平を直して', '顔を明るく'];
 
 export function planFromText(text, photoId) {
-  const m = PHOTO_META[photoId] || PHOTO_META.beach_portrait;
+  const m = PHOTO_META[photoId] || GENERIC_META;
   const said = String(text || '').trim();
   if (!said) return { ok: false, reason: 'empty', message: 'したいことを入れてください', options: [] };
   const rule = RULES.find((r) => r.words.every((w) => w.test(said)));
@@ -236,11 +255,13 @@ export function planFromText(text, photoId) {
   return {
     ok: true, text: said, intent: rule.intent,
     steps: rule.make(m).map((s) => ({ ...s, by: said })),
+    summary: rule.summary ? rule.summary(m) : rule.lines(m)[0],
     lines: rule.lines(m),
     confidence: conf, where: '端末内で推定',
   };
 }
-export const CONFIDENCE_LABEL = { high: 'ほぼ確か', mid: 'たぶん', low: '自信なし' };
+// 確信度（§5.14）: 高い時は何も付けない。中・低は「確認してください」
+export const CONFIDENCE_LABEL = { high: '', mid: '確認してください', low: '確認してください' };
 /** 弱め・標準・強め */
 export const STRENGTHS = [{ key: 0.5, label: '弱め' }, { key: 1, label: '標準' }, { key: 1.5, label: '強め' }];
 export function applyStrength(step, k) {

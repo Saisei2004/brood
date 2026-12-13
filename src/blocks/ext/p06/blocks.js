@@ -223,15 +223,17 @@ claim('proc.aggregate', {
         const now = new Date(rt.now()).getFullYear();
         o.entries = !o.selected ? [] : rows.filter((r) => (r[field]?.name || '') === o.selected).map((r) => ({
           id: r.id, label: entryTitle(r) || '（本文なし）',
-          sub: [jDate(r.occurred_at, { year: new Date(r.occurred_at).getFullYear() !== now, week: new Date(r.occurred_at).getFullYear() === now }), hm(r.occurred_at), weatherText(r.weather), r.sample ? '見本' : ''].filter(Boolean).join('・'),
+          sub: [jDate(r.occurred_at, { year: new Date(r.occurred_at).getFullYear() !== now, week: new Date(r.occurred_at).getFullYear() === now }), hm(r.occurred_at), weatherText(r.weather)].filter(Boolean).join('・'),
         }));
         return;
       }
-      const days = new Set(rows.map((r) => String(r[field])));
+      // 続けた日数・記録した日は自分の記録だけで数える（見本は入れない。06-2）
+      const own = rows.filter((r) => !r.sample);
+      const days = new Set(own.map((r) => String(r[field])));
       let n = 0, t = rt.now();
       if (!days.has(dayKey(t))) t -= 86400000;
       while (days.has(dayKey(t))) { n++; t -= 86400000; }
-      o.value = n; o.days = days.size; o.total = rows.length; o.today = days.has(dayKey(rt.now()));
+      o.value = n; o.days = days.size; o.total = own.length; o.today = days.has(dayKey(rt.now()));
     };
     const sel = (id) => { o.selected = id ?? null; calc(); api.signal('select', { id: o.selected }); };
     return { update() { if (dirty) { dirty = false; calc(); } }, actions: { run: calc, select: (sc) => sel(sc?.row?.id === o.selected ? null : sc?.row?.id), clear: () => sel(null), pick: (sc) => sel(sc?.id ?? sc?.row?.id) } };

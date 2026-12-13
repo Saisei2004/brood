@@ -1,10 +1,10 @@
 // ペルソナ p03（運動記録 activity）の録画フィクスチャと、履歴の見本パックを作る。
 // tools/make-fixtures.mjs から make(out, root) で呼ぶ。単体でも node tools/fixtures/p03.mjs で動く。
 //
-// 録画 sample_run_5k（dodai-rec/1）: 街の種 7 の早緑川の遊歩道を 5km 走る。
+// 録画 sample_run_5k（dodai-rec/1）: 街の種 7 の早緑川の南岸の遊歩道から街の道を回る周回 5km を走る。
 //   - 最初の 12 秒は立ったまま GPS の精度が 65m → 5m に良くなる（準備中 → 良好）
-//   - 信号で 3 回止まり、最後に家の前で止まる（ラベル stop / go。喋ったラベルの代わり）
-//   - GPS が一瞬 110m 飛ぶ点が 1 つ（精度は 9m と嘘をつく）、橋の下で精度 40m 前後の点が 4 つ
+//   - 曲がり角の信号で 3 回止まり、最後に家の前で止まる（ラベル stop / go。喋ったラベルの代わり）
+//   - GPS が一瞬 110m 飛ぶ点が 1 つ（精度は 9m と嘘をつく）、高架の下で精度 40m 前後の点が 4 つ
 //   - 正解: ラベル course_m（走った道の長さ）・moving_s（動いていた秒数）
 // 話題（streams）:
 //   location  1Hz  {t, lat, lon, x, y, accuracy, speed, alt}   x・y は街の座標（m）、lat・lon は仮の原点から
@@ -33,23 +33,50 @@ function cut(pts, x0, x1) {
   return x0 <= x1 ? out : out.reverse();
 }
 
-/** 川沿いの周回（南岸を東へ → 学園通りの橋 → 北岸を西へ → 橋 → 南岸を西へ戻る）。長さが target になる出発点を探す */
-export function riverCourse(city, target = 5000) {
-  const paths = city.streets.filter((s) => s.cls === 'path').slice(0, 2);
-  const north = paths[0].points, south = paths[1].points;
-  const build = (xs) => {
-    const a = cut(south, xs, 855), b = cut(north, 855, -943), c = cut(south, -943, xs);
-    return { pts: [...a, ...b, ...c], stops: [] };
+/** 行き止まりの往復（道の途中を目標にした時の折り返し）を消す */
+function despur(p) {
+  let out = p.slice(), changed = true;
+  while (changed) {
+    changed = false;
+    const q = [out[0]];
+    for (let i = 1; i < out.length - 1; i++) {
+      const a = q[q.length - 1], b = out[i], c = out[i + 1];
+      const ux = b.x - a.x, uy = b.y - a.y, vx = c.x - b.x, vy = c.y - b.y, lu = Math.hypot(ux, uy), lv = Math.hypot(vx, vy);
+      if (lu < 0.5) { changed = true; continue; }
+      if (lv > 0.5 && (ux * vx + uy * vy) / (lu * lv) < -0.95) { changed = true; continue; }
+      q.push(b);
+    }
+    q.push(out.at(-1)); out = q;
+  }
+  return out;
+}
+
+/** 川沿いと街の道の周回（南岸の遊歩道を東へ → 道を南へ → 西へ → 出発点へ）。長さが target に一番近い東の端を探す。
+ *  曲がり角（index）を返し、信号はそこに置く */
+export function riverCourse(city, target = 5000, { xs = -700, dy = 420 } = {}) {
+  const south = city.streets.filter((s) => s.cls === 'path')[1].points;
+  const build = (xe) => {
+    const a = cut(south, xs, xe);
+    const A = a.at(-1), S = a[0];
+    const b = city.route(A, { x: xe, y: A.y + dy });
+    const c = city.route(b.at(-1), { x: xs, y: S.y + dy });
+    const d = city.route(c.at(-1), S);
+    const corners = [a.at(-1), b.at(-1), c.at(-1)];
+    return { pts: despur([...a, ...b, ...c, ...d]), corners };
   };
-  let lo = -2400, hi = -1000;
-  for (let i = 0; i < 40; i++) { const m = (lo + hi) / 2; if (len(build(m).pts) > target) lo = m; else hi = m; }
-  const xs = (lo + hi) / 2;
-  const course = build(xs).pts;
-  // 信号の位置（道の上の距離）: 橋の南詰め・北岸のいちょう通りの交差・橋の北詰め
+  let best = null;
+  for (let xe = xs + 600; xe < xs + 2600; xe += 10) { const L = len(build(xe).pts); if (!best || Math.abs(L - target) < Math.abs(best[1] - target)) best = [xe, L]; }
+  const { pts: course, corners } = build(best[0]);
   const cum = [0]; for (let i = 1; i < course.length; i++) cum.push(cum[i - 1] + Math.hypot(course[i].x - course[i - 1].x, course[i].y - course[i - 1].y));
-  const sAtX = (x, from) => { for (let i = from; i < course.length; i++) if (Math.abs(course[i].x - x) < 25) return { s: cum[i], i }; return null; };
-  const s1 = sAtX(855, 0), s2 = sAtX(-184, s1.i + 3), s3 = sAtX(-943, s2.i + 3);
-  return { pts: course, cum, length: cum.at(-1), lights: [s1.s - 6, s2.s, s3.s - 4] };
+  // 信号: 3 つの曲がり角（角に一番近い道の上の点。順に後ろへ探す）
+  const lights = [];
+  let from = 0;
+  for (const k of corners) {
+    let bi = from, bd = Infinity;
+    for (let i = from; i < course.length; i++) { const d = Math.hypot(course[i].x - k.x, course[i].y - k.y); if (d < bd) { bd = d; bi = i; } }
+    lights.push(cum[bi] - 5); from = bi + 1;
+  }
+  return { pts: course, cum, length: cum.at(-1), lights };
 }
 
 function posAt(course, s) {

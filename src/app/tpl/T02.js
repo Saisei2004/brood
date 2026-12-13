@@ -110,10 +110,13 @@ defineTemplate('T02', (view, sd, c, o) => {
     lastKey = key; lastDraw = now;
     // 案内板の裏や時計の上に掛かるピンは描かない（頭が切れて見えるため）
     const minY = heroes.length ? topInset() + 40 : SAFE_TOP + 30;
-    const P2 = P.filter((p) => (p.selected && !heroes.length) || city.project(opts(), p).y >= minY);
+    const P1 = P.filter((p) => (p.selected && !heroes.length) || city.project(opts(), p).y >= minY);
+    // ピンの名前がぶつかる時は優先度の低い方を隠し、44pt 以内に 3 つ以上集まったら数の丸にまとめる（押すと広げる）
+    const { pins: P2, clusters } = declutter(P1, user);
     const o2 = opts({ pins: P2.map((p) => ({ x: p.x, y: p.y, id: p.id, label: p.label, selected: p.selected })), route: sel ? sel.points : null, user: user || undefined,
       padding: { top: topInset(), bottom: H - (variant === 'sheet' ? S.sheetTop : H - 100) } });
     let s = city.renderSVG(o2);
+    if (clusters.length) s = s.replace(/<\/svg>$/, clusters.map((k, i) => `<g class="map-pin t02-cluster" data-id="cl:${i}" transform="translate(${k.sx.toFixed(1)} ${k.sy.toFixed(1)})"><circle r="17" class="t02-cl"/><text dy="0.36em" text-anchor="middle" class="t02-cl-n">${k.members.length}</text></g>`).join('') + '</svg>');
     // 選んでいない候補の線（薄く）と円は、経路の線の下に差し込む
     const extra = [];
     const dOf = (pts) => pts.map((p, i) => { const q = city.project(o2, p); return `${i ? 'L' : 'M'}${q.x.toFixed(1)} ${q.y.toFixed(1)}`; }).join('');
@@ -122,7 +125,7 @@ defineTemplate('T02', (view, sd, c, o) => {
     if (extra.length) s = s.includes('<g class="map-route">') ? s.replace('<g class="map-route">', extra.join('') + '<g class="map-route">') : s.replace(/<g class="map-user"|<g class="map-pin|<\/svg>$/, (m) => extra.join('') + m);
     canvas.style.transform = '';
     canvas.innerHTML = s;
-    drawn = { pins: P };
+    drawn = { pins: P, clusters };
     compass.style.display = Math.abs(S.rot) > 0.5 ? '' : 'none';
     locBtn.classList.toggle('on', S.follow !== 'none' && !S.free);
   }
@@ -152,6 +155,11 @@ defineTemplate('T02', (view, sd, c, o) => {
     }
     if (e.type === 'pointercancel') return;
     const g = (p.target.closest ? p.target : p.target.parentElement)?.closest?.('.map-pin');
+    if (g && g.dataset.id?.startsWith('cl:')) {
+      const k = drawn.clusters?.[Number(g.dataset.id.slice(3))];
+      if (k) { const save = sheetState.want; sheetState.want = sheetState.detent; fit(k.members); sheetState.want = save; S.free = S.follow !== 'none'; draw(true); }
+      return;
+    }
     if (g) {
       const pin = drawn.pins.find((q) => q.id === g.dataset.id);
       if (pin) {
@@ -195,6 +203,44 @@ defineTemplate('T02', (view, sd, c, o) => {
     return (Math.atan2(q.x - u.x, -(q.y - u.y)) * 180) / Math.PI;
   }
   function easeAngle(a, b) { let d = b - a; while (d > 180) d -= 360; while (d < -180) d += 360; return Math.abs(d) < 0.5 ? b : a + d * 0.2; }
+  /** ピンの整理（純正の地図と同じ作法）: 選んだピン・先に並ぶピンを優先して名前を置き、ぶつかる名前は隠す。
+   *  選んでいないピンが 44pt 以内に 3 つ以上集まったら数の丸。現在地とほぼ同じ所のピンは 12pt 上へずらす */
+  function declutter(list, user) {
+    const o = opts();
+    const items = list.map((p, i) => ({ p, i, q: city.project(o, p) })).sort((a, b) => (b.p.selected ? 1 : 0) - (a.p.selected ? 1 : 0) || a.i - b.i);
+    const used = new Set(), clusters = [];
+    for (const a of items) {
+      if (used.has(a) || a.p.selected) continue;
+      const near = items.filter((b) => !used.has(b) && !b.p.selected && Math.hypot(b.q.x - a.q.x, b.q.y - a.q.y) <= 44);
+      if (near.length >= 3) {
+        for (const b of near) used.add(b);
+        const sx = near.reduce((v, b) => v + b.q.x, 0) / near.length, sy = near.reduce((v, b) => v + b.q.y, 0) / near.length;
+        clusters.push({ sx, sy, members: near.map((b) => b.p) });
+      }
+    }
+    const boxes = [];
+    const hit = (r) => boxes.some((q) => r[0] < q[2] && r[2] > q[0] && r[1] < q[3] && r[3] > q[1]);
+    const out = [];
+    const uq = user ? city.project(o, user) : null;
+    for (const a of items) {
+      if (used.has(a)) continue;
+      let { x, y } = a.p, sy = a.q.y;
+      if (uq && Math.hypot(a.q.x - uq.x, a.q.y - uq.y) < 16) { const w = city.unproject(o, { x: a.q.x, y: a.q.y - 12 }); x = w.x; y = w.y; sy -= 12; }
+      const k = a.p.selected ? 1.3 : 1;
+      boxes.push([a.q.x - 14 * k, sy - 37 * k, a.q.x + 14 * k, sy]);
+      out.push({ ...a.p, x, y, _sx: a.q.x, _sy: sy });
+    }
+    for (const k of clusters) boxes.push([k.sx - 18, k.sy - 18, k.sx + 18, k.sy + 18]);
+    // 名前（ピンの下 6〜20pt）。ぶつかれば出さない（押すと詳細で読める）
+    for (const p of out) {
+      if (!p.label) continue;
+      const tw = [...p.label].reduce((v, ch) => v + (/[ -~]/.test(ch) ? 7 : 12), 0) * (p.selected ? 1.08 : 1);
+      const r = [p._sx - tw / 2 - 2, p._sy + 5, p._sx + tw / 2 + 2, p._sy + 21];
+      if (!p.selected && (hit(r) || r[0] < 2 || r[2] > W - 2)) { p.label = ''; continue; }
+      boxes.push(r);
+    }
+    return { pins: out, clusters };
+  }
   /** 点の列が見える範囲（上の余白〜シートの上）に収まるように */
   const fit = (pts) => {
     if (!pts.length) return;
@@ -332,9 +378,15 @@ defineTemplate('T02', (view, sd, c, o) => {
       case 'ui.button_row': elx = buttonRow(it); break;
       case 'ui.choice': elx = choiceItem(it); break;
       case 'ui.photo_grid': elx = photoStrip(it); break;
-      case 'ui.text': elx = textItem(it); break;
+      case 'ui.text': {
+        // 0 件の文と、その次の手のボタン（「広い範囲で探す」）は 1 つの空の状態にまとめる
+        const core = String(it.when || '').replace(/^\$\{|\}$/g, '').trim();
+        const act = next && next.type === 'ui.button' && c.val(next.role) !== 'primary' && core && String(next.when || '').includes(core) ? next : null;
+        elx = textItem(it, act); if (act) i++;
+        break;
+      }
       case 'ui.metric': {
-        const end = next && next.type === 'ui.button' && next.role === 'destructive' && next.when === it.when ? next : null;
+        const end = next && next.type === 'ui.button' && next.when === it.when ? next : null;
         elx = metricRow(it, end); if (end) i++;
         break;
       }
@@ -469,25 +521,31 @@ defineTemplate('T02', (view, sd, c, o) => {
     const field = h('div', { class: 'search t02-field', role: 'search' }, sym('magnifyingglass'), input, mic);
     const cancel = h('button', { class: 't02-cancel' }, 'キャンセル');
     const row = h('div', { class: 't02-search' }, field, cancel);
+    // 声で探している間の帯（聞いています［やめる］）。聞き取った言葉は欄に入る
+    const stop = h('button', { class: 't02-listen-stop' }, 'やめる');
+    const band = h('div', { class: 't02-listen', role: 'status', 'aria-live': 'polite' }, h('span', { class: 'l-wave', 'aria-hidden': 'true' }, h('i'), h('i'), h('i'), h('i')), h('span', { class: 'l-text' }, '聞いています'), stop);
+    const wrap = h('div', { class: 't02-search-wrap' }, row, band);
     let t = null, listening = false;
+    const setListen = (on) => { listening = on; row.classList.toggle('listening', on); wrap.classList.toggle('listening', on); input.placeholder = on ? '聞いています…' : c.val(it.placeholder) || '検索'; };
+    pressable(stop, () => setListen(false));
     const send = (v) => c.act(it, null, 'change', v);
     input.addEventListener('input', () => { clearTimeout(t); t = setTimeout(() => send(input.value.trim()), 250); });
     input.addEventListener('focus', () => { searchOpen = true; row.classList.add('open'); });
     input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { clearTimeout(t); send(input.value.trim()); input.blur(); searchOpen = false; } });
     pressable(field, () => { searchOpen = true; row.classList.add('open'); input.focus(); }); field.classList.remove('pressable');
     pressable(cancel, () => {
-      input.value = ''; send(''); input.blur(); searchOpen = false; listening = false; row.classList.remove('open', 'listening');
+      input.value = ''; send(''); input.blur(); searchOpen = false; setListen(false); row.classList.remove('open');
       const cat = rest.find((x) => x.type === 'ui.choice' && x.mode === 'chips');
       if (cat?.id && rt.ui[cat.id]?.value) c.act(cat, null, 'change', '');
       sheetState.sig = '';
     });
-    if (mic) pressable(mic, () => { listening = !listening; searchOpen = true; row.classList.toggle('listening', listening); row.classList.add('open'); input.placeholder = listening ? '聞いています…' : c.val(it.placeholder) || '検索'; });
+    if (mic) pressable(mic, () => { setListen(!listening); searchOpen = true; row.classList.add('open'); });
     // 声（模擬の say）: 検索欄を開いている時だけ受ける
     const off = rt.on('sim.speech', (p) => {
       if (!row.isConnected) { off(); return; }
       if (!searchOpen && !listening) return;
       input.value = String(p?.text || '').replace(/[。．]$/, '');
-      listening = false; row.classList.remove('listening'); input.placeholder = c.val(it.placeholder) || '検索';
+      setListen(false);
       send(input.value.trim()); searchOpen = false; input.blur(); sheetState.sig = '';
     });
     // 部品の側で決まった言葉（チップを押した時など）を欄に映す
@@ -497,7 +555,7 @@ defineTemplate('T02', (view, sd, c, o) => {
       if (document.activeElement !== input && typeof q === 'string' && input.value !== q) input.value = q;
       row.classList.toggle('open', searchOpen || !!input.value);
     });
-    return row;
+    return wrap;
   }
 
   function rowsFor(it) {
@@ -506,6 +564,7 @@ defineTemplate('T02', (view, sd, c, o) => {
   }
   function listItem(it) {
     const box = h('div', { class: `t02-list t02-list-${it.style || 'plain'}` });
+    const startBtn = it.style === 'cards' ? rest.find((b) => b.type === 'ui.button' && c.val(b.role) === 'primary' && b.icon !== 'xmark') : null;
     let sig = null;
     const draw = (force) => {
       const rows = rowsFor(it);
@@ -518,10 +577,10 @@ defineTemplate('T02', (view, sd, c, o) => {
         const v = (k, d) => (R[k] != null ? c.val(R[k], sc) : d);
         const tap = it.tap ? () => c.act(it, { row: r }) : null;
         if (it.style === 'grid') return tile(v('title', r.name), v('subtitle', ''), v('thumb', 'mappin'), tap);
-        if (it.style === 'cards') return compareRow(r, v('title', r.title), v('subtitle', ''), v('trailing', ''), (R.badges || []).map((b) => c.val(b, sc)).flat(), tap);
+        if (it.style === 'cards') return compareRow(r, v('title', r.title), v('subtitle', ''), v('trailing', ''), (R.badges || []).map((b) => c.val(b, sc)).flat(), tap, startBtn);
         return plainRow(v('title', r.name ?? r.title ?? ''), v('subtitle', ''), v('thumb', null), tap, it.style === 'compact');
       });
-      const inner = it.style === 'grid' ? h('div', { class: 't02-tiles' }, kids) : it.style === 'cards' ? h('div', { class: 't02-cards', role: 'list' }, kids) : h('div', { class: 'inset', role: 'list' }, kids);
+      const inner = it.style === 'grid' ? h('div', { class: 't02-tiles' }, kids) : it.style === 'cards' ? h('div', { class: 'inset t02-cards', role: 'list' }, kids) : h('div', { class: 'inset', role: 'list' }, kids);
       box.replaceChildren(title ? h('h2', { class: 't02-h' }, title) : '', rows.length ? inner : it.empty ? h('p', { class: 't02-note' }, String(c.val(it.empty))) : '');
       box.style.display = rows.length || it.empty ? '' : 'none';
     };
@@ -544,15 +603,23 @@ defineTemplate('T02', (view, sd, c, o) => {
     if (tap) pressable(r, tap);
     return r;
   }
-  function compareRow(r, title, sub, trailing, badges, tap) {
+  function compareRow(r, title, sub, trailing, badges, tap, go) {
     const chain = h('span', { class: 'c-chain' });
     badges.filter(Boolean).forEach((b, i) => {
       if (i) chain.append(h('span', { class: 'c-sep', 'aria-hidden': 'true' }, sym('chevron.right')));
       chain.append(typeof b === 'object' ? h('span', { class: 'c-leg' }, sym(b.icon || 'circle'), h('span', { class: 'num' }, b.text ?? '')) : h('span', { class: 'c-leg' }, String(b)));
     });
-    const el2 = h(tap ? 'button' : 'div', { class: `t02-cmp ${r.selected ? 'on' : ''}`, role: 'listitem', 'aria-pressed': tap ? String(!!r.selected) : null, 'aria-label': [title, sub, trailing].filter(Boolean).join('、') },
+    const main = h('span', { class: 'c-main' },
       h('span', { class: 'c-top' }, h('span', { class: 'c-title num' }, title ?? ''), trailing ? h('span', { class: 'c-note' }, trailing) : null),
-      sub ? h('span', { class: 'c-sub num' }, sub) : null, badges.length ? chain : null);
+      sub ? h('span', { class: 'c-sub num' }, sub) : null, badges.filter(Boolean).length ? chain : null);
+    const el2 = h(tap ? 'div' : 'div', { class: `row t02-cmp ${r.selected ? 'on' : ''}`, role: 'listitem', 'aria-selected': tap ? String(!!r.selected) : null, 'aria-label': [title, sub, trailing].filter(Boolean).join('、') }, main);
+    // 選んでいる候補の中にも「出発」（押せる所を候補のすぐ横に）
+    if (r.selected && go && (go.when == null || c.test(go.when))) {
+      const b = h('button', { class: 't02-cmp-go', 'aria-label': `${title}の道で${c.val(go.label) || '出発'}` }, String(c.val(go.label) || '出発'));
+      b.addEventListener('pointerdown', (e) => e.stopPropagation());
+      pressable(b, () => c.act(go));
+      el2.append(b);
+    }
     if (tap) pressable(el2, tap);
     return el2;
   }
@@ -624,6 +691,7 @@ defineTemplate('T02', (view, sd, c, o) => {
       const arr = Array.isArray(v) ? v : [];
       const s = JSON.stringify(arr) + view.theme;
       if (s === sig) return; sig = s;
+      box.classList.toggle('is-empty', !arr.some((p) => p.url || p.kind === 'map'));
       box.replaceChildren(...arr.map((p) => {
         if (p.kind === 'map') {
           const t = h('div', { class: 't02-photo', role: 'listitem', 'aria-label': p.label || '地図' });
@@ -632,16 +700,25 @@ defineTemplate('T02', (view, sd, c, o) => {
           return t;
         }
         if (p.kind === 'add') { const b = h('button', { class: 't02-photo add', 'aria-label': p.label || '写真を追加' }, sym('plus'), h('span', {}, p.label || '写真を追加')); pressable(b, () => c.act(it)); return b; }
-        return h('div', { class: 't02-photo', role: 'listitem' }, p.url ? h('img', { src: p.url, alt: p.label || '' }) : '');
+        return h('div', { class: 't02-photo', role: 'listitem' }, p.url ? h('img', { src: p.url, alt: p.label || '', loading: 'lazy', decoding: 'async' }) : '');
       }));
     };
     up(); c.live(() => { if (box.parentElement?.style.display !== 'none') up(); });
     return box;
   }
-  function textItem(it) {
-    const p = h('p', { class: 't02-note' });
-    liveText(p, it.text);
-    return h('div', { class: 't02-empty' }, sym('magnifyingglass'), p);
+  /** 0 件（土台の空の状態 §13.5 と同じ形: 中央の記号＋見出し＋説明＋次の手） */
+  function textItem(it, act) {
+    const box = h('div', { class: 't02-empty' });
+    let sig = null;
+    const up = () => {
+      const title = it.title ? String(c.val(it.title) ?? '') : '', body = String(c.val(it.text) ?? '');
+      const showAct = act ? act.when == null || c.test(act.when) : false;
+      const k = `${title}|${body}|${showAct}`;
+      if (k === sig) return; sig = k;
+      box.replaceChildren(emptyState({ iconName: 'magnifyingglass', title: title || body, body: title ? body : null, action: showAct ? { label: String(c.val(act.label) ?? ''), onTap: () => c.act(act) } : null }));
+    };
+    up(); c.live(up);
+    return box;
   }
   function metricRow(it, endBtn) {
     const items = Array.isArray(it.items) ? it.items : [{ value: it.value, label: it.label }];
@@ -652,7 +729,8 @@ defineTemplate('T02', (view, sd, c, o) => {
       box.append(h('div', { class: 't02-m' }, v, l));
     }
     if (endBtn) {
-      const b = h('button', { class: 'btn destructive t02-end' }, h('span', { class: 'label' }, String(c.val(endBtn.label) ?? '終了')));
+      const role = c.val(endBtn.role) || 'secondary';
+      const b = h('button', { class: `btn ${role === 'destructive' ? 'destructive' : 'secondary'} t02-end` }, h('span', { class: 'label' }, String(c.val(endBtn.label) ?? '終了')));
       pressable(b, () => c.act(endBtn));
       box.append(place(endBtn, b));
     }

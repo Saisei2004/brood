@@ -61,7 +61,19 @@ export function makeWrongTurn() {
   const guided = plan[0];
   // 案内の道から 30m 以上離れる候補（2 本目以降で最初の物）
   const gc = cumulative(guided.points);
-  const alt = plan.slice(1).find((c) => c.points.some((p) => projectOn(guided.points, gc, p).off > 60)) || plan.at(-1);
+  let alt = plan.slice(1).find((c) => c.points.some((p) => projectOn(guided.points, gc, p).off > 60));
+  if (!alt) {
+    // 別の候補が無い時（近い所は 1 本だけ）: 道の途中から横へ 1 区画それる寄り道を作る
+    const mid = guided.points[Math.floor(guided.points.length / 2)], a = guided.points[0], b = guided.points.at(-1);
+    const L = Math.hypot(b.x - a.x, b.y - a.y) || 1, nx = -(b.y - a.y) / L, ny = (b.x - a.x) / L;
+    for (const k of [150, -150, 220, -220, 300, -300]) {
+      const via = { x: mid.x + nx * k, y: mid.y + ny * k };
+      const r1 = W.route(START, via), r2 = r1 && W.route(r1.points.at(-1), HOME);
+      if (!r1 || !r2) continue;
+      const pts = [...r1.points, ...r2.points.slice(1)];
+      if (pts.some((p) => projectOn(guided.points, gc, p).off > 60)) { alt = { points: pts }; break; }
+    }
+  }
   const { samples, length } = walkTruth(alt.points);
   const off = samples.find((s) => projectOn(guided.points, gc, s).off > 30);
   const arrive = samples.find((s) => s.along >= length - 10);

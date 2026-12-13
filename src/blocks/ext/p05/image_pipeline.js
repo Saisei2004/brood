@@ -5,7 +5,7 @@
 // 動作（call:photo.<名前>）: open, instruct（ev.text）, accept, reject, undo, redo, auto, export, close
 // 録画の再生: 'edit' の流れの {t, op, ...} を順に行う（Node の試験と ?rec= の時だけ）。
 import { registerBlock } from '../../../core/registry.js';
-import { compose, planFromText, applyStrength, stepName, PHOTO_META, sliderValue } from './recipe.js';
+import { compose, planFromText, applyStrength, stepName, PHOTO_META, GENERIC_META, sliderValue } from './recipe.js';
 
 const MAX_UNDO = 50;
 
@@ -17,7 +17,7 @@ registerBlock('proc.image_pipeline', {
     const S = {
       project: null, steps: [], past: [], future: [], draft: null,
       plan: null, strength: 1, compare: false,
-      ui: { tool: 'adjust', key: 'exposure', filter: null, region: 'sky', panel: null },
+      ui: { tool: 'adjust', key: 'exposure', filter: null, region: null, panel: null },
       rev: 0, exported: 0,
     };
     const listeners = new Set();
@@ -60,7 +60,7 @@ registerBlock('proc.image_pipeline', {
     const A = {
       get state() { return S; },
       subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn); },
-      meta() { return PHOTO_META[S.project?.photo] || null; },
+      meta() { return S.project ? (PHOTO_META[S.project.photo] || GENERIC_META) : null; },
       /** 描画の状態（下書き・計画の案を含む） */
       composed() {
         const extra = [];
@@ -74,7 +74,7 @@ registerBlock('proc.image_pipeline', {
         S.project = { photo, rowId: row?.id || null };
         S.steps = resume && Array.isArray(row?.recipe) ? row.recipe : [];
         S.past = []; S.future = []; S.draft = null; S.plan = null; S.compare = false;
-        S.ui.tool = 'adjust'; S.ui.panel = null;
+        S.ui.tool = 'adjust'; S.ui.panel = null; S.ui.region = null;
         if (!row && tbl('projects')) { const r = rt.db.insert('projects', { photo, title: '', recipe: [], active: 0, edited_at: api.wall() }); S.project.rowId = r.id; }
         api.signal('opened', { photo });
         publish();

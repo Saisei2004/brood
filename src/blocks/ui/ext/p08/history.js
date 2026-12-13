@@ -58,7 +58,7 @@ defineTemplate('T01', (view, sd, c, o) => {
     if (mapItem && rt.settings.history_map && rows.length) content.append(historyMap(rows));
     if (!rows.length) {
       content.append(q ? emptyState({ iconName: 'magnifyingglass', title: `「${q}」に合う曲はありません`, body: '曲名・歌手・場所の名前で探せます' })
-        : emptyState({ iconName: 'music.note', title: songList.empty || '見つけた曲がここに並びます', body: '「聴く」で曲を当てると、場所と時刻つきで残ります' }));
+        : emptyState({ iconName: 'music.note', title: songList.empty || '見つけた曲がここに並びます', body: '「聞く」で曲を当てると、場所と時刻つきで残ります' }));
       return;
     }
     for (const [key, group] of byDay(rows, 'matched_at')) {
@@ -67,7 +67,7 @@ defineTemplate('T01', (view, sd, c, o) => {
       content.append(section(box, { header: dayHeader(group[0].matched_at) }));
       void key;
     }
-    content.append(h('p', { class: 'section-f p08-h-foot' }, '自宅で聴いた曲は、正確な位置の代わりに「自宅」と残します。'));
+    content.append(h('p', { class: 'section-f p08-h-foot' }, '自宅で聞いた曲は、正確な位置の代わりに「自宅」と残します。'));
   }
 
   function songRow(r) {
@@ -106,7 +106,7 @@ defineTemplate('T01', (view, sd, c, o) => {
 
   function drawSounds() {
     const rows = runQuery(c, soundList.source) || [];
-    if (!rows.length) { content.append(emptyState({ iconName: 'ear', title: soundList.empty || '聞き分けた音がここに並びます', body: '「周りの音」で見守りを始めると、知らせた音と、しきい値に届かなかった音が残ります' })); return; }
+    if (!rows.length) { content.append(emptyState({ iconName: 'ear', title: soundList.empty || '聞き分けた音がここに並びます', body: '「周りの音」で見守りを始めると、知らせた音と、知らせるほどではなかった音が残ります' })); return; }
     // 日ごとの棒（知らせる音の確定だけ。7 日）
     if (chartItem) {
       const conf = rows.filter((r) => r.status === 'confirmed');
@@ -118,7 +118,7 @@ defineTemplate('T01', (view, sd, c, o) => {
         const day = conf.filter((r) => r.started_at >= d0 && r.started_at < d1);
         data.push({ label: i === 0 ? '今日' : `${new Date(d0).getDate()}日`, ys: labels.map((n) => day.filter((r) => r.name === n).length) });
       }
-      if (labels.length) content.append(section(h('div', { class: 'chart-card' }, chart({ kind: 'stacked_bar', data, series: labels.map((n) => ({ name: n })), unit: '回', height: 150, title: '確定した音（7 日）', highlight: 'latest' })), { cls: 'p08-h-chart' }));
+      if (labels.length) content.append(section(h('div', { class: 'chart-card' }, chart({ kind: 'stacked_bar', data, series: labels.map((n) => ({ name: n })), unit: '回', height: 150, title: '聞き分けた音（7日）', highlight: 'latest' })), { cls: 'p08-h-chart' }));
     }
     for (const [, group] of byDay(rows, 'started_at')) {
       const box = h('div', { class: 'inset', role: 'list' });
@@ -148,24 +148,45 @@ function byDay(rows, col) {
 }
 
 /** 周りの音の 1 行（履歴と「周りの音」で共通） */
+/** 音の行の名前。知らせるほど確かでなかった音は「〇〇かもしれない音」（「?」や数字は出さない） */
+export function soundTitle(r) { return r.status === 'candidate' ? `${String(r.name).replace(/の音$/, '')}かもしれない音` : r.name; }
 export function soundRow(view, c, r, { onTap } = {}) {
-  const st = r.status === 'candidate' ? { t: '未確定', cls: 'cand' } : r.status === 'rejected' ? { t: '違う音', cls: 'rej' } : r.notified ? { t: '知らせた', cls: 'fired' } : { t: '記録だけ', cls: 'log' };
-  const name = r.status === 'candidate' ? `${r.name}?` : r.name;
-  const el = h('button', { class: `row p08-s-row ${st.cls}`, role: 'listitem', 'aria-label': `${name}、信頼度 ${r.conf}、${st.t}、${hm(r.started_at)}` },
+  const st = r.status === 'candidate' ? { t: '知らせていない', cls: 'cand' } : r.status === 'rejected' ? { t: '違う音', cls: 'rej' } : r.notified ? { t: '知らせた', cls: 'fired' } : { t: '記録だけ', cls: 'log' };
+  const name = soundTitle(r);
+  const el = h('button', { class: `row p08-s-row ${st.cls}`, role: 'listitem', 'aria-label': `${name}、${st.t}、${hm(r.started_at)}` },
     h('span', { class: 'lead sym p08-s-ic' }, icon(SOUND_ICON[r.label] || (String(r.label).startsWith('custom_') ? 'waveform' : 'waveform'))),
-    h('span', { class: 'main' }, h('span', { class: 'title' }, name), h('span', { class: 'subtitle' }, `${hm(r.started_at)}・信頼度 ${Number(r.conf).toFixed(2)}`)),
-    h('span', { class: `p08-chip ${st.cls}` }, st.t));
-  if (onTap) pressable(el, onTap, { longPress: onTap });
-  else pressable(el, (e) => soundMenu(view, c, r, e), { longPress: (e) => soundMenu(view, c, r, e) });
+    h('span', { class: 'main' }, h('span', { class: 'title' }, name), h('span', { class: 'subtitle num' }, hm(r.started_at))),
+    st.cls === 'cand' ? null : h('span', { class: `p08-chip ${st.cls}` }, st.t));
+  if (onTap) pressable(el, (e) => onTap(e, el), { longPress: (e) => onTap(e, el) });
+  else pressable(el, (e) => soundMenu(view, c, r, e, el), { longPress: (e) => soundMenu(view, c, r, e, el) });
   return el;
 }
-export function soundMenu(view, c, r, e) {
+export function soundMenu(view, c, r, e, rowEl) {
   const rt = view.rt, host = view.overlay, hr = host.getBoundingClientRect(), k = hr.width / 402 || 1;
-  const x = e?.clientX != null ? (e.clientX - hr.left) / k : 200, y = e?.clientY != null ? (e.clientY - hr.top) / k : 400;
+  const x = e?.clientX != null ? (e.clientX - hr.left) / k : 200;
+  let y = e?.clientY != null ? (e.clientY - hr.top) / k : 400;
+  // 下にタブバーがあって入らない時は、行の上側に開く（ガラスの上にガラスを重ねない）
+  const lift = rowEl?.isConnected ? rowEl : null;
+  if (lift) { const sr = lift.closest('.scroll')?.getBoundingClientRect(), r0 = lift.getBoundingClientRect(); if (sr && (r0.bottom > sr.bottom - 120 * k || r0.top < sr.top + 100 * k)) lift.scrollIntoView({ block: 'center', behavior: 'instant' }); }
+  if (lift) { const rb = lift.getBoundingClientRect(); const bottom = (rb.bottom - hr.top) / k; y = bottom + 4; if (bottom + 150 > host.clientHeight - 100) y = host.clientHeight; }
   const items = [];
   if (r.status !== 'rejected') items.push({ label: '違う音だった', icon: 'xmark.circle', onTap: () => { rt.db.update('sound_events', r.id, { status: 'rejected', feedback: 'false_positive' }); rt.effect({ type: 'toast', text: '違う音として記録しました' }); } });
   if (!String(r.label).startsWith('custom_')) items.push({ label: 'この音を覚えさせる', icon: 'plus', onTap: () => { rt.ui.p08_teach = { step: 0, from: r.label, name: r.label === 'door_bell' ? 'うちのチャイム' : `うちの${r.name}` }; rt.navigate('teach'); } });
-  openMenu(host, { x, y, head: `${r.name}・${hm(r.started_at)}`, items, align: x > 200 ? 'right' : 'left' });
+  const m = openMenu(host, { x, y, head: `${soundTitle(r)}・${hm(r.started_at)}`, items, align: x > 200 ? 'right' : 'left' });
+  // 持ち上げた行に重ねない: 行の下に入ればその下、入らなければ（タブバーにかかるなら）行の上に置く
+  // （高さは描き終えてから測る。開いた直後は中身の高さがまだ出ていない）
+  const place = () => {
+    if (!lift || !m?.el?.isConnected) return;
+    const rb = lift.getBoundingClientRect(), top = (rb.top - hr.top) / k, bottom = (rb.bottom - hr.top) / k;
+    const mh = Math.max(m.el.offsetHeight, m.el.scrollHeight, 1), H = host.clientHeight, tabTop = H - 110;
+    const want = bottom + 8 + mh <= tabTop ? bottom + 8 : top - 8 - mh;
+    m.el.style.top = `${Math.max(60, want)}px`;
+    m.el.style.setProperty('--my', `${(want < top ? mh : 0)}px`);
+  };
+  // 行が動いている間（スクロールの途中）も追う。0.8 秒で止める
+  const t0 = performance.now();
+  const follow = () => { place(); if (performance.now() - t0 < 800 && m?.el?.isConnected) requestAnimationFrame(follow); };
+  follow(); setTimeout(place, 300); setTimeout(place, 700);
 }
 
 /** 左へ払うと「削除」が出る行 */

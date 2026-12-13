@@ -212,44 +212,59 @@ function buildGraph(city) {
     if (mode === 'cycle') return e.len / SPEED.cycle;
     return (e.len / SPEED.walk) * (e.cls === 'major' ? 1.06 : e.cls === 'path' ? 0.96 : 1);
   };
-  /** 最短（penalty: 辺ごとの倍率の Map） */
+  // 曲がる時の手間（秒）。人も車も、同じ長さなら曲がる回数の少ない道を選ぶ。これが無いと格子の街で階段状の道になる
+  const TURN = { walk: 9, cycle: 10, car: 16 };
+  const headOf = (i, dir) => { const e = E[i]; const ax = dir ? X[e.b] : X[e.a], ay = dir ? Y[e.b] : Y[e.a], bx = dir ? X[e.a] : X[e.b], by = dir ? Y[e.a] : Y[e.b]; return Math.atan2(by - ay, bx - ax); };
+  const turnCost = (hin, hout, mode, v) => {
+    let d = Math.abs(hout - hin); if (d > Math.PI) d = 2 * Math.PI - d;
+    const deg = (d * 180) / Math.PI;
+    if (deg < 30) return 0;                       // ほぼまっすぐ（道の折れ・斜めの分かれ）
+    const t = TURN[mode] || TURN.walk;
+    const cross = adj[v].length >= 4 ? 1 : 0.6;   // 十字路は信号・横断の分だけ重い
+    return deg > 150 ? t * 4 : t * cross * (deg < 60 ? 0.5 : 1);
+  };
+  /** 最短（penalty: 辺ごとの倍率の Map）。状態は「どの辺をどちら向きに通って来たか」（曲がりの手間を数えるため） */
   function shortest(from, to, mode = 'walk', penalty = null) {
     const A = snap(from, mode), B = snap(to, mode);
     if (!A || !B) return null;
-    const N = X.length;
-    const D = new Float64Array(N).fill(Infinity), prev = new Int32Array(N).fill(-1), prevE = new Int32Array(N).fill(-1);
+    if (A.e === B.e) return { pts: [{ x: A.x, y: A.y }, { x: B.x, y: B.y }], edges: [A.e], from: A, to: B };
+    const NS = E.length * 2;                       // 状態 s = 2*辺 + 向き（0: a→b で b に着いた、1: b→a で a に着いた）
+    const D = new Float64Array(NS).fill(Infinity), prev = new Int32Array(NS).fill(-1);
     const w = (i) => cost(E[i], mode) * (penalty?.get(i) || 1);
     const heap = [];
     const push = (v, d) => { heap.push([d, v]); let i = heap.length - 1; while (i > 0) { const p = (i - 1) >> 1; if (heap[p][0] <= heap[i][0]) break; [heap[p], heap[i]] = [heap[i], heap[p]]; i = p; } };
     const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let i = 0; for (;;) { const l = 2 * i + 1, r = l + 1; let m = i; if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (r < heap.length && heap[r][0] < heap[m][0]) m = r; if (m === i) break; [heap[m], heap[i]] = [heap[i], heap[m]]; i = m; } } return top; };
-    const ea = E[A.e], eb = E[B.e];
-    if (A.e === B.e) {
-      return { pts: [{ x: A.x, y: A.y }, { x: B.x, y: B.y }], edges: [A.e], from: A, to: B };
-    }
-    D[ea.a] = A.t * w(A.e); D[ea.b] = (1 - A.t) * w(A.e);
-    push(ea.a, D[ea.a]); push(ea.b, D[ea.b]);
+    const endNode = (s) => (s & 1 ? E[s >> 1].a : E[s >> 1].b);
+    const sA0 = A.e * 2, sA1 = A.e * 2 + 1;       // 始めの辺を b へ／a へ
+    D[sA0] = (1 - A.t) * w(A.e); D[sA1] = A.t * w(A.e);
+    push(sA0, D[sA0]); push(sA1, D[sA1]);
+    const eb = E[B.e];
     const endA = B.t * w(B.e), endB = (1 - B.t) * w(B.e);
-    let best = Infinity, bestEnd = -1;
+    const finHead = (fromA) => headOf(B.e, fromA ? 0 : 1);
+    let best = Infinity, bestS = -1;
     while (heap.length) {
-      const [d, v] = pop();
-      if (d > D[v]) continue;
+      const [d, s] = pop();
+      if (d > D[s]) continue;
       if (d >= best) break;
-      if (v === eb.a && d + endA < best) { best = d + endA; bestEnd = v; }
-      if (v === eb.b && d + endB < best) { best = d + endB; bestEnd = v; }
+      const v = endNode(s), hin = headOf(s >> 1, s & 1);
+      if (v === eb.a) { const c = d + endA + turnCost(hin, finHead(true), mode, v); if (c < best) { best = c; bestS = s; } }
+      if (v === eb.b) { const c = d + endB + turnCost(hin, finHead(false), mode, v); if (c < best) { best = c; bestS = s; } }
       for (const i of adj[v]) {
-        if (!live[i]) continue;
-        const e = E[i]; const o = e.a === v ? e.b : e.a;
-        const nd = d + w(i);
-        if (nd < D[o]) { D[o] = nd; prev[o] = v; prevE[o] = i; push(o, nd); }
+        if (!live[i] || i === s >> 1) continue;
+        const dir = E[i].a === v ? 0 : 1, ns = i * 2 + dir;
+        const nd = d + w(i) + turnCost(hin, headOf(i, dir), mode, v);
+        if (nd < D[ns]) { D[ns] = nd; prev[ns] = s; push(ns, nd); }
       }
     }
-    if (bestEnd < 0) return null;
-    const chain = [], edges = [];
-    for (let v = bestEnd; v >= 0; v = prev[v]) { chain.push(v); if (prevE[v] >= 0) edges.push(prevE[v]); }
-    chain.reverse(); edges.reverse();
-    const startEdge = A.e, endEdge = B.e;
+    if (bestS < 0) return null;
+    const chainS = [];
+    for (let s = bestS; s >= 0; s = prev[s]) chainS.push(s);
+    chainS.reverse();
+    // 始めの状態は A から辺の端まで（その端の点だけを残す）
+    const edges = chainS.slice(1).map((s) => s >> 1);
+    const chain = chainS.map(endNode);
     const pts = [{ x: A.x, y: A.y }, ...chain.map((v) => ({ x: X[v], y: Y[v] })), { x: B.x, y: B.y }];
-    return { pts: dedupe(pts), edges: [startEdge, ...edges, endEdge], nodeEdges: edges, chain, from: A, to: B };
+    return { pts: dedupe(pts), edges: [A.e, ...edges, B.e], nodeEdges: edges, chain, from: A, to: B };
   }
   return { X, Y, E, adj, snap, shortest, cost };
 }
@@ -357,21 +372,24 @@ function planRoad(world, from, to, mode, now) {
   const base = finishPath(G, first, mode);
   const got = [base];
   const penalty = new Map();
-  const bump = (r) => { for (const e of r.edges) penalty.set(e, (penalty.get(e) || 1) * 1.45); };
+  const bump = (r) => { for (const e of r.edges) penalty.set(e, (penalty.get(e) || 1) * 1.6); };
   bump(base);
-  for (let k = 0; k < 9 && got.length < 3; k++) {
+  // 別の候補は「同じくらいの時間で、本当に違う道」だけ。遠回りの輪・曲がり角の多い階段の道は出さない
+  for (let k = 0; k < 10 && got.length < 3; k++) {
     const r = G.shortest(from, to, mode, penalty);
     if (!r) break;
     const c = finishPath(G, r, mode);
     bump(c);
-    if (c.seconds > base.seconds * 1.5 + 60) continue;
-    if (got.some((g) => overlap(c, g) > 0.72)) continue;
+    if (c.seconds > base.seconds * 1.2 + 30) continue;
+    if (turnsOf(c) > turnsOf(base) + 2) continue;
+    if (got.some((g) => overlap(c, g) > 0.6)) continue;
     got.push(c);
   }
-  got.sort((a, b) => a.seconds - b.seconds);
+  const alts = got.slice(1).sort((a, b) => a.seconds - b.seconds);
+  const list = [base, ...alts];
   // 「〜経由」が重ならないように、2 本目からは他と違う道の名前を選ぶ
   const used = new Set();
-  for (const c of got) {
+  for (const c of list) {
     if (c.via && !used.has(c.via)) { used.add(c.via); continue; }
     const names = new Map();
     for (const e of c.edges) { const E = G.E[e]; if (E.name && !used.has(E.name)) names.set(E.name, (names.get(E.name) || 0) + E.len); }
@@ -379,22 +397,38 @@ function planRoad(world, from, to, mode, now) {
     c.via = alt && alt[1] > 60 ? alt[0] : null;
     if (c.via) used.add(c.via);
   }
-  return got.map((c, i) => decorate(world, c, mode, now, i));
+  // 違いの言葉（最短・曲がる所が少ない・大通り・静かな道）。違いが言えず時間も距離も同じ候補は出さない
+  for (const c of list) { c._min = Math.max(1, Math.round(c.seconds / 60)); c._turns = turnsOf(c); c._major = majorShare(G, c); }
+  const noteOf = (c, set) => {
+    const others = set.filter((o) => o !== c);
+    if (!others.length) return '';
+    if (others.every((o) => c._min < o._min)) return '最短';
+    if (others.every((o) => c._turns < o._turns)) return '曲がる所が少ない';
+    if (c._major >= 0.45 && others.every((o) => o._major < 0.25)) return '大通りを通る';
+    if (c._major <= 0.08 && others.some((o) => o._major >= 0.35)) return '大通りを避ける';
+    return '';
+  };
+  // 別の候補は「選ぶ理由」が言える物だけ（遅くて曲がる数も道の性格も変わらない候補は、比べても選べないので出さない）
+  let out = list.slice();
+  for (let pass = 0; pass < 2; pass++) out = out.filter((c, i) => i === 0 || !!noteOf(c, out));
+  for (const c of out) c._note = noteOf(c, out);
+  return out.map((c, i) => decorate(world, c, mode, now, i));
 }
+const turnsOf = (c) => c.steps.filter((s) => s.kind !== 'depart' && s.kind !== 'arrive').length;
+function majorShare(G, c) { let m = 0, all = 0; for (const e of c.edges) { const E = G.E[e]; all += E.len; if (E.cls === 'major') m += E.len; } return all ? m / all : 0; }
 
 function decorate(world, c, mode, now, i) {
   const minutes = Math.max(1, Math.round(c.seconds / 60));
   const arrive = now + c.seconds * 1000;
-  const icon = mode === 'car' ? 'car.fill' : mode === 'cycle' ? 'bicycle' : 'figure.walk';
   const via = c.via ? `${c.via}経由` : `${world.districtOf(pointAt(c.points, c.cum, c.distance_m / 2))}を通る`;
   return {
     id: `${mode}-${i}`, mode, index: i, minutes, seconds: c.seconds, distance_m: c.distance_m, arrive_hm: hmWall(arrive), depart_hm: hmWall(now),
     points: c.points, steps: c.steps, via,
     title: `${minutes}分`,
-    subtitle: `${hmWall(arrive)} 着・${fmtDist(c.distance_m)}・${via}`,
-    chain: [{ icon, text: `${minutes}` }],
+    subtitle: `${hmWall(arrive)}着・${fmtDist(c.distance_m)}・${via}`,
+    chain: [],
     legs: [{ mode, minutes, points: c.points }],
-    note: i === 0 ? '最短' : '',
+    note: c._note || '',
   };
 }
 
@@ -426,8 +460,8 @@ function planTransit(world, from, to, now) {
       arrive_hm: hmWall(arrive), depart_hm: hmOf(dep), points: pts, steps: w1.steps.slice(0, -1).concat([{ kind: 'board', at_m: w1.distance_m, x: s1.x, y: s1.y, icon: 'tram.fill', text: `${s1.name}から${TRAIN.line}に乗る（${hmOf(dep)} 発）` }]),
       via: `${s1.name}から${TRAIN.line}`,
       title: `${minutes}分`,
-      subtitle: `${hmOf(dep)} 発 → ${hmWall(arrive)} 着・${TRAIN.fare}円`,
-      chain: [{ icon: 'figure.walk', text: `${walk1}` }, { icon: 'tram.fill', text: `${TRAIN.line} ${TRAIN.ride_min}` }, { icon: 'figure.walk', text: `${walk2}` }],
+      subtitle: `${hmOf(dep)}発 → ${hmWall(arrive)}着・${TRAIN.fare}円`,
+      chain: [`徒歩${walk1}分`, `${TRAIN.line}${TRAIN.ride_min}分`, `徒歩${walk2}分`],
       legs: [{ mode: 'walk', minutes: walk1, points: w1.points }, { mode: 'train', minutes: TRAIN.ride_min, points: ride, line: TRAIN.line, from: s1.name, to: s2.name, dep_hm: hmOf(dep) }, { mode: 'walk', minutes: walk2, points: w2.points }],
       note: k === 0 ? (minutes >= walkOnly ? '歩いたほうが早い' : '早い') : '',
       fare: TRAIN.fare,
@@ -436,7 +470,7 @@ function planTransit(world, from, to, now) {
   return out;
 }
 
-export function fmtDist(m) { if (m == null || !isFinite(m)) return ''; if (m < 1000) return `${Math.max(10, Math.round(m / 10) * 10)} m`; return `${(m / 1000).toFixed(m < 10000 ? 1 : 0)} km`; }
+export function fmtDist(m) { if (m == null || !isFinite(m)) return ''; if (m < 1000) return `${Math.max(10, Math.round(m / 10) * 10)}m`; return `${(m / 1000).toFixed(m < 10000 ? 1 : 0)}km`; }
 
 // ---------------------------------------------------------------- 文字
 /** カタカナ → ひらがな、全角英数 → 半角、空白を詰める（検索の照合用） */

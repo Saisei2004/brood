@@ -17,21 +17,25 @@ export function mountNotices(view) {
 function showNotice(view, e) {
   const host = view.overlay;
   host.querySelector('.p08-notice')?.remove();
+  host.querySelector('.p08-n-scrim')?.remove();
+  // 後ろの画面の文字と重ならないよう、地は不透明。表示中は後ろを薄く暗くする（§5.8）
+  const scrim = h('div', { class: 'p08-n-scrim', 'aria-hidden': 'true' });
   const acts = (e.actions || []).map((label, i) => {
     const b = h('button', { class: 'p08-n-act' }, label);
     pressable(b, () => { view.rt.exec(i === 1 ? 'call:notify.reject' : 'call:notify.ack', { event_id: e.event_id }); hide(); });
     return b;
   });
-  const el = h('div', { class: `p08-notice glass ${e.interruption === 'time_sensitive' ? 'ts' : ''}`, role: 'alert', 'aria-label': `${e.title}、${e.text}` },
+  const el = h('div', { class: `p08-notice ${e.interruption === 'time_sensitive' ? 'ts' : ''}`, role: 'alert', 'aria-label': `${e.title}、${e.text}` },
     h('div', { class: 'p08-n-head' }, h('span', { class: 'p08-n-app', 'data-accent': view.rt.def.meta.accent }, icon('waveform')), h('span', { class: 'p08-n-name' }, e.title || ''),
       e.interruption === 'time_sensitive' ? h('span', { class: 'p08-n-ts' }, '時間指定') : null, h('span', { class: 'p08-n-time' }, 'いま')),
     h('div', { class: 'p08-n-text' }, e.text),
+    e.label === 'smoke_alarm' ? h('div', { class: 'p08-n-sub' }, '本体の警報が鳴ったら、必ずそちらに従ってください') : null,
     e.silent ? h('div', { class: 'p08-n-sub' }, '夜の時間帯なので、音なし・振動だけで知らせました') : null,
     acts.length ? h('div', { class: 'p08-n-acts' }, acts) : null);
-  host.append(el);
-  requestAnimationFrame(() => el.classList.add('show'));
+  host.append(scrim, el);
+  requestAnimationFrame(() => { el.classList.add('show'); scrim.classList.add('show'); });
   const t = setTimeout(hide, 7000);
-  function hide() { clearTimeout(t); el.classList.remove('show'); setTimeout(() => el.remove(), 400); }
+  function hide() { clearTimeout(t); el.classList.remove('show'); scrim.classList.remove('show'); setTimeout(() => { el.remove(); scrim.remove(); }, 400); }
 }
 
 /** 行の地図上の座標（自宅に丸めた行は、登録地の位置） */
