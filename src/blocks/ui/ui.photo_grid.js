@@ -14,7 +14,7 @@ registerBlock('ui.photo_grid', {
       const ctx = cv.getContext('2d');
       ctx.scale(240 / 402, 240 / 402);
       drawFoodScene(ctx, { width: 402, height: 402, t: i * 3.1 });
-      return { el: cv, label: r.name || r.title || `写真 ${i + 1}`, row: r };
+      return { el: cv, label: r.name || r.title || `写真${i + 1}`, row: r };
     });
     return section(photoGrid(items, { variant: item.variant, onTap: (it) => c.act(item, { row: it.row }) }));
   },

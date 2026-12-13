@@ -32,7 +32,7 @@ function numbers(item, c, table, row) {
   const hero = h('div', { class: 'hero' },
     h('div', { class: 'h-kicker' }, kicker),
     h('div', { class: 'h-title' }, name || c.label(table)),
-    metric({ label: c.label(first), value: val(first), unit: c.unit(first), size: 'xl', delta: row.reps_corrected != null ? `自動で数えた回数 ${row.reps}` : null }));
+    metric({ label: c.label(first), value: val(first), unit: c.unit(first), size: 'xl', delta: row.reps_corrected != null ? `自動で数えた回数${row.reps}` : null }));
   const grid = h('div', { class: 'metric-grid' }, rest.map((f) => metric({ label: c.label(f), value: val(f) ?? '—', unit: val(f) == null ? '' : c.unit(f), size: 'm' })));
   return h('div', {}, hero, grid);
 }

@@ -15,7 +15,7 @@ export function makeCtx(view, { scope = {}, screen, tpl, variant = null, onMedia
     onData(fn) { data.push(fn); },
     label(col) { return labelOf(rt, col); },
     unit(col) { for (const p of Object.values(rt.packs)) if (p?.units?.[col]) return p.units[col]; return ''; },
-    child(extraScope) { return makeCtx(view, { scope: { ...scope, ...extraScope }, screen, tpl, variant, onMedia, live, data }); },
+    child(extraScope) { const k = makeCtx(view, { scope: { ...scope, ...extraScope }, screen, tpl, variant, onMedia, live, data }); if (c.footer) k.footer = c.footer; return k; },
   };
   return c;
 }
@@ -31,7 +31,7 @@ export function renderItem(c, item) {
   const block = getBlock(item.type, c.rt.def.meta?.id);
   let el;
   if (!block?.render) {
-    c.rt.warnOnce(`画面部品 ${item.type} はまだ模擬にありません`);
+    c.rt.warnOnce(`画面部品${item.type}はまだ模擬にありません`);
     el = h('div', { class: 'section' }, h('div', { class: 'inset' }, h('div', { class: 'row' }, h('span', { class: 'lead sym', style: { background: 'var(--fill-quiet)', color: 'var(--label-secondary)' } }, icon('square.dashed')), h('span', { class: 'main' }, h('span', { class: 'title' }, item.label || item.type), h('span', { class: 'subtitle' }, 'この部品はまだ模擬にありません')))));
   } else {
     try { el = block.render(item, c); }

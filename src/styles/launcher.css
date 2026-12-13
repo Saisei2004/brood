@@ -87,7 +87,7 @@
 .proposal .pr-n { width: 24px; height: 24px; border-radius: 50%; background: var(--mode-edit); color: #fff; font-size: var(--type-footnote); font-weight: var(--w-bold); display: grid; place-items: center; flex: none; }
 .phone[data-theme="dark"] .proposal .pr-n { color: #000; }
 .proposal .pr-text { flex: 1; font-size: var(--type-body); line-height: var(--lh-body); }
-.proposal .pr-text small { display: block; color: var(--label-secondary); font-size: var(--type-footnote); margin-top: 2px; font-family: ui-monospace, Menlo, Consolas, monospace; }
+.proposal .pr-text small { display: block; color: var(--label-secondary); font-size: var(--type-footnote); margin-top: 2px; }
 .proposal .pr-yn { display: flex; gap: var(--space-2); }
 .proposal .pr-yn button { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: var(--fill-quiet); color: var(--label-secondary); }
 .proposal .pr-yn button .icon { width: 18px; height: 18px; stroke-width: 2.6; }
@@ -134,3 +134,23 @@
 .gallery .g-h { font-size: var(--type-footnote); color: var(--label-secondary); font-weight: var(--w-semibold); padding: var(--space-6) var(--gutter) var(--space-3); letter-spacing: 0.02em; }
 .gallery .g-row { display: flex; gap: var(--space-3); padding: 0 var(--gutter); flex-wrap: wrap; align-items: center; }
 .gallery .g-dark { background: #1b1d22; padding: var(--space-4) var(--gutter); margin: 0 var(--gutter); border-radius: var(--radius-l); display: flex; gap: var(--space-3); flex-wrap: wrap; }
+
+/* 修正モード: 前と比べる（押している間だけ前の画面）・変更前の札 */
+.edit-band .eb-cmp { background: rgba(255, 255, 255, 0.28); }
+.edit-band .eb-cmp.on { background: #fff; color: var(--mode-edit); }
+.before-wrap { position: absolute; inset: 0; z-index: 60; pointer-events: none; }
+.before-wrap > .before-snap { position: absolute; inset: 0; }
+.before-tag { position: absolute; left: 50%; bottom: 48px; transform: translateX(-50%); padding: 6px 14px; border-radius: var(--radius-full); background: var(--mode-edit); color: #fff; font-size: var(--type-footnote); font-weight: var(--w-semibold); }
+
+/* 録画モード: 小アプリは帯と文字起こしの間に縮めて置く。文字起こしは小アプリの下の余白に 1 行で（主操作を隠さない・土台-4） */
+.phone.mode-record .transcript.rec-listen { bottom: 6px; min-height: 0; padding: var(--space-2) var(--space-4); align-items: center; }
+.phone.mode-record .transcript.rec-listen .tx { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+
+/* 作成中のアイコン: 名前の下に小さく「作成中」 */
+.l-name .l-sub { display: block; font-size: 11px; line-height: 13px; color: var(--label-secondary); }
+/* 長押し: 背景を暗くして、押したアイコンだけを持ち上げる（§6.3） */
+.menu-scrim.dim { background: rgba(0, 0, 0, 0); -webkit-backdrop-filter: blur(0); backdrop-filter: blur(0); transition: background var(--dur-fade-fast), backdrop-filter var(--dur-fade-fast); }
+.menu-scrim.dim.show { background: rgba(0, 0, 0, 0.22); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+.menu-lift { transition: transform var(--dur-spring-snappy) var(--ease-spring-snappy); }
+.menu-lift.show { transform: scale(1.1); }
+.menu-lift .app-icon { box-shadow: 0 12px 30px rgba(0, 0, 0, 0.28); }

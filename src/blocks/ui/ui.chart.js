@@ -30,9 +30,9 @@ registerBlock('ui.chart', {
           kind, data, unit, height: 150,
           series: g.length > 1 ? g.map((y) => ({ name: c.label(y) })) : null,
           title: g.length > 1 ? null : c.label(g[0]),
-          summary: avg != null && g.length === 1 ? { value: `平均 ${avg}`, unit } : null,
+          summary: avg != null && g.length === 1 ? { value: `平均${avg}`, unit } : null,
           highlight: 'none', yMin: unit === '°' ? null : 0, format: k !== 1 ? 'num1' : 'int',
-          emptyText: '2 回以上数えるとグラフが出ます',
+          emptyText: '2回以上数えるとグラフが出ます',
         });
         return section(h('div', { class: 'chart-card' }, ch), { header: gi === 0 && item.title ? String(c.val(item.title)) : null, footer: item.x === 'idx' && gi === groups.length - 1 ? '横軸は何回目か' : null });
       }));

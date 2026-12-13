@@ -34,8 +34,9 @@ registerBlock('ui.form', {
       }
     }
     const save = button({ label: '保存', variant: 'primary', block: true, onTap: () => { c.exec(item.submit || `write:${table}`, { values }); c.exec('close'); c.rt.effect({ type: 'toast', text: '保存しました' }); } });
-    save.classList.add('big');
+    // シートの中なら保存のボタンは下端に固定（中身だけスクロールする）。シートの外では中身の末尾に
+    if (c.footer) c.footer.push(save); else save.classList.add('big');
     const note = /_corrected$/.test(fields[0]?.bind || '') ? h('p', { class: 'section-f' }, '直した回数は記録に残り、次からの数え方の見直しに使います。') : null;
-    return h('div', {}, section(rows, {}), note, h('div', { style: { padding: 'var(--space-6) var(--gutter) 0' } }, save));
+    return h('div', {}, section(rows, {}), note, c.footer ? null : h('div', { style: { padding: 'var(--space-6) var(--gutter) 0' } }, save));
   },
 });

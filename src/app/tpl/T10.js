@@ -81,7 +81,7 @@ function waitScreen(view, sd, c, o) {
     const sec = Math.min(Math.ceil((n.elapsed || 0) / 1000), Math.round((n.limit || 15000) / 1000));
     const T = {
       idle: [main?.label || '押して聴く', canAuto ? '長押しで、自動で聴き続けます' : ''],
-      listening: n.auto ? ['自動で聴いています', '曲が変わるたびに記録します'] : ['聴いています', `${sec} / ${Math.round((n.limit || 15000) / 1000)} 秒`],
+      listening: n.auto ? ['自動で聴いています', '曲が変わるたびに記録します'] : ['聴いています', `${sec} / ${Math.round((n.limit || 15000) / 1000)}秒`],
       searching: ['探しています', '音の特徴を目録と照らしています'],
       found: ['見つけました', ''],
       none: ['見つかりませんでした', ''],
@@ -94,7 +94,7 @@ function waitScreen(view, sd, c, o) {
   const drawNone = (n) => {
     clear(hint); clear(stopRow);
     const tips = [];
-    if (n.extended) tips.push('うるさかったので 8 秒延ばしました');
+    if (n.extended) tips.push('うるさかったので8秒延ばしました');
     tips.push('音源に近づけて、本体の下側（マイク）を向けてください');
     if (n.heard_instead?.length) tips.push(`聞こえていた音: ${n.heard_instead.join('・')}`);
     hint.append(h('ul', { class: 't10-tips' }, tips.map((t) => h('li', {}, t))));
@@ -225,8 +225,8 @@ export function resultContent(view, rsd, c, row, { mode = 'panel', onAgain } = {
   for (const f of fieldsCard?.fields || []) {
     if (f === 'album') continue;
     if (f === 'place') rows.push(['場所', row.place || (row.precision === 'none' ? '場所なし' : '—'), row.precision === 'masked' ? '自宅は正確な位置を残しません' : row.acc_m ? `±${Math.round(row.acc_m)} m` : null]);
-    else if (f === 'matched_at' && row.matched_at) rows.push(['聴いた時刻', `${relDay(row.matched_at, now)} ${hmOf(row.matched_at)}`, row.offset_s ? `曲の ${Math.floor(row.offset_s / 60)}:${String(row.offset_s % 60).padStart(2, '0')} あたり` : null]);
-    else if (f === 'repeat' && (row.repeat || 1) > 1) rows.push(['回数', `${row.repeat} 回目`, '30 分以内の同じ曲はまとめます']);
+    else if (f === 'matched_at' && row.matched_at) rows.push(['聴いた時刻', `${relDay(row.matched_at, now)} ${hmOf(row.matched_at)}`, row.offset_s ? `曲の${Math.floor(row.offset_s / 60)}:${String(row.offset_s % 60).padStart(2, '0')}あたり` : null]);
+    else if (f === 'repeat' && (row.repeat || 1) > 1) rows.push(['回数', `${row.repeat}回目`, '30分以内の同じ曲はまとめます']);
   }
   if (rows.length) {
     const box = h('div', { class: 'inset t10-info', role: 'list' });

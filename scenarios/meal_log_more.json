@@ -32,7 +32,7 @@
     {"tap": "button:体重を入力"},
     {"wait": 800},
     {"shot": "18-weight-in"},
-    {"tap": "button:閉じる"},
+    {"tap": "button:キャンセル", "note": "保存するシートの閉じる手段は左上の「キャンセル」1 つ（土台）"},
     {"wait": 600},
     {"tap": "tab:model"},
     {"wait": 600},

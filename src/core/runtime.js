@@ -47,6 +47,7 @@ export class Runtime extends Emitter {
     this.packs = {};
     this.virtualScreens = {};           // レシピが作る画面
     this.frozen = false;                // 修正モードでは操作を止める
+    this.permGate = null;               // (node, method, rerun) => 止めたか。舞台の権限の窓口（src/app/permissions.js）が入れる
   }
 
   // ---------- 起動 ----------
@@ -417,6 +418,8 @@ const VERBS = {
 function nodeAction(rt, id, method, scope) {
   const n = rt.nodes.get(String(id));
   if (!n) { rt.warn(`部品がありません: ${id}`); return; }
+  // 権限の窓口（画面のある舞台だけ。試験の実行器では null）。止めたら、許可された後に同じ操作をやり直す
+  if (rt.permGate && rt.permGate(n, method, () => nodeAction(rt, id, method, scope))) return;
   const fn = n.inst.actions?.[method];
   if (!fn) { rt.effect({ type: method, target: id }); return; }
   return fn(scope || {});

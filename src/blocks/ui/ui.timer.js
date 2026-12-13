@@ -19,7 +19,7 @@ registerBlock('ui.timer', {
         const m = Math.floor(s / 60), r = Math.floor(s % 60);
         num.textContent = m ? `${m}:${String(r).padStart(2, '0')}` : String(Math.floor(s));
         ring.setValue(item.mode === 'stopwatch' ? 1 : s / total);
-        ring.setAttribute('aria-label', `残り ${s} 秒`);
+        ring.setAttribute('aria-label', `残り${s}秒`);
       }
       const nx = item.next ? c.val(item.next) : null;
       const txt = nx ? String(nx) : '';

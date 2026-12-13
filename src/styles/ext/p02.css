@@ -150,3 +150,8 @@
 /* タブの中の T02: シートの中身と下の浮きをタブバー（83pt）の上に */
 .t02--tabs .t02-body { padding-bottom: calc(83px + var(--space-6)); }
 .t02--tabs .t02-bar { bottom: calc(83px + var(--space-3)); }
+/* 主ボタンはシートの見えている下端に固定（土台 C1・土台-2）。上の境は不透明の地で中身と重ならない */
+.t02-foot { position: absolute; left: 0; right: 0; z-index: 2; padding: var(--space-3) var(--gutter) calc(var(--safe-bottom) + var(--space-2)); background: var(--surface-raised); box-shadow: 0 -0.5px 0 var(--separator); }
+.t02-foot:not(:has(> :not([style*="display: none"]))) { display: none; }
+.t02-foot .t02-btn { padding: 0; }
+.t02--tabs .t02-foot { padding-bottom: var(--space-3); }

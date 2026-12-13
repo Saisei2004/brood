@@ -12,6 +12,8 @@
 //   {note: "説明"}                  解説パネルに出す
 //   {shot: "名前"}                  撮影の合図（Playwright が window.__shot を見て撮る）
 //   {mode: "edit"|"record"|"none"} {home: true} {theme: "dark"} {speed: 2}
+//   {perm: "ask"|"granted"|"denied"}（権限の初めの状態。ask＝初めて開いた時）  {offline: "7:12"|false}（オフラインの帯）
+//   台本の頭に {"perm": "ask", "offline": "7:12"} と書いても同じ（"steps" と並べる）
 // <対象> の書き方:
 //   "launcher.icon:<アプリid>"  "launcher.make"  "text:<見えている文字>"  "tab:<画面id>"
 //   "part:<部品の札>"（例 "part:ボタン: 自由モード"）  "menu:<項目名>"  "css:<セレクタ>"  "button:<ボタンの文字>"
@@ -55,6 +57,8 @@ export class Director {
     if (s.home) st.goHome();
     if (s.theme) st.setTheme(s.theme);
     if (s.speed) st.speed = s.speed;
+    if (s.perm) st.setPermMode(s.perm);
+    if (s.offline !== undefined) st.setOffline(s.offline);
     if (s.shot) await this.shot(s.shot);
   }
 

@@ -1,8 +1,9 @@
 // 小アプリの画面を描く: 実行系（Runtime）の nav を見て画面を積み、シートを出し、効果（トースト等）を見せる。
 import { h, icon } from '../ui/dom.js';
 import * as kit from '../ui/kit.js';
-import { openSheet, openDialog, showToast } from '../ui/overlays.js';
+import { openSheet, openDialog, showToast, hideToast, topRoom } from '../ui/overlays.js';
 import { buildScreen } from './templates.js';
+import { PermissionGate } from './permissions.js';
 
 export class AppView {
   /**
@@ -11,7 +12,7 @@ export class AppView {
    * @param o.overlay トースト・ダイアログの層（端末の上）
    * @param o.onEffect 効果（speak・haptic・sound…）を舞台へ知らせる
    */
-  constructor({ rt, host, overlay, theme = 'light', onEffect = () => {}, onNav = () => {} }) {
+  constructor({ rt, host, overlay, theme = 'light', onEffect = () => {}, onNav = () => {}, offline = null }) {
     this.rt = rt; this.host = host; this.overlay = overlay; this.theme = theme;
     this.kit = kit;
     this.layers = [];      // [{key, entry, el}]
@@ -24,9 +25,26 @@ export class AppView {
     this.offs.push(rt.on('data', (ch) => this.#dataChanged(ch)));
     this.offs.push(rt.on('settings', () => this.rerender()));
     this.offs.push(rt.on('effect', (e) => this.#effect(e)));
+    this.perms = new PermissionGate(this, { overlay });   // 権限の説明・OS の確認・拒否の画面（§5.1）
+    this.offs.push(rt.on('perm', () => this.rerenderIfNeeded()));
+    this.setOffline(offline);
   }
 
-  dispose() { this.offs.forEach((f) => f()); this.host.replaceChildren(); this.sheet?.handle.close(); }
+  dispose() { this.offs.forEach((f) => f()); this.perms.dispose(); this.strip?.remove(); this.host.replaceChildren(); this.sheet?.handle.close(); }
+
+  /** オフラインの帯（§5.13「オフライン・〇〇時点の内容です」）。time が null なら消す */
+  setOffline(time) {
+    this.offline = time || null;
+    this.strip?.remove(); this.strip = null;
+    if (!time) return;
+    this.strip = h('div', { class: 'offline-strip' }, kit.offlineStrip(time));
+    this.overlay.append(this.strip);
+  }
+  /** 権限が変わった時: 権限で中身の変わる画面（設定など）だけ描き直す */
+  rerenderIfNeeded(force = false) {
+    const el = this.visibleScreenEl();
+    if (force || el?._permDeps) this.rerender();
+  }
 
   /** nav の状態に画面を合わせる。増えた画面は押し込み、減った画面は戻す動き */
   sync() {
@@ -60,7 +78,9 @@ export class AppView {
       this.host.append(layer.el);
     }
     this.#syncSheet();
-    this.onNav(this.currentScreen());
+    const cur = this.currentScreen();
+    if (cur !== this._lastScreen) { if (this._lastScreen != null) hideToast(); this._lastScreen = cur; }   // 前の画面の知らせを残さない
+    this.onNav(cur);
   }
 
   currentScreen() {
@@ -137,9 +157,13 @@ export class AppView {
     if (s && !this.sheet) {
       const content = buildScreen(this, s, { title: TITLES[s.screen] });
       const sd = this.rt.screenDef(s.screen);
+      // 主ボタンはシートの下端に固定する（中身だけスクロール）。型が下端の操作を作っていれば、それも下端へ
+      const footer = [...(content._footer || [])];
+      const bb = content.querySelector(':scope > .bottom-bar');
+      if (bb) { footer.push(...bb.children); bb.remove(); content.classList.remove('has-bottom'); }
       const handle = openSheet(this.overlay, {
         title: content._title || sd.title || TITLES[s.screen] || '',
-        titleCenter: true,
+        titleCenter: true, footer, cancel: !!content._cancel,
         content, detents: ['mid', 'high'], detent: 'mid',
         onClose: () => { if (this.sheet?.handle === handle) { this.sheet = null; if (this.rt.nav.sheet) this.rt.exec('close'); } },
       });
@@ -149,6 +173,18 @@ export class AppView {
 
   /** 毎フレーム: 見えている画面の live を回す */
   frame(now) {
+    this.perms.update();
+    // オフラインの帯: 上のボタンの間に収まらなければ、ボタンの段の下へ
+    if (this.strip && (this._stripN = (this._stripN || 0) + 1) % 15 === 1) {
+      const r = topRoom(this.host.closest('.phone'));
+      const w = this.strip.firstChild?.offsetWidth || 280;
+      // 真ん中に収まらなければ、空いている側に寄せる。それでも入らなければボタンの段の下へ
+      const st = this.strip.style;
+      if (r.center >= w + 4) { st.left = ''; st.transform = ''; this.strip.classList.remove('low'); }
+      else if (402 - r.right - 8 - 16 >= w && r.left < 16) { st.left = '16px'; st.transform = 'none'; this.strip.classList.remove('low'); }
+      else if (402 - r.left - 8 - 16 >= w && r.right < 16) { st.left = `${402 - 16 - w}px`; st.transform = 'none'; this.strip.classList.remove('low'); }
+      else { st.left = ''; st.transform = ''; this.strip.classList.add('low'); }
+    }
     const run = (el) => { if (el?._live) for (const f of el._live) { try { f(now); } catch (e) { this.rt.warnOnce(String(e.message)); } } };
     for (const l of this.layers) run(l.screenEl);
     run(this.sheet?.el);

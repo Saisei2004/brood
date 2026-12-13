@@ -287,7 +287,7 @@ export function calendar({ month = new Date(), today = Date.now(), marks = new S
 // ---------- 写真グリッド（§4.12）----------
 export function photoGrid(items, { variant = 'compact', onTap } = {}) {
   return h('div', { class: `photo-grid ${variant === 'album' ? 'album' : ''}` }, items.map((it, i) => {
-    const c = h('button', { class: 'ph', 'aria-label': it.label || `写真 ${i + 1}` }, it.el || null);
+    const c = h('button', { class: 'ph', 'aria-label': it.label || `写真${i + 1}` }, it.el || null);
     pressable(c, () => onTap?.(it, i));
     return c;
   }));
@@ -295,3 +295,11 @@ export function photoGrid(items, { variant = 'compact', onTap } = {}) {
 
 // ---------- 地図のピン用の記号 ----------
 export function pinGlyph(name) { const g = icon(name); g.style.cssText = 'width:16px;height:16px;color:#fff'; return g; }
+
+// ---------- 確信度（§5.14-2）: 数字（%・0.90）で出さず 3 段階の言葉で ----------
+/** 'high'（≥0.85・印なし）| 'mid'（0.6〜0.85・「確認してください」）| 'low'（<0.6・候補として選ばせる） */
+export function confidenceLevel(p, { high = 0.85, mid = 0.6 } = {}) { const v = Number(p); return !(v >= mid) ? 'low' : v >= high ? 'high' : 'mid'; }
+/** 利用者に見せる言葉。高は何も付けない（空文字） */
+export function confidenceWord(p, o) { return { high: '', mid: '確認してください', low: '候補' }[confidenceLevel(p, o)]; }
+/** 試験の結果を件数で言う（「32枚中30枚を当てました」）。率（81%）では出さない */
+export function hitsText(hit, total, unit = '件') { return `${total}${unit}中${hit}${unit}を当てました`; }

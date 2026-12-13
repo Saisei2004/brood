@@ -5,6 +5,7 @@ import { iconButton, button, statusPill, holdToConfirm, banner } from '../ui/kit
 import { renderItem, makeCtx } from './context.js';
 import { inferLayout, defineLayoutRule } from './infer.js';
 import { getBlock } from '../core/registry.js';
+import { settingPermKind } from './permissions.js';
 
 /** 画面の型の ID（変種は inferLayout で）。型の決まり方は src/app/infer.js */
 export function inferTemplate(sd, rt = null, id = null) { return inferLayout(sd, rt, id).template; }
@@ -90,14 +91,25 @@ function listTemplate(view, sd, c, o) {
 function bottomBar(c, items, { onMedia = false } = {}) {
   const bb = h('div', { class: `bottom-bar ${onMedia ? 'on-media' : ''}` });
   for (const it of items) { const e = renderItem(c, it); if (e) bb.append(e); }
+  measureBottom(bb);
   return bb;
+}
+/** 下端の操作の高さを測り、画面の --bottom-h に入れる（中身の下の余白がそれに合う。when で増減しても追う） */
+export function measureBottom(bb) {
+  if (typeof ResizeObserver === 'undefined') return;
+  const ro = new ResizeObserver(() => { const scr = bb.closest('.screen'); if (scr && bb.offsetHeight) scr.style.setProperty('--bottom-h', `${bb.offsetHeight}px`); });
+  ro.observe(bb);
 }
 
 // ---------- T11 結果・まとめ / 集中（休憩タイマー）----------
 function focusTemplate(view, sd, c, o) {
   const el = h('div', { class: 'screen' });
   const scroll = h('div', { class: 'scroll' });
-  const bar = navbar(view, { title: screenTitle(view, sd, c, o), canBack: false, right: [iconButton('xmark', { a11y: '閉じる', onTap: () => c.exec(closeAction(view)) })] });
+  // 閉じる手段は 1 つ（§4.14.3）: 下端にボタンがあればそれで閉じる。無ければ右上に文字の「完了」
+  const hasBottom = (sd.body || []).some((b) => b.type === 'ui.button' || b.type === 'ui.button_row');
+  const done = h('button', { class: 'nav-btn text glass' }, '完了');
+  pressable(done, () => c.exec(closeAction(view)));
+  const bar = navbar(view, { title: screenTitle(view, sd, c, o), canBack: false, right: hasBottom ? [] : [done] });
   const bottom = [];
   for (const item of sd.body || []) {
     if (item.type === 'ui.button' || item.type === 'ui.button_row') { bottom.push(item); continue; }
@@ -117,8 +129,18 @@ function closeAction(view) {
 // ---------- T07 フォーム（シートの中身）----------
 function formTemplate(view, sd, c, o) {
   const el = h('div', { class: 'form-body' });
-  for (const item of sd.body || []) { const e = renderItem(c, item); if (e) el.append(e); }
+  const footer = [];
+  const cc = c.child({});
+  cc.footer = footer;   // ui.form が保存のボタンをここへ入れる（シートの下端に固定）
+  for (const item of sd.body || []) {
+    const e = renderItem(cc, item);
+    if (!e) continue;
+    if (item.type === 'ui.button' && item.role === 'primary') { e.classList.add('block'); footer.push(e); } else el.append(e);
+  }
   el._title = screenTitle(view, sd, c, o) || '入力';
+  el._footer = footer;
+  // 入力して保存するシートは、閉じる手段を左上の「キャンセル」1 つに
+  el._cancel = footer.length > 0;
   return el;
 }
 
@@ -184,7 +206,25 @@ function stepsTemplate(view, sd, c, o) {
 }
 
 // ---------- T09 設定（土台が自動で作る）----------
-const SETTING_LABELS = { show_angles: ['関節の角度を表示', 'ruler'], haptics: ['振動', 'iphone.radiowaves.left.and.right'], health_write: ['ヘルスケアに記録', 'heart'], notify: ['通知', 'bell'], sound: ['音', 'speaker.wave.2'] };
+// 「このアプリ」の行には記号を付けない（iOS の設定と同じ。記号は「使っている権限」の行だけ）。
+// 名前は日本語に（定義の label が無い時の言い換え）。通知・ヘルスケアの切り替えは、権限が許可されるまでオフで出し、オンにする時に権限を求める。
+const SETTING_LABELS = {
+  show_angles: '関節の角度を表示', haptics: '振動', health_write: 'ヘルスケアに記録', notify: '通知', sound: '音',
+  ar: 'カメラに重ねて表示（AR）', voice_guide: '声で案内', avoid_major: '大きな道を避ける', sport: '種目', autopause: '止まったら自動で一時停止',
+  voice: '声で知らせる', autolap_m: '自動で区切る距離', mode: '開いた時の使い方', keep_history: '履歴を残す',
+  goal_kcal: '1日の目標', target_kg: '目標の体重', cloud_check: '写真をネットで詳しく調べる',
+};
+const SETTING_VALUES = { run: 'ランニング', walk: 'ウォーキング', ride: 'サイクリング', look: '調べる', text: '文字', translate: '訳す' };
+function settingValue(k, v, spec) {
+  if (v == null) return '';
+  if (SETTING_VALUES[v]) return SETTING_VALUES[v];
+  if (k === 'autolap_m') return `${(Number(v) / 1000).toLocaleString('ja-JP')} km`;
+  if (k === 'goal_kcal') return `${Number(v).toLocaleString('ja-JP')} kcal`;
+  if (k === 'target_kg') return `${v} kg`;
+  // 0〜1 の値（感度・しきい値）は数字で出さない（§5.14-2）。3 段階の言葉で
+  if (typeof v === 'number' && v > 0 && v < 1) return v >= 0.8 ? '確かな時だけ' : v >= 0.6 ? 'ふつう' : '早めに知らせる';
+  return String(v);
+}
 // 権限の日本語名と記号（スキーマの permission の kind をすべて）
 const PERM_LABELS = {
   camera: ['カメラ', 'camera'], microphone: ['マイク', 'mic'], speech: ['音声認識', 'waveform'],
@@ -196,24 +236,39 @@ const PERM_LABELS = {
   location: ['位置情報', 'location'], photos: ['写真', 'photo'],   // 古い名前
 };
 function settingsTemplate(view, sd, c, o) {
-  const rt = view.rt;
+  const rt = view.rt, gate = view.perms;
   const el = h('div', { class: `screen grouped ${o.inTabs ? 'has-tabbar' : ''}` });
+  el._permDeps = true;   // 権限が変わったら描き直す
   const scroll = h('div', { class: 'scroll' });
   const bar = navbar(view, { title: '設定', canBack: o.canBack });
   scroll.append(h('h1', { class: 'large-title' }, o.title || '設定'));
   const { toggle } = view.kit;
+  const set = (k, on) => { rt.settings[k] = on; rt.emitLocal('settings', rt.settings); };
   const rows = Object.entries(rt.def.settings || {}).map(([k, v]) => {
-    const [label, ic] = SETTING_LABELS[k] || [typeof v === 'object' && v.label ? v.label : k, 'slider.horizontal.3'];
+    const label = typeof v === 'object' && v.label ? v.label : SETTING_LABELS[k] || k;
     const isBool = typeof rt.settings[k] === 'boolean';
-    return { title: label, lead: { icon: ic }, trailing: isBool ? toggle({ checked: rt.settings[k], label, onChange: (on) => { rt.settings[k] = on; rt.emitLocal('settings', rt.settings); } }) : null, value: isBool ? null : String(rt.settings[k] ?? '') };
+    if (!isBool) return { title: label, value: settingValue(k, rt.settings[k], v) };
+    const kind = settingPermKind(rt.def, k, v);
+    const allowed = !kind || rt.perm[kind] === true;
+    const sub = kind && !allowed && rt.settings[k] ? (rt.perm[kind] === false ? `${(PERM_LABELS[kind] || [kind])[0]}がオフのため止まっています` : `オンにすると${(PERM_LABELS[kind] || [kind])[0]}の許可を求めます`) : null;
+    const t = toggle({ checked: !!rt.settings[k] && allowed, label, onChange: (on) => {
+      if (on && kind && !allowed && gate) { t.setAttribute('aria-checked', 'false'); gate.request(kind, { after: () => set(k, true) }); return; }
+      set(k, on);
+    } });
+    return { title: label, subtitle: sub, trailing: t };
   });
   if (rows.length) scroll.append(view.kit.list(rows, { header: 'このアプリ' }));
   const perms = (rt.def.meta?.permissions || []).map((p) => (typeof p === 'string' ? { kind: p } : p));
-  if (perms.length) scroll.append(view.kit.list(perms.map((p) => ({ title: (PERM_LABELS[p.kind] || [p.kind])[0], lead: { icon: (PERM_LABELS[p.kind] || [0, 'lock'])[1] }, subtitle: p.reason || null, value: rt.perm[p.kind] ? '許可' : p.optional ? '未設定' : 'なし' })), { header: '使っている権限', footer: '権限は端末の設定からいつでも変えられます。' }));
+  const permValue = (k) => (rt.perm[k] === true ? '許可' : rt.perm[k] === false ? 'オフ' : '未設定');
+  if (perms.length) scroll.append(view.kit.list(perms.map((p) => ({
+    title: (PERM_LABELS[p.kind] || [p.kind])[0], lead: { icon: (PERM_LABELS[p.kind] || [0, 'lock'])[1] }, subtitle: p.reason || null, value: permValue(p.kind),
+    onTap: gate ? () => (rt.perm[p.kind] === undefined ? gate.request(p.kind) : gate.openSettings(p.kind)) : null,
+  })), { header: '使っている権限', footer: '許可した物は、端末の設定からいつでもオフにできます。' }));
+  const crud = [...rt.nodes.values()].find((n) => n.cfg.type === 'recipe.crud_list');
   scroll.append(view.kit.list([
     { title: '記録を書き出す', lead: { icon: 'square.and.arrow.up' }, onTap: () => rt.exec('export:all') },
-    { title: '最近削除した項目', lead: { icon: 'trash' }, onTap: () => { const crud = [...rt.nodes.values()].find((n) => n.cfg.type === 'recipe.crud_list'); if (crud) rt.navigate(`${crud.id}.trash`); } },
-  ], { header: 'データ' }));
+    crud ? { title: '最近削除した項目', lead: { icon: 'trash' }, onTap: () => rt.navigate(`${crud.id}.trash`) } : null,
+  ].filter(Boolean), { header: 'データ' }));
   scroll.append(h('p', { class: 'section-f', style: { marginTop: 'var(--space-6)' } }, `${rt.def.meta?.name || ''}　版 ${rt.def.meta?.version ?? 1}`));
   el.append(scroll, bar);
   watchScroll(scroll, bar);

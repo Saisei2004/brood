@@ -13,6 +13,7 @@ export class RecordMode {
   enter(app) {
     const view = this.stage.view;
     this.app = app; this.active = true;
+    this.phone.phone.classList.add('mode-record');   // 帯と文字起こしの分だけ小アプリを縮める（主操作を隠さない）
     this.t0 = view ? view.rt.t : 0; this.wall0 = Date.now();
     this.on = { camera: true, audio: true, imu: true, touch: true };
     this.streams = { camera: { kind: 'camera', samples: [] }, pose: { kind: 'pose', samples: [] }, touch: { kind: 'touch', samples: [] } };
@@ -81,10 +82,10 @@ export class RecordMode {
     const mb = (json.length / 1048576).toFixed(json.length > 1048576 ? 1 : 2);
     const counts = rec.labels.filter((l) => l.kind === 'rep_end').length;
     const body = h('div', { class: 'about' },
-      h('p', { class: 'para', style: { padding: '0' } }, `${fmt(rec.duration_ms)}の録画です。数えた声 ${counts} 回、指摘 ${rec.labels.filter((l) => l.kind === 'bad_form').length} 回を正解として付けました。`),
-      h('div', { class: 'kv-line' }, h('span', {}, 'PC に送る量'), h('b', { class: 'num' }, `${mb} MB`)),
+      h('p', { class: 'para', style: { padding: '0' } }, `${fmt(rec.duration_ms)}の録画です。数えた声${counts}回、指摘${rec.labels.filter((l) => l.kind === 'bad_form').length}回を正解として付けました。`),
+      h('div', { class: 'kv-line' }, h('span', {}, 'PCに送る量'), h('b', { class: 'num' }, `${mb} MB`)),
       h('div', { class: 'btn-stack', style: { marginTop: 'var(--space-6)' } },
-        button({ label: '保存して PC に送る', variant: 'primary', block: true, onTap: async () => { sheet.close(); await this.save(rec); } }),
+        button({ label: '保存してPCに送る', variant: 'primary', block: true, onTap: async () => { sheet.close(); await this.save(rec); } }),
         button({ label: '破棄', variant: 'destructive', block: true, onTap: () => sheet.close() })));
     const sheet = openSheet(this.phone.layers.overlay, { title: '録画を終えました', titleCenter: true, content: body, detents: ['mid'] });
     this.last = rec;
@@ -95,7 +96,7 @@ export class RecordMode {
     try {
       const r = await fetch('/api/recordings', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(rec) });
       const j = await r.json();
-      showToast(this.phone.layers.overlay, { text: `PC に送りました（${j.path}）`, iconName: 'checkmark.circle' });
+      showToast(this.phone.layers.overlay, { text: `PCに送りました（${j.path}）`, iconName: 'checkmark.circle' });
     } catch {
       showToast(this.phone.layers.overlay, { text: '送れませんでした。電波の良い所で再送します', iconName: 'exclamationmark.triangle' });
     }
@@ -103,6 +104,7 @@ export class RecordMode {
 
   stop() {
     this.active = false;
+    this.phone.phone.classList.remove('mode-record');
     this.phone.layers.app.removeEventListener('pointerdown', this.touchFn, true);
     this.phone.layers.app.removeEventListener('pointerup', this.touchFn, true);
     this.phone.layers.mode.replaceChildren();

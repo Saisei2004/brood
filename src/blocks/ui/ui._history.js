@@ -17,7 +17,7 @@ registerBlock('ui._history', {
     box.append(h('div', { style: { marginTop: 'var(--space-2)' } }, seg), body);
     function draw() {
       const rows = rt.db.all(`SELECT * FROM "${table}"${rt.db.tables[table].withDeleted ? ' WHERE deleted_at IS NULL' : ''} ORDER BY "${dcol}" DESC`, [], table);
-      if (!rows.length) { body.replaceChildren(emptyState({ iconName: 'chart.bar', title: 'まだ記録がありません', body: '1 セット終えると、ここに日ごとの回数が並びます' })); return; }
+      if (!rows.length) { body.replaceChildren(emptyState({ iconName: 'chart.bar', title: 'まだ記録がありません', body: '1セット終えると、ここに日ごとの回数が並びます' })); return; }
       const now = rt.now();
       const today = startOfDay(now);
       const n = period === 'week' ? 7 : period === 'month' ? 30 : 12;
@@ -30,7 +30,7 @@ registerBlock('ui._history', {
         data.push({ label, y: ys.length ? ys.reduce((a, b) => a + b, 0) : 0 });
       }
       const total = data.reduce((a, d) => a + d.y, 0);
-      const ch = chart({ kind: 'bar', data, unit: c.unit(vcol), height: 180, title: `${{ week: 'この 7 日', month: 'この 30 日', year: 'この 12 か月' }[period]}の${c.label(vcol)}`, summary: { value: total.toLocaleString('ja-JP'), unit: c.unit(vcol) } });
+      const ch = chart({ kind: 'bar', data, unit: c.unit(vcol), height: 180, title: `${{ week: 'この7日', month: 'この30日', year: 'この12か月' }[period]}の${c.label(vcol)}`, summary: { value: total.toLocaleString('ja-JP'), unit: c.unit(vcol) } });
       // 日付ごとの一覧
       const groups = new Map();
       for (const r of rows.slice(0, 40)) { const k = startOfDay(r[dcol]); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(r); }

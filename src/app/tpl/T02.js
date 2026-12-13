@@ -245,14 +245,20 @@ defineTemplate('T02', (view, sd, c, o) => {
   const sheet = h('div', { class: 't02-sheet', role: 'region', 'aria-label': '地図の下の一覧' });
   const grab = h('div', { class: 't02-grab', 'aria-hidden': 'true' }, h('i'));
   const scroller = h('div', { class: 't02-body' });
-  sheet.append(grab, scroller);
+  // 主ボタン（role primary）はシートの見えている下端に固定する（段に関係なく常に見える。中身だけスクロール）
+  const foot = h('div', { class: 't02-foot' });
+  sheet.append(grab, scroller, foot);
+  const footH = () => (foot.offsetHeight || 0);
+  if (typeof ResizeObserver !== 'undefined') new ResizeObserver(() => { if (S.sheetTop != null) setTop(S.sheetTop, false); }).observe(foot);
   let lowH = 170;
   const targetTop = (d) => (d === 'high' ? HIGH_TOP : d === 'mid' ? Math.round(H * 0.5) : H - lowH);
   function setTop(y, animate) {
     S.sheetTop = y;
     sheet.classList.toggle('animating', !!animate);
     sheet.style.transform = `translateY(${y}px)`;
-    scroller.style.height = `${H - y - 22}px`;
+    const fh = footH();
+    scroller.style.height = `${Math.max(0, H - y - 22 - fh)}px`;
+    foot.style.top = `${H - y - fh - (o.inTabs ? BOTTOM : 0)}px`;
     const hi = y < H * 0.3;
     dim.classList.toggle('show', hi);
     floats.classList.toggle('hidden', y < H * 0.42);
@@ -319,7 +325,9 @@ defineTemplate('T02', (view, sd, c, o) => {
         break;
       }
       case 'ui.button': {
-        elx = buttonItem(it); break;
+        elx = buttonItem(it);
+        if (variant === 'sheet' && c.val(it.role) === 'primary' && it.icon !== 'xmark') { const p = place(it, elx); foot.append(p); continue; }
+        break;
       }
       case 'ui.button_row': elx = buttonRow(it); break;
       case 'ui.choice': elx = choiceItem(it); break;
@@ -363,9 +371,9 @@ defineTemplate('T02', (view, sd, c, o) => {
     const sel = drawn.pins.find((p) => p.selected)?.id || pins().find((p) => p.selected)?.id || null;
     // low に収まる高さ: つまみ＋先頭の 1〜2 個（1 個目が大きければ 1 個）
     const bottoms = vis.map((p) => p.offsetTop + p.offsetHeight);
-    const total = (bottoms.at(-1) || 22) + 16 + BOTTOM;
+    const total = (bottoms.at(-1) || 22) + 16 + BOTTOM + footH();
     const n = vis[0] && vis[0].offsetHeight > 110 ? 1 : 2;
-    const firstN = (bottoms[Math.min(n, bottoms.length) - 1] || 22) + 16 + (o.inTabs ? BOTTOM : 0);
+    const firstN = (bottoms[Math.min(n, bottoms.length) - 1] || 22) + 16 + (o.inTabs ? BOTTOM : 0) + footH();
     lowH = Math.round(Math.max(120, total <= H * 0.32 + (o.inTabs ? BOTTOM : 0) ? total : Math.min(H * 0.32 + (o.inTabs ? BOTTOM : 0), firstN)));
     const isResult = (p) => p._item?.type === 'ui.list' && p._item.style !== 'grid' && isExpr(p._item.source) && p.offsetHeight > 0;
     let d = 'low';

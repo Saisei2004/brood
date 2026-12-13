@@ -18,7 +18,7 @@ export function chart(o) {
   if (title || summary) wrap.append(h('div', { class: 'c-head' }, title ? h('div', { class: 'c-title' }, title) : h('span'), summary ? h('div', { class: 'c-sum' }, summary.value, h('small', {}, summary.unit || '')) : null));
   if (kind === 'ring') { wrap.append(progressRing({ rings: data.map((d) => ({ value: d.y })), size: height, stroke: 14 })); return wrap; }
   if (kind !== 'sparkline' && data.filter((d) => d.y != null || d.ys || d.hi != null).length < 2) {
-    wrap.append(h('div', { class: 'chart-empty' }, o.emptyText || '記録が 2 回分たまるとグラフが出ます'));
+    wrap.append(h('div', { class: 'chart-empty' }, o.emptyText || '記録が2回分たまるとグラフが出ます'));
     return wrap;
   }
   const spark = kind === 'sparkline';
@@ -76,7 +76,7 @@ export function chart(o) {
   }
   if (goal != null && !spark) {
     s.append(svg('line', { class: 'goal', x1: padL, x2: padL + iw, y1: Y(goal), y2: Y(goal) }));
-    s.append(svg('text', { class: 'goal-t', x: padL + iw, y: Y(goal) - 6, 'text-anchor': 'end' }, document.createTextNode(`目標 ${fmtNumber(goal, format)}`)));
+    s.append(svg('text', { class: 'goal-t', x: padL + iw, y: Y(goal) - 6, 'text-anchor': 'end' }, document.createTextNode(`目標${fmtNumber(goal, format)}`)));
   }
   if (!spark) {
     const every = Math.ceil(n / 7);

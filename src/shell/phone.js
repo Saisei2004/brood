@@ -16,7 +16,7 @@ export function createPhone({ theme = 'light' } = {}) {
     mode: h('div', { class: 'phone-layer mode-layer' }),
     finger: h('div', { class: 'phone-layer finger-layer' }),
   };
-  const phone = h('div', { class: 'phone', 'data-theme': theme, role: 'application', 'aria-label': '模擬の iPhone' }, layers.launcher, layers.app, layers.overlay, layers.mode, statusbar, island, home, layers.finger);
+  const phone = h('div', { class: 'phone', 'data-theme': theme, role: 'application', 'aria-label': '模擬のiPhone' }, layers.launcher, layers.app, layers.overlay, layers.mode, statusbar, island, home, layers.finger);
   const device = h('div', { class: 'device' },
     h('i', { class: 'device-btn action' }), h('i', { class: 'device-btn vol-up' }), h('i', { class: 'device-btn vol-down' }), h('i', { class: 'device-btn power' }), h('i', { class: 'device-btn camera-ctl' }),
     phone);

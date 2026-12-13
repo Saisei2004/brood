@@ -26,9 +26,10 @@ registerBlock('ui.list', {
 function content(item, c, table, rows) {
   const rt = c.rt;
   if (!rows.length) {
-    if (item._trash) return emptyState({ iconName: 'trash', title: '最近削除した項目はありません', body: '削除した物は 30 日間ここに残ります' });
+    if (item._trash) return emptyState({ iconName: 'trash', title: '最近削除した項目はありません', body: '削除した物は30日間ここに残ります' });
     const what = rt.packs && table ? (TABLE_WORD[table] || '項目') : '項目';
-    return emptyState({ iconName: 'tray', title: `${what}はまだありません`, body: item._empty === 'list' ? `右上の＋から${what}を追加できます` : null });
+    // §13.5 の定型: 「〇〇がここに並びます」＋次の操作（AI は〇〇だけを埋める。定義の empty が文なら、それが優先）
+    return emptyState({ iconName: 'tray', title: `${what}がここに並びます`, body: item._empty === 'list' ? `右上の＋から${what}を追加できます` : null });
   }
   if (item.style === 'cards') return cards(item, c, table, rows);
   const rowSpec = item.row || {};
@@ -106,7 +107,7 @@ function cards(item, c, table, rows) {
   for (const r of rows) {
     const sum = childSummary(rt, table, r);
     const mins = sum ? estimateMinutes(sum.kids) : null;
-    const meta = [sum?.count ? `${sum.count}種目` : null, mins ? `約${mins}分` : null, r.last_used_at ? `前回 ${showValue(rt, table, 'last_used_at', r.last_used_at)}` : 'まだ使っていません'].filter(Boolean).join('　');
+    const meta = [sum?.count ? `${sum.count}種目` : null, mins ? `約${mins}分` : null, r.last_used_at ? `前回${showValue(rt, table, 'last_used_at', r.last_used_at)}` : 'まだ使っていません'].filter(Boolean).join('　');
     const card = h('button', { class: 'menu-card', role: 'listitem', 'aria-label': `${r.name}。${sum?.names.join('、') ?? ''}。${meta}`, dataset: { rowId: r.id } },
       h('span', { class: 'mc-main' },
         h('span', { class: 'mc-title' }, r.name ?? ''),

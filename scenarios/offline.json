@@ -1,0 +1,18 @@
+{
+  "about": "土台: オフラインの帯（§5.13「オフライン・〇〇時点の内容です」）。画面の上、ナビのボタンの間に 1 つ。台本の頭の offline で出し、途中で {offline: false} で消す",
+  "offline": "7:12",
+  "steps": [
+    {"wait": 900},
+    {"tap": "launcher.icon:journal"},
+    {"wait": 1000},
+    {"shot": "01-offline-list"},
+    {"home": true},
+    {"wait": 700},
+    {"tap": "launcher.icon:maps"},
+    {"wait": 1400},
+    {"shot": "02-offline-map"},
+    {"offline": false, "note": "つながったら帯は消える"},
+    {"wait": 600},
+    {"shot": "03-online"}
+  ]
+}

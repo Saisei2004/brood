@@ -86,6 +86,7 @@
   --series-1: #2F6BDB; --series-2: #E07A10; --series-3: #16938A; --series-4: #8E4FD6; --series-5: #D6457E; --series-6: #A8860C;
   /* Liquid Glass（操作の層だけ。§2.5） */
   --glass-fill: rgba(255, 255, 255, 0.58);
+  --glass-fill-bar: rgba(255, 255, 255, 0.45);   /* タブバー（中身が透ける。0.32 では Chromium のぼかしが弱く、後ろの文字が読めてしまうため 0.45） */
   --glass-fill-clear: rgba(255, 255, 255, 0.16);
   --glass-edge: rgba(255, 255, 255, 0.85);
   --glass-edge-low: rgba(255, 255, 255, 0.30);
@@ -123,6 +124,7 @@
   --mode-edit: var(--mode-edit-dark);
   --series-1: #6E9BFF; --series-2: #FFA24D; --series-3: #4CC9BE; --series-4: #B98AF5; --series-5: #FF85B0; --series-6: #D8B840;
   --glass-fill: rgba(40, 40, 44, 0.55);
+  --glass-fill-bar: rgba(30, 30, 33, 0.5);
   --glass-fill-clear: rgba(20, 20, 22, 0.18);
   --glass-edge: rgba(255, 255, 255, 0.22);
   --glass-edge-low: rgba(255, 255, 255, 0.06);
@@ -140,10 +142,13 @@
   --accent: var(--accent-l); --on-accent: #FFFFFF;
   --accent-container: color-mix(in srgb, var(--accent) 12%, var(--bg-base));
 }
-.phone[data-theme="dark"], .theme-dark[data-accent], .phone[data-theme="dark"] [data-accent] {
+.phone[data-theme="dark"], .theme-dark, .theme-dark[data-accent], .phone[data-theme="dark"] [data-accent] {
   --accent: var(--accent-d); --on-accent: #000000;
   --accent-container: color-mix(in srgb, var(--accent) 24%, var(--bg-base));
 }
+/* 地の色を固定した所（暗い地に固定したエディタ・その上のシート）でも、文字の色は役割の色から引き直す。
+   色の変数は子に引き継がれても、color は親で決まった値のまま継がれるため、ここで明示する。 */
+.theme-dark, .theme-light { color: var(--label-primary); }
 [data-accent="blue"]   { --accent-l: #0A63D6; --accent-d: #5AA2FF; }
 [data-accent="indigo"] { --accent-l: #4B4FD1; --accent-d: #8E92FF; }
 [data-accent="purple"] { --accent-l: #8233C2; --accent-d: #C28BF5; }
@@ -154,7 +159,7 @@
 [data-accent="green"]  { --accent-l: #1E7B34; --accent-d: #5DD37A; }
 [data-accent="mint"]   { --accent-l: #0B7558; --accent-d: #4EDCA8; }
 [data-accent="teal"]   { --accent-l: #0F766E; --accent-d: #4FD1C5; }
-[data-accent="cyan"]   { --accent-l: #0369A1; --accent-d: #5CC8FF; }
+[data-accent="cyan"]   { --accent-l: #0E7490; --accent-d: #22D3EE; }   /* 青（#0A63D6 / #5AA2FF）と見分けるため緑寄りに（白地 5.4:1・黒地 11.6:1） */
 [data-accent="brown"]  { --accent-l: #7C5A3A; --accent-d: #D2A679; }
 [data-accent="gray"], [data-accent="graphite"] { --accent-l: #4A5059; --accent-d: #B8BEC7; }
 
@@ -166,5 +171,6 @@
 /* 「透明度を下げる」（§2.5.2-6）: ガラスを不透明に */
 .phone[data-reduce-transparency="true"] {
   --glass-fill: var(--surface-raised);
+  --glass-fill-bar: var(--surface-raised);
   --glass-fill-clear: var(--surface-raised);
 }

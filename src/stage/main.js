@@ -1,5 +1,6 @@
 // 舞台: 端末を中央に置き、ランチャー・小アプリ・修正/録画モード・台本・解説パネルをまとめる。
 // URL: ?app=<id>（直接開く） &scenario=<名前>（scenarios/<名前>.json を再生） &theme=dark &panel=0 &rec=<録画名> &speed=1
+//      &perm=ask|granted|denied（権限の初めの状態） &offline=7:12（オフラインの帯）
 //      &clock=<時刻>（アプリを開いた時の模擬の時刻。'19:30' か '2026-12-13T19:30'。台本の "clock" でも決められる。既定 2026-12-13 7:40）
 import '../blocks/index.js';
 import '../blocks/ui/index.js';
@@ -15,7 +16,9 @@ import { EditMode } from '../modes/edit-mode.js';
 import { RecordMode } from '../modes/record-mode.js';
 import { Director } from './director.js';
 import { h } from '../ui/dom.js';
-import { showToast } from '../ui/overlays.js';
+import { showToast, hideToast } from '../ui/overlays.js';
+import { presetPerms } from '../app/permissions.js';
+import { lintDefinition } from '../core/lint.js';
 
 const q = new URLSearchParams(location.search);
 
@@ -26,7 +29,20 @@ class Stage {
     this.scriptSpeed = Number(q.get('script_speed') || 1);
     this.view = null; this.app = null;
     this.logLines = [];
+    // 権限の初めの状態。ask＝初めて開いた時（説明→OS の確認）／granted＝台本の場面で使う入力は許可済み／denied＝全部オフ。
+    // 手で開く時の既定は ask、台本と ?app= の既定は granted（台本の頭か {perm: …} で変えられる）
+    this.permMode = q.get('perm') || (q.get('scenario') || q.get('app') ? 'granted' : 'ask');
+    this.permMemory = {};   // 一度決めた権限はアプリごとに覚える（閉じて開き直しても同じ）
+    this.offline = q.get('offline') || null;
   }
+  /** 権限の初めの状態を変える（開いているアプリにもすぐ反映） */
+  setPermMode(mode) {
+    this.permMode = mode; this.permMemory = {};
+    if (this.view) { const rt = this.view.rt; for (const k of Object.keys(rt.perm)) delete rt.perm[k]; Object.assign(rt.perm, presetPerms(rt.def, mode)); this.permMemory[rt.def.meta.id] = rt.perm; this.view.perms.asked.clear(); this.view.perms.onboarded = false; this.view.rerender(); }
+    this.renderPanel();
+  }
+  /** オフラインの帯（time: '7:12' など。false で消す） */
+  setOffline(time) { this.offline = time || null; this.view?.setOffline(this.offline); this.renderPanel(); }
 
   async init() {
     document.body.classList.toggle('stage-dark', this.theme === 'dark');
@@ -68,7 +84,8 @@ class Stage {
       onEdit: async (a) => { await this.openApp(a); this.setMode('edit'); },
       onRecord: async (a) => { await this.openApp(a); this.setMode('record'); },
       onDelete: (a) => { this.apps.splice(this.apps.indexOf(a), 1); this.launcher.redraw(); showToast(this.phone.layers.overlay, { text: `${a.name}を削除しました`, iconName: 'trash' }); },
-      onMake: () => showToast(this.phone.layers.overlay, { text: '話して頼む作り方は PC とつながっている時に使えます', iconName: 'info.circle' }),
+      onMake: () => showToast(this.phone.layers.overlay, { text: '話して頼む作り方はPCとつながっている時に使えます', iconName: 'info.circle' }),
+      onWarn: (m) => this.note(`並び: ${m}`, 'warn'),
     });
     this.renderPanel();
     this.loop();
@@ -79,6 +96,8 @@ class Stage {
       const script = await fetch(`/scenarios/${q.get('scenario')}.json`).then((r) => r.json());
       // 台本の clock: 場面に合った時刻（URL の clock が優先）
       if (script.clock && !q.get('clock')) setClock(script.clock);
+      if (script.perm && !q.get('perm')) this.permMode = script.perm;
+      if (script.offline && !q.get('offline')) this.offline = script.offline;
       this.director.play(script.steps || script);
     }
     window.__stage = this;
@@ -97,7 +116,9 @@ class Stage {
       const url = recName.startsWith('/') ? recName : `/fixtures/rec/${def.meta.id}/${recName}.json`;
       replay = await fetch(url).then((r) => (r.ok ? r.json() : null)).then((d) => (d ? normalizeRec(d) : null)).catch(() => null);
     }
-    const rt = new Runtime({ def, SQL: this.SQL, platform: this.platform, replay, startedAt: demoClock() });
+    const perms = this.permMemory[def.meta.id] || presetPerms(def, this.permMode);
+    const rt = new Runtime({ def, SQL: this.SQL, platform: this.platform, replay, startedAt: demoClock(), perms });
+    this.permMemory[def.meta.id] = rt.perm;
     rt.on('warning', (m) => this.note(m, 'warn'));
     await rt.init();
     this.app = a;
@@ -110,7 +131,7 @@ class Stage {
     }
     this.phone.layers.app.append(win);
     this.win = win;
-    this.view = new AppView({ rt, host: win, overlay: this.phone.layers.overlay, theme: this.theme, onEffect: (e) => this.onEffect(e), onNav: () => this.renderPanel() });
+    this.view = new AppView({ rt, host: win, overlay: this.phone.layers.overlay, theme: this.theme, offline: this.offline, onEffect: (e) => this.onEffect(e), onNav: () => this.renderPanel() });
     rt.start();
     this.renderPanel();
   }
@@ -147,7 +168,8 @@ class Stage {
         const top = v.visibleScreenEl();
         // 状態バーの文字の色は画面の型が決める（el._onMedia: 真偽か関数。カメラ・編集中のエディタなど暗い地の上は白）
         const m = top?._onMedia;
-        this.phone.setOnMedia(!!(typeof m === 'function' ? m() : m) && !v.rt.nav.sheet);
+        // 権限の説明・拒否の面が出ている間は、明るい地なので黒
+        this.phone.setOnMedia(!!(typeof m === 'function' ? m() : m) && !v.rt.nav.sheet && !top?.querySelector(":scope > .perm-gate"));
       } else this.phone.setTime(demoClock() + performance.now());
       this.recordMode.frame();
       if (now - panelT > 250) { panelT = now; this.updatePanelLive(); }
@@ -160,6 +182,7 @@ class Stage {
   async fastForward(ms) {
     const v = this.view; if (!v) return;
     this.ffBusy = true;
+    if (ms >= 4000) hideToast();   // 早送りで模擬の時計が進んだら、出ていた知らせも時間切れ（土台-17）
     const chunk = 100;
     for (let done = 0; done < ms; done += chunk) {
       v.rt.advance(Math.min(chunk, ms - done));
@@ -216,6 +239,8 @@ class Stage {
     p.append(h('h1', {}, 'app-factory 模擬'), h('h2', {}, v ? a.name : 'ランチャー'),
       h('p', {}, v ? `${a.def.meta.id}・版 ${v.rt.def.meta.version}・型 ${v.visibleScreenEl()?._tpl || '—'}・画面 ${v.currentScreen() || ''}` : '小アプリを押すと開きます。長押しで「説明・直す・録画して試す・削除」。'));
     if (a && a.errors?.length) p.append(h('div', { class: 'errors' }, a.errors.slice(0, 5).map((e) => h('div', {}, `${e.path}: ${e.msg}`))));
+    // 文言と作法の検査（§13・§4.14.3）。AI が書いた文言の直す候補
+    if (v) { const lint = lintDefinition(v.rt.def); if (lint.length) p.append(h('details', { class: 'lint' }, h('summary', {}, `文言の検査 ${lint.length}件`), ...lint.slice(0, 12).map((r) => h('div', { class: r.level === 'error' ? 'k-warn' : '' }, r.text)))); }
     this.noteEl = h('p', {}, this.lastNote || '');
     p.append(this.noteEl);
     if (v) {
@@ -229,6 +254,14 @@ class Stage {
       p.append(h('div', { class: 'row', style: { marginTop: '8px' } },
         btn('5 秒早送り', () => this.fastForward(5000)), btn(this.editMode.active ? '修正を終える' : '修正モード', () => this.setMode(this.editMode.active ? 'none' : 'edit')),
         btn(this.recordMode.active ? '録画を終える' : '録画モード', () => this.setMode(this.recordMode.active ? 'none' : 'record')), btn('ホームへ', () => this.goHome())));
+    }
+    {
+      // 初めの状態（権限・オフライン）を選ぶ。台本では {perm: "ask"|"granted"|"denied"} {offline: "7:12"|false}
+      const btn = (label, on, fn) => { const b = h('button', { 'aria-pressed': String(on) }, label); b.addEventListener('click', fn); return b; };
+      p.append(h('h3', {}, '初めの状態'));
+      p.append(h('div', { class: 'row' },
+        btn('権限: 初めて', this.permMode === 'ask', () => this.setPermMode('ask')), btn('許可済み', this.permMode === 'granted', () => this.setPermMode('granted')), btn('拒否済み', this.permMode === 'denied', () => this.setPermMode('denied')),
+        btn(this.offline ? 'オンラインに戻す' : 'オフライン', !!this.offline, () => this.setOffline(this.offline ? null : '7:12'))));
     }
     p.append(h('div', { class: 'row', style: { marginTop: '8px' } },
       (() => { const b = h('button', {}, this.theme === 'dark' ? 'ライトにする' : 'ダークにする'); b.addEventListener('click', () => { this.setTheme(this.theme === 'dark' ? 'light' : 'dark'); this.renderPanel(); }); return b; })(),
