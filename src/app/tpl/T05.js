@@ -15,6 +15,7 @@ defineTemplate('T05', (view, sd, c, o) => {
   const editor = body.find((b) => EDITOR_PARTS.has(b.type));
   if (!editor) return plain(view, sd, c, o);
   const el = h('div', { class: 'screen t05' });
+  el._onMedia = () => el.classList.contains('editing');   // 編集中は暗い地なので状態バーを白に
   const slots = {
     el,
     top: h('div', { class: 't05-top' }),

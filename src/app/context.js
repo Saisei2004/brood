@@ -3,10 +3,10 @@
 import { getBlock } from '../core/registry.js';
 import { h, icon } from '../ui/dom.js';
 
-export function makeCtx(view, { scope = {}, screen, tpl, onMedia = false, live, data }) {
+export function makeCtx(view, { scope = {}, screen, tpl, variant = null, onMedia = false, live, data }) {
   const rt = view.rt;
   const c = {
-    rt, view, scope, screen, tpl, onMedia,
+    rt, view, scope, screen, tpl, variant, onMedia,
     val(v, extra) { return rt.resolveSafe(v, extra ? { ...scope, ...extra } : scope); },
     test(when, extra) { if (when == null) return true; try { return rt.test(when, extra ? { ...scope, ...extra } : scope); } catch { return false; } },
     act(item, extra, kind = 'tap', value) { if (view.editMode?.active) return; rt.uiEvent(item, kind, extra ? { ...scope, ...extra } : scope, value); },
@@ -15,7 +15,7 @@ export function makeCtx(view, { scope = {}, screen, tpl, onMedia = false, live, 
     onData(fn) { data.push(fn); },
     label(col) { return labelOf(rt, col); },
     unit(col) { for (const p of Object.values(rt.packs)) if (p?.units?.[col]) return p.units[col]; return ''; },
-    child(extraScope) { return makeCtx(view, { scope: { ...scope, ...extraScope }, screen, tpl, onMedia, live, data }); },
+    child(extraScope) { return makeCtx(view, { scope: { ...scope, ...extraScope }, screen, tpl, variant, onMedia, live, data }); },
   };
   return c;
 }
@@ -28,7 +28,7 @@ const COMMON = { name: '名前', title: '題名', body: '本文', created_at: '�
 
 /** 部品 1 つを描く。when があれば毎フレーム見え隠れを切り替える。部品が無ければ代わりの札を出す */
 export function renderItem(c, item) {
-  const block = getBlock(item.type);
+  const block = getBlock(item.type, c.rt.def.meta?.id);
   let el;
   if (!block?.render) {
     c.rt.warnOnce(`画面部品 ${item.type} はまだ模擬にありません`);

@@ -54,17 +54,33 @@ shots/core/              確認用のスクリーンショット
 
 ## 型（画面のレイアウト）
 
-画面定義に型の ID は書かない（スキーマが許さない）。土台が画面の `type` と部品から推す（`templates.js` の `inferTemplate`）。
-`camera` → T03（記録中の T04 を重ねた形）、`map` → T02、`sheet` → T07、`settings` → T09（自動で作る）、
-`ui.timer` か `ui.card kind: numbers` → T11、先頭が `ui.chart` → T05、それ以外 → T01。
-部品の置き場所・主ボタンの位置・余白は型が決める。例: カメラの型では大きな数字は右上、目盛りは右端、一時の文字は下の帯、
+画面定義に型の ID は書かない（スキーマが許さない）。型と変種は `src/app/infer.js` の `inferLayout(画面定義, rt, id)` が `{template, variant}` で決める。引く順:
+1. 画面定義の手がかりの鍵 `template`・`variant`（レシピが作る仮想の画面だけが書ける。例 recipe.teach の画面は `T08`＋`teach`）。
+2. アプリの規則 `defineLayoutRule((sd, rt, id) => ({template, variant}) | null, { app })`（app を付けるとそのアプリだけ。例 sound_id の曲の結果 → T11 の result）。
+3. 内容からの規則: `camera` → T03、`map` → T02（`ui.map` が `follow: heading` なら変種 heading）、`settings` → T09（自動で作る）、`sheet` → T07、
+   `ui.image_editor`・`ui.free_screen` → T05、`ui.text_editor` → T07 の変種 long（長文）、`ui.timer` か `ui.card kind: numbers` → T11、
+   `prominence: half_screen` の `ui.button` → T10、`ui.device_card`、または `ui.metric`（hero）と `ui.gauge` → T06、`ui.form` → T07、それ以外 → T01。
+
+型の描き方は `defineTemplate(id, fn, { variant, app })` で登録する。描く時は「型＋変種＋アプリ → 型＋変種 → 型＋アプリ → 型」の順に探す
+（例 p01 は `defineTemplate('T02', fn, { variant: 'heading', app: 'location_game' })`、p08 は T01 の history・ambient と T08 の teach）。
+型の根の要素には `data-variant` が付き、class は `tNN`・`tNN--変種` の形（部品の class は担当の接頭辞 `p02-` など）にする。
+状態バーの文字の色は型が決める: 根の要素の `_onMedia`（真偽か、毎フレーム呼ぶ関数）が真なら白（カメラの型、T05 の編集中など）。
+
+部品の置き場所・主ボタンの位置・余白は型が決める。例: カメラの型（T03）では映像（`ui.camera_view`・`ui.ar_view`・登録に `slot: 'media'` を書いた部品）は全面、
+大きな数字は右上、目盛りは右端、一時の文字は下の帯、帯（banner）は上、`ui.choice` は下のモードの段、主ボタンは下端。
+シャッターの段（左＝写真から・中央＝シャッター・右＝履歴）は部品が `c.t03 = {el, top, bottom, modes, left, center, right}` に入れる（入れた時だけ出る）。
 進行のレシピ（`recipe.set_progress`）があれば状態の帯・一時停止・長押しで終了を土台が足す。
+
+**T04 記録中ダッシュボード**（カメラの無い形）: [上] 帯 ／ [中] 主数字・副数字・地図やグラフ ／ [下] 操作。部品は `c.t04 = {el, top, main, bottom}` を受け取る。`slot: 'media'` の部品は画面いっぱい（p03 の記録中）。本文に `ui.camera_view` があればカメラの形（T03 と同じ描き方）。
+
+**T07 の変種 long（長文。書く画面）**: 戻る＋小さい題名、大見出しなし、本文の部品、[下] 道具の帯。部品は `c.t07 = {el, scroll, tools}` の `tools` に帯を入れる（入れると下に浮く）。
+
+**タブの中の画面**: 下端のボタン（`.bottom-bar`）はタブバー（83pt）の上に置く。T02 はシートの低い段と下の浮きにタブバーの高さを足す。
 
 **T05 エディタ**（`src/app/tpl/T05.js`、担当 p05）: 本文に `ui.image_editor`（または `ui.text_editor`・`ui.free_screen`）があると、
 [上の帯] キャンセル ↶ ↷ 比較 履歴 完了 ／ [中央] 写真 ／ [下] 操作パネル＋道具の列 の枠になり、編集中は暗い地に固定する。
 エディタの部品は `c.t05 = {el, top, stage, panel, tools}` を受け取って帯に中身を入れ、返した要素は stage に置かれる。
-ほかの部品は操作パネルの上に並ぶ。エディタの部品が無い T05（先頭が `ui.chart` の画面）は大見出し＋中身＋下端のボタンで描く。
-画面定義に template を書けないため、今は `proc.image_pipeline` が `ui.image_editor` を含む画面に T05 を付けている（REQUESTS.md）。
+ほかの部品は操作パネルの上に並ぶ。エディタの部品が無い T05 は大見出し＋中身＋下端のボタンで描く。編集中は状態バーを白にする（`_onMedia`）。
 
 **T06 ダッシュボード**（`src/app/tpl/T06.js`、担当 p10。p09 の今日のまとめも使う）: 画面の本文を上から見て置き場所を決める。
 - `ui.choice` → 見出しの下の segment（値は `ui.<id>.value`）。`ui.card`（`kind: chip`・`source` あり）→ 場面チップの横並び。押すと確認なしで `tap` を実行し、5 秒の「取り消す」トーストを出す（`tap` が `call:<部品>.<動作>` なら取り消しは `call:<部品>.undo`）。
@@ -72,7 +88,6 @@ shots/core/              確認用のスクリーンショット
 - タイルは押す = 最もよく使う 1 動作、長押し・右上の › = 詳細シート。送信中（`sending`）は押しても何もしない、失敗（`failed`）は理由を赤字で出して揺れる、応答なし（`unreachable`）は記号に斜線で、押すと詳細。
 - 作り方の差し替え: `defineTileAdapter(type, adapter, { app })`。`adapter(item, c, fallback)` がタイルの記述 `{key, size: s|w|l, group, name, icon, state, value, unit, on, status, note, tag, body(), bodyKey, tap(), detail(api), detailTitle, detailDetent}` の配列を返す。`app`（meta.id）を付けるとそのアプリだけに効く。`fallback`／`TILE_DEFAULTS` が既定の作り方。`{tiles, empty}` の形なら、タイルが 1 枚も無い時の空の状態（`{icon, title, body}`）も出せる。`'scene_toast'` は場面チップのトーストの文。
 - 詳細シートの `api`: `live(fn)`（開いている間だけ毎フレーム）・`onData(fn)`・`close()`・`refresh()`。
-- 画面定義に template を書けないので、今は `ui.device_card` を含む画面だけが T06 になる（ほかは REQUESTS.md の p09）。
 
 **T02 地図＋下シート**（`src/app/tpl/T02.js`、担当 p02。p01 位置ゲーム・p03 運動記録・p06 ひび帳も使う）: 画面の `type: map` がこの型になる。見た目は `src/styles/ext/p02.css` の `.t02-*`。
 - 置き場所: 本文の最初の `ui.map` → 全面の地図。`ui.metric`（`prominence: hero`）→ 上の案内板（矢印の記号＋距離＋文）。`ui.banner` → 上に浮く帯。`ui.button`（`role: primary`・`prominence: large`）→ 下中央の色付きガラス。残りの部品 → 下シート。残りがボタンだけならシートを作らず、下に 1 枚のガラスの列にする。
@@ -81,18 +96,21 @@ shots/core/              確認用のスクリーンショット
 - 浮き（右上の 1 枚のガラス）: 現在地・地図の種類（標準／色を抑える）・北を上（回っている時だけ）。
 - シートの段: low（先頭の 1〜2 個が見える高さ。中身が少なければ全部）・mid（画面の約半分）・high（上まで。地図は暗くなり触れない）。つまみでも中身でもドラッグで動き、mid までは地図も触れる。見えている部品の組（`when`）が変わった時だけ段を決め直す: 検索欄を開いた → high、ピンを選んだ・`${…}` の一覧（検索結果・候補）・`ui.card kind: header` → mid、それ以外 → low。
 - シートの中の描き方: `ui.search`（右に声の記号。開いている時は「キャンセル」）、`ui.list`（`style: grid` はよく使う場所のチップ、`cards` は候補の比較、`compact`・既定は行）、`ui.card kind: header`＋閉じる、`ui.choice`（`mode` で segment）、`ui.button_row`（記号＋文字の横並び）、`photo_grid`（`kind: map` の札は地図の切り抜き）、`ui.metric` の列＋終了ボタン。ほかの部品は土台の描き方。
-- 記号: 土台の icon-map に無い SF 名は `T02.icons.js`（Lucide の形。`node tools/gen-t02-icons.cjs` で作る）で描く。`import { sym } from '../app/tpl/T02.js'` で使える。
+- 記号: 地図・乗り物・店の記号も土台の icon-map にある。`import { sym } from '../app/tpl/T02.js'` は土台の icon() と同じ。
+- タブの中（`o.inTabs`）では根に `t02--tabs` が付き、シートの低い段と下の浮きをタブバーの上に置く。
 
 **T10 1 ボタン待受**（`src/app/tpl/T10.js`、担当 p08）: 本文に `ui.button`（`prominence: half_screen`、`tap: run:<部品>`）があると、中央の大ボタン（168px）＋下の「最近」の行の画面になる。
 - ボタンの見た目は対象の部品の出力で決まる: `state`（idle・listening・searching・found・none・denied）、`level`（0〜1、輪が音量に反応。動きを減らす設定では太さだけ）、`elapsed`・`limit`・`hint`、`auto`（長押しで自動で聴き続ける。上に止める札）、`result`（見つかった物）。動作は `run`・`stop`・`auto`・`retry`・`close` を呼ぶ。
 - 見つからない時はヒントと「もう一度」、`when` が真のほかの `ui.button` を並べる。結果は下から出るパネル（下へ引いて閉じる。開いている間はタブバーを隠す）。
-- 結果の中身（ジャケット・地図）は `registerT10Media(appId, {media(row,size), map(row,view), mount(view)})` でアプリが差し替える。`ui.card kind: header` の `source` 行を持つ画面は T11 の変種（全画面の詳細）として同じ描き方を使う。
-- inferTemplate に T10 の規則が無いため、今は p08 の `input.song_recognize` が 'ready' で画面に template を付けている（REQUESTS.md の p08）。
+- 結果の中身（ジャケット・地図）は `registerT10Media(appId, {media(row,size), map(row,view), mount(view)})` でアプリが差し替える。T11 の変種 result（`defineTemplate('T11', …, { variant: 'result' })`。sound_id は `ui.card kind: header` の `source: row` の画面を規則で選ぶ）は全画面の詳細として同じ描き方を使う。
 
 ## 部品の足し方
 
 1. 処理系なら `src/blocks/<type>.js`、画面部品なら `src/blocks/ui/<type>.js` を作る。
 2. `registerBlock('<type>', {...})` で登録し、`src/blocks/index.js`（または `ui/index.js`）に import を 1 行足す。
+3. 一つのアプリだけの実装は `registerBlock('<type>', {...}, { app: '<meta.id>' })`。そのアプリでは共有の実装より優先され、
+   書かなかった鍵（primary・create・render）は共有の実装を引き継ぐ。画面部品の `render(item, c, base)` の `base` は共有の描き方（無ければ null）。
+   画面部品の登録に `slot: 'media'` を書くと、カメラの型・T04 で画面いっぱいに置かれる。
 
 処理系の部品:
 
@@ -110,6 +128,13 @@ registerBlock('proc.example', {
 ```
 
 画面部品: `render(item, c)` が要素を返す。`c.val(式)`・`c.act(item, scope)`（tap を実行）・`c.live(fn)`（毎フレーム）・`c.onData(fn)`（表の変更）。
+`c.tpl`・`c.variant` は描いている画面の型と変種、`c.t03`・`c.t04`・`c.t05`・`c.t07` は型が渡す置き場所。
+
+よく使う効果: `{toast: {text, icon, undo}}`（undo は「取り消す」で行う動作。部品からは `rt.effect({type: 'toast', text, icon, undo: () => …})`）。
+`delete:<表>` の動作は「削除しました」のトーストを出し、「取り消す」で戻す。
+共有の `proc.ask_ai` は模擬（state・遅れ・output の形の見本の答え）。答えの中身は `defineAiAnswer((input, ctx) => 値, { app })` で決める。
+`ui.choice` は `items`・`bind`・`mode`、`ui.list` の `row` は `title・subtitle・thumb・snippet・trailing`（trailing が真偽ならスイッチ）と `group_by` を読む。
+記号: SF Symbols の名前 → Lucide の対応は `src/ui/icon-map.js`（Lucide の名前で直接使う物は `EXTRA_ICONS`）。足したら `node tools/gen-icons.mjs`。
 見た目は `src/ui/kit.js` の部品とトークンだけを使う。未実装の部品は「この部品はまだ模擬にありません」の札と警告で代わりに動く。
 
 ## 台本の書き方
@@ -128,6 +153,8 @@ registerBlock('proc.example', {
 | `wait` / `advanceSim` / `until` | 実時間で待つ／模擬の時計だけ早送り／式が真になるまで待つ（`screen == set_summary` も可） |
 | `shot` / `note` / `mode` / `home` / `theme` / `speed` | 撮影の合図／解説／`edit`・`record`・`none`／ホームへ／テーマ／速さ |
 
+台本の形 `{"about": "…", "clock": "19:30", "steps": [...]}` の `clock` で、アプリを開いた時の模擬の時刻を決める（夜の場面など。無ければ 7:40）。
+
 対象: `launcher.icon:<id>`・`launcher.make`・`tab:<画面>`・`text:<見えている文字>`・`button:<文字か aria-label>`・`part:<部品の札>`・`menu:<項目>`・`css:<セレクタ>`。
 
 撮影: `node tools/shoot.mjs <台本名> [--theme dark]` → `shots/core/<台本>-<テーマ>-<名前>.png`。コンソールのエラーが 1 つでもあれば終了コード 1。
@@ -143,6 +170,7 @@ registerBlock('proc.example', {
 ```
 
 `t` は ms。関節は COCO の 17 点（`l_knee` など）で 0..1（縦長 9:19.5 の枠）。入力の再生の時計は、カメラの画面（`type: camera`）を開いた時を 0 とする。
+録画の `touch`（`{t, act, value, …}`）と `speech`（`{t, text}`）は、実行系がこの時計で `replay.touch`・`replay.speech` の出来事として流す（部品は `api.on('replay.touch', fn)` で聞く）。
 録画モードの「保存して PC に送る」は同じ形で `out/rec/<app>/<name>.json` に書く。
 
 試験（PC の MCP `test_run` が呼ぶ。カレントは app-factory）:
@@ -154,7 +182,8 @@ node mock/tools/run-test.mjs --app pose_fitness --test T-COUNT-01
 
 定義は `--def` > `DODAI_APP_FILE` > `$DODAI_STORE/apps/<id>/versions` の最新 > `apps/index.json` > `spec/examples`。
 録画 `rec://<app>/<name>` は `$DODAI_STORE/recordings/<app>/<name>/data.json` か `fixtures/rec/<app>/<name>.json`。
-合格で終了コード 0、不合格 1、実行できない 2。式の関数: `count(表)`・`exact_rate(表)`・`recall(表, label.bad_form)`・`p95/p50/mean`・`<部品>.state_at(t)`・`label.*`。
+合格で終了コード 0、不合格 1、実行できない 2。式の関数: `count(表)`・`count(a.ev)`（出来事の数）・`a.ev[0]`（n 番目の時刻）・`exact_rate(表)`・`recall(表, label.bad_form)`・`p95/p50/mean`・`<部品>.state_at(t)`・`label.*`。
+出来事の記録はアプリを始める前から付く（`app.open` の規則が出す最初の出来事も入る）。
 
 ## 色の名前の対応
 
@@ -163,8 +192,10 @@ node mock/tools/run-test.mjs --app pose_fitness --test T-COUNT-01
 
 ## 未実装・割り切り
 
-- 処理系: `recipe.voice_note`・`recipe.search`・`input.mic`・`input.location`・`input.photo_pick`・`input.weather`・`proc.geocode`・`proc.ask_ai`・`data.query`・`proc.aggregate`・`ctrl.job_queue`・`output.notify`・`output.export` ほか（06 ひび帳は開くが、これらは空の部品）。
-- 画面部品: `ui.audio`・`ui.image_view`・`ui.ar_view`・`ui.image_editor`・`ui.free_screen`・`ui.canvas` と later の物。T05・T06 は推す規則と骨組みだけで（T02 は p02、T10 は p08 が作り込み済み）、専用の作り込みは T01・T03/T04・T07・T09・T11・T12。
+- 処理系（共有の実装が無い物）: `recipe.voice_note`・`recipe.search`・`input.mic`・`input.location`・`input.photo_pick`・`input.weather`・`proc.geocode`・`data.query`・`proc.aggregate`・`ctrl.job_queue`・`output.notify`・`output.export` ほか。各アプリが `{ app }` 付きで自分の実装を持つ（REQUESTS.md）。`proc.ask_ai` は共有の模擬がある。
+- 画面部品（共有の実装が無い物）: `ui.audio`・`ui.image_view`・`ui.ar_view`・`ui.image_editor`・`ui.free_screen`・`ui.canvas` と later の物。`ui.list` の左へ払う操作（swipe）。
+- アプリのロック（meta.privacy.lock）・通知の帯・FTS5 は土台に無い（p06・p08 が自前で持つ。REQUESTS.md の見送り）。
+- 模擬の時計: 既定はアプリを開いた時 2026-12-13 7:40。`?clock=19:30`（か `2026-12-13T19:30`）、または台本の `"clock": "19:30"` で場面に合った時刻にできる。
 - 規則の時刻の条件（毎朝 7 時など）、通知、iPad の 2 列、Android の見た目、横向き。
 - 修正モードの「案」は模擬（触れた部品と言葉から、消す・名前を変える・並びを変える・色を変える・主ボタンにする の 5 型だけ）。本物は AI が作る。
 - 録画モードは模擬の映像の入力（再生中の録画）を書き出す。本物のカメラ・マイクは使わない。
@@ -252,7 +283,7 @@ node mock/tools/run-test.mjs --app pose_fitness --test T-COUNT-01
 ### p01 ノラリさんぽ（ペルソナ 01、id location_game）
 
 - 定義: `../spec/apps/01-location_game.yaml`（生 6.8KB・gzip 2.9KB）。種類 24 と持ち物は `shared/norari/species_v1.json`。ノラリの絵は `src/render/ext/p01/creatures.js`（SVG で手描き、番号から描く）、カメラ映像の模擬は `src/render/ext/p01/scene.js`（すみか 4 種）。
-- 画面: 冒険（型 T02G＝自分中心・50° 傾けた色を落とした地図、ノラリは地面に立つ絵、40m の輪、下に浮く「ノラリ帳・メニュー・近く」）→ 出会い（T03、ui.ar_view。床を探す → 上へはじいて投げる → 揺れる。輪・おやつ・AR の入り切り・逃げる）→ 捕まえた（T11。回せる絵・つよさ・場所・日時、紙吹雪はここだけ 1 回）→ ノラリ帳（3 列、捕まえた=色・見かけた=影＋名前・まだ=影＋番号、すみかで絞る）→ 種類。近くのシート・メニュー（持ち物）・捕まえたノラリの一覧。
+- 画面: 冒険（型 T02 の変種 heading＝自分中心・50° 傾けた色を落とした地図、ノラリは地面に立つ絵、40m の輪、下に浮く「ノラリ帳・メニュー・近く」）→ 出会い（T03、ui.ar_view。床を探す → 上へはじいて投げる → 揺れる。輪・おやつ・AR の入り切り・逃げる）→ 捕まえた（T11。回せる絵・つよさ・場所・日時、紙吹雪はここだけ 1 回）→ ノラリ帳（3 列、捕まえた=色・見かけた=影＋名前・まだ=影＋番号、すみかで絞る）→ 種類。近くのシート・メニュー（持ち物）・捕まえたノラリの一覧。
 - 出現は scripts.spawn（55m のマス × 15 分の枠、近くの公園・川・駅前で「すみか」を決める）。捕まえる確率は scripts.catch_roll（輪の小ささ・投げの良さ・レア度・おやつ）。
 - 録画: `walk_morning`（駅の中で GPS が弱い → 歩く → 44 秒でポストンのそばに止まる。ランチャーの既定）、`walk_gps_jump`（120m の飛び）、`bus_ride`（バス 2 分）。`tools/fixtures/p01.mjs`。
 - 試験: T-JUMP-01（飛びを捨てる・距離が増えすぎない）、T-BUS-01（乗り物の間は数えない）、T-SPAWN-01（歩くとノラリが 3 匹以上出る）。

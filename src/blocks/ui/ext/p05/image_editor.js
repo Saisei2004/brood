@@ -552,7 +552,7 @@ class Editor {
         const eye = piButton(off ? 'eyeOff' : 'eye', { a11y: off ? `${stepName(s)}を戻す` : `${stepName(s)}を外す`, cls: `p05-eye ${off ? 'off' : ''}`, onTap: () => { this.P.toggle(i); this.haptic(); draw(); } });
         const del = piButton('trash', { a11y: `${stepName(s)}を削除`, cls: 'p05-del', onTap: () => {
           this.P.remove(i); draw(); this.haptic('light');
-          showToast(this.overlay, { text: '削除しました', iconName: 'trash', action: { label: '取り消す', onTap: () => { this.P.undo(); draw(); } } });
+          this.c.rt.effect({ type: 'toast', text: '削除しました', icon: 'trash', undo: () => { this.P.undo(); draw(); } });
         } });
         list.append(h('div', { class: `row p05-hrow ${off ? 'off' : ''}`, role: 'listitem' },
           h('span', { class: 'p05-hnum num', 'aria-hidden': 'true' }, String(i + 1)),

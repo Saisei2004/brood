@@ -164,6 +164,7 @@ registerBlock('ui.p10_log', {
 // ---------- リモコンを撮る ----------
 const STAGES = ['周りをぼかす', '送信', 'ボタンを読む', '命令と照合'];
 registerBlock('ui.p10_scan', {
+  slot: 'media',   // カメラの型で画面いっぱいに置く（映像を自分で描く）
   render(item, c) {
     const rt = c.rt, nid = item.node || 'home';
     const W = 402, H = 874, dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -181,8 +182,6 @@ registerBlock('ui.p10_scan', {
     const bottom = h('div', { class: 'p10-scan-bottom' }, hint, h('div', { class: 'p10-scan-shut' }, shutter));
     const wait = h('div', { class: 'p10-scan-wait' });
     const el = h('div', { class: 'p10-scan', role: 'img', 'aria-label': 'カメラの映像。机の上のリモコン' }, canvas, over, guide, top, bottom, wait);
-    // T03 の上の帯に入れられるので、画面いっぱいへ移す
-    requestAnimationFrame(() => { const scr = el.closest('.camera-screen'); if (scr && el.parentElement !== scr) scr.prepend(el); });
     let lastPhase = null, blur = 0, frozenT = 0, sheet = null;
     c.live((now) => {
       const sc = nodeOf(rt)?.out.scan;

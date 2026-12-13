@@ -96,9 +96,10 @@ claim('ui.text_editor', {
     const rec = h('div', { class: 'p06-rec', role: 'status', 'aria-label': '録音中' }, h('span', { class: 'dot' }), h('span', { class: 'p06-rec-m' }, h('span', { class: 'p06-rec-k' }, '録音中', recTime), live), bars,
       button({ label: '止める', iconName: 'stop.fill', variant: 'primary', onTap: () => rt.exec(`stop:${voice.id}`) }));
     const bar = h('div', { class: 'p06-ed-bar glass' }, tools, rec);
+    c.t07?.tools.append(bar);   // 道具の帯は型（T07 の変種 長文）の下の段に置く
     const lv = [];
     c.live(() => {
-      if (!box._mounted && box.isConnected) { box._mounted = true; const scr = box.closest('.screen'); box._screen = scr?.dataset.screen; scr?.append(bar); scr?.classList.add('has-bottom', 'p06-ed-screen'); grow(); requestAnimationFrame(grow); }
+      if (!box._mounted && box.isConnected) { box._mounted = true; box._screen = box.closest('.screen')?.dataset.screen; grow(); requestAnimationFrame(grow); }
       const o = voice?.out; const recording = o?.state === 'recording' && o.entry_id === id;
       bar.classList.toggle('recording', !!recording);
       if (recording) {

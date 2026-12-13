@@ -4,7 +4,6 @@
 //   fixtures/rec/home_control/scene_undo.json      場面「おやすみ」を押して 2 秒後に取り消した録画
 //   fixtures/rec/home_control/bedroom_cooling.json 寝室の室温が下がっていく 30 分の記録（途中で一度戻る）
 //   shared/home/house_v1.json                      模擬の家（機器・場面・自動実行・履歴の初期の行）
-//   src/blocks/ui/ext/p10/icons-data.js            家電の記号（Lucide の一部。土台の記号表に無い物）
 import { mkdirSync, writeFileSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -76,26 +75,7 @@ function bedroomCooling() {
 }
 
 // ---- 記号（Lucide の icon-nodes.json から、使う物だけ）----
-const ICONS = [
-  'lightbulb', 'lightbulb-off', 'air-vent', 'blinds', 'tv', 'plug', 'droplets', 'heater', 'lock', 'lock-open', 'monitor', 'monitor-off',
-  'thermometer', 'thermometer-snowflake', 'house', 'moon', 'door-open', 'power', 'snowflake', 'flame', 'sun', 'sun-snow', 'wind', 'fan', 'speaker', 'monitor-speaker', 'thermometer-sun',
-  'clock', 'chevron-right', 'chevron-up', 'chevron-down', 'chevron-left', 'triangle-exclamation-point', 'wifi-off', 'router', 'refresh-cw',
-  'undo-2', 'camera', 'scan', 'check', 'circle-check', 'circle-x', 'cloud', 'bluetooth', 'hand', 'zap', 'volume-2', 'volume-1', 'volume-x',
-  'list', 'log-in', 'arrow-left', 'eye', 'timer', 'map-pin', 'list-checks', 'minus', 'plus', 'x', 'info', 'bell', 'circle-dot',
-  'radio-tower', 'image', 'shield-check', 'smartphone', 'pointer', 'ellipsis', 'layout-grid', 'circle-question-mark', 'calendar-clock', 'house-plug',
-  'sunrise', 'link-off', 'rotate-ccw-clock', 'battery-low', 'circle-pause', 'arrow-up-down', 'workflow', 'cpu',
-];
-function icons() {
-  const nodes = JSON.parse(readFileSync(join(root, 'node_modules', 'lucide-static', 'icon-nodes.json'), 'utf8'));
-  const out = {}, missing = [];
-  for (const n of ICONS) { if (nodes[n]) out[n] = nodes[n].map(([tag, attrs]) => [tag, Object.fromEntries(Object.entries(attrs).filter(([k]) => k !== 'key'))]); else missing.push(n); }
-  const f = join(root, 'src', 'blocks', 'ui', 'ext', 'p10', 'icons-data.js');
-  mkdirSync(dirname(f), { recursive: true });
-  writeFileSync(f, '// 自動生成（tools/fixtures/p10.mjs）。Lucide Icons（ISC/MIT）https://lucide.dev の記号の一部。手で直さない。\n' +
-    '// 土台の記号表（src/ui/icon-map.js）に家電の記号が入ったら、こちらは消す（REQUESTS.md）。\nexport const P10_ICONS = ' + JSON.stringify(out) + ';\n');
-  console.log(`${f}  記号 ${Object.keys(out).length} 個`, missing.length ? `無い: ${missing.join(', ')}` : '');
-}
-
+// 家電の記号は土台の記号表（src/ui/icon-map.js の ICON_MAP・EXTRA_ICONS）にある（tools/gen-icons.mjs）。
 
 // ---- 模擬の家（shared/home/house_v1.json）。機器・場面・自動実行・昨夜からの履歴 ----
 function house() {
@@ -167,7 +147,6 @@ export default function makeP10() {
   writeRec('taps', taps());
   writeRec('scene_undo', sceneUndo());
   writeRec('bedroom_cooling', bedroomCooling());
-  icons();
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) makeP10();

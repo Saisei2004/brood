@@ -27,10 +27,6 @@ function sample(stream, t) {
 ownFor('input.location', {
   primary: 'location',
   create(api) {
-    // 冒険の地図（map 画面で ui.map が follow: heading）を p01 の型 T02G へ回す印（src/blocks/ui/ext/p01/game_map.js）
-    for (const sd of Object.values(api.runtime.def.screens || {})) {
-      if (sd.type === 'map' && (sd.body || []).some((b) => b.type === 'ui.map' && b.follow === 'heading')) sd.template ??= 'T02G';
-    }
     const rec = api.replay('location');
     let last = null;
     return {

@@ -165,7 +165,7 @@ function shutter(item, c) {
     if (s === 'result') return c.exec('call:meal.open_result');
     if (s === 'aiming') c.act(item);
   });
-  const retake = h('button', { class: 'p09-cam-side', 'aria-label': '撮り直す' }, icon('arrow.uturn.backward'), h('span', {}, '撮り直す'));
+  const retake = h('button', { class: 'p09-cam-side', 'aria-label': '撮り直す' }, icon('arrow.counterclockwise'), h('span', {}, '撮り直す'));
   pressable(retake, () => c.exec('call:meal.retake'));
   const wrap = h('div', { class: 'p09-shutter-row' }, h('span', { class: 'p09-cam-side ghost' }), btn, retake);
   let key = '';

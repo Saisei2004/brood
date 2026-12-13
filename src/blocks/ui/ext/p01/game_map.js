@@ -11,7 +11,6 @@ import { creatureSVG } from '../../../../render/ext/p01.js';
 import { glyph } from './glyphs.js';
 import { defineTemplate } from '../../../../app/templates.js';
 import { renderItem } from '../../../../app/context.js';
-import { showToast } from '../../../../ui/overlays.js';
 
 const TILT = 50, PERSP = 980, ZOOM = 1.55, SIZE = 3600;
 const rad = (d) => (d * Math.PI) / 180;
@@ -154,21 +153,17 @@ ownFor('ui.map', {
   },
 });
 
-// 冒険の画面の型。p02 の T02（地図＋下シート）は地図を自分で描くので、位置ゲームの「自分中心・傾き」の地図は
-// 別の型 T02G として置き、位置ゲームの map 画面（ui.map の follow: heading）だけをここへ回す（src/blocks/ext/p01/location.js が印を付ける）。
-// コアの直しの依頼: REQUESTS.md「p01: T02 の game の変種」。
-defineTemplate('T02G', (view, sd, c, o) => {
+// 冒険の画面の型: T02 の変種 heading（自分中心。土台が ui.map の follow: heading の map 画面に付ける）の、位置ゲームだけの描き方。
+// 地図は ui.map（位置ゲームの描き方）に任せる。
+defineTemplate('T02', (view, sd, c, o) => {
   const el = h('div', { class: 'screen p01-game' });
   const mapItem = (sd.body || []).find((b) => b.type === 'ui.map');
   if (mapItem) { const m = renderItem(c, { ...mapItem, _full: true }); if (m) el.append(m); }
   return el;
-});
+}, { variant: 'heading', app: 'location_game' });
 
-/** 遠いノラリを押した時の知らせ。土台のトーストは完了の印が付くので、位置の記号で出す */
-export function farToast(c, m) {
-  if (c.view?.overlay) showToast(c.view.overlay, { text: `あと${m}m近づいてください`, iconName: 'location' });
-  else c.rt.effect({ type: 'toast', text: `あと${m}m近づいてください` });
-}
+/** 遠いノラリを押した時の知らせ（位置の記号のトースト） */
+export function farToast(c, m) { c.rt.effect({ type: 'toast', text: `あと${m}m近づいてください`, icon: 'location' }); }
 
 export function goneKeys(rt) {
   const g = new Set(rt._p01gone || []);

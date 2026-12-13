@@ -27,9 +27,6 @@ claim('recipe.capture_ask', {
     const pack = rt.packs.nut || {};
     seedSampleHistory(db, rt.now(), foods);
     seedLearning(db, rt.now());
-    // 今日のまとめは T06（タイル）。画面定義には型を書けないので、土台の推しが付くまではここで指定する（REQUESTS.md）
-    const today = rt.def.screens?.today;
-    if (today && !today.template) today.template = 'T06';
     const o = api.out;
     Object.assign(o, { state: 'idle', scene: 'asa', slot: slotAt(rt.now()), slot_label: SLOT_LABEL[slotAt(rt.now())], items: [], regions: [], total: sumOf([]), stage: -1, stage_label: '', stages: STAGES,
       quality: 'wait', hint: '', request: null, request_text: '', title: '', used_cloud: false, saved_count: 0, saved_kcal: 0, last_items: 0, top1_rate: null, shot_no: 0, model: null });

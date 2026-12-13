@@ -3,9 +3,8 @@
 import { claim } from '../../../ext/p09/claim.js';
 import { h, fmtNumber } from '../../../../ui/dom.js';
 import { chart } from '../../../../ui/chart.js';
-import { segment, progressRing } from '../../../../ui/kit.js';
+import { segment } from '../../../../ui/kit.js';
 import { defineTileAdapter } from '../../../../app/tpl/T06.js';
-import { isMine } from '../../../ext/p09/claim.js';
 
 export const sampleTag = (txt = '見本') => h('span', { class: 'p09-tag' }, txt);
 const comma = (n) => (n == null ? '—' : Math.round(n).toLocaleString('ja-JP'));
@@ -116,21 +115,9 @@ claim('ui.choice', {
 
 // ---------- 今日のまとめ（T06 のタイル）----------
 // 合計と目標・三大栄養素を 1 枚の大きなタイル（l）にまとめる。三大栄養素は定義の ui.gauge（kind: bar）3 つから作る。
-// T06 のアダプターは部品の種類ごとに全アプリ共通なので、meal_log 以外は T06 の既定と同じ作り方に戻す（REQUESTS.md）。
-const fmtT = (v, format) => { if (v == null || v === '') return '—'; const n = Number(v); if (!Number.isFinite(n)) return String(v); return format === 'num1' ? n.toFixed(1) : Math.round(n).toLocaleString('ja-JP'); };
-function defaultMetric(item, c) {
-  const one = (m, i) => ({ key: `${item.id || 'm'}:${i}`, size: item.prominence === 'hero' && i === 0 ? 'w' : 's', name: String(c.val(m.label) ?? item.title ?? ''), value: fmtT(c.val(m.value), m.format || item.format), unit: m.unit, icon: m.icon });
-  const items = Array.isArray(item.items) ? item.items : item.items ? c.val(item.items) || [] : [{ label: item.label || item.title, value: item.value, format: item.format }];
-  return items.map(one);
-}
-function defaultGauge(item, c) {
-  const v = Number(c.val(item.value) ?? 0), lo = Number(c.val(item.min) ?? 0), hi = Number(c.val(item.max) ?? 1);
-  const p = hi > lo ? (v - lo) / (hi - lo) : 0;
-  const tgt = item.target ? c.val(item.target) : null;
-  return [{ key: `${item.id || 'g'}`, size: 's', name: String(c.val(item.label) ?? item.title ?? ''), value: fmtT(v), unit: tgt != null ? ` / ${fmtT(tgt)}` : '', bodyKey: p.toFixed(3), body: () => progressRing({ value: p, size: 44, stroke: 6 }) }];
-}
-defineTileAdapter('ui.metric', (item, c) => (isMine(c.rt) ? kcalTile(item, c) : defaultMetric(item, c)));
-defineTileAdapter('ui.gauge', (item, c) => (isMine(c.rt) ? [] : defaultGauge(item, c)));
+// アダプターは app: meal_log で登録する（他のアプリは T06 の既定の作り方のまま）。
+defineTileAdapter('ui.metric', (item, c) => kcalTile(item, c), { app: 'meal_log' });
+defineTileAdapter('ui.gauge', () => [], { app: 'meal_log' });
 
 function kcalTile(item, c) {
   const d = c.rt.nodes.get('day')?.out || {};

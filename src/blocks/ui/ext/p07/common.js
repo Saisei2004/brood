@@ -1,16 +1,9 @@
-// p07 の画面部品で共通に使う小道具。記号は土台の表に無い物を P07_ICONS から足す。
-import { icon, svg } from '../../../../ui/dom.js';
-import { P07_ICONS } from './icons-data.js';
+// p07 の画面部品で共通に使う小道具。
+import { icon } from '../../../../ui/dom.js';
 import { cropScene } from '../../../../render/ext/p07.js';
 
-export function ic(name, { cls = '' } = {}) {
-  const d = P07_ICONS[name];
-  if (!d) return icon(name, { cls });
-  const el = svg('svg', { viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': 2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', class: `icon ${cls}`.trim(), 'aria-hidden': 'true' });
-  for (const [tag, attrs] of d) el.append(svg(tag, attrs));
-  el.dataset.icon = name;
-  return el;
-}
+/** 記号（土台の記号表。Lucide の名前でも書ける） */
+export function ic(name, { cls = '' } = {}) { return icon(name, { cls }); }
 export const nodeOf = (rt, type, pred = () => true) => [...rt.nodes.values()].find((n) => n.cfg.type === type && pred(n));
 export const lensNode = (rt) => nodeOf(rt, 'recipe.capture_ask');
 export const teachNode = (rt) => nodeOf(rt, 'recipe.teach');

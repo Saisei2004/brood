@@ -1,5 +1,6 @@
 // 舞台: 端末を中央に置き、ランチャー・小アプリ・修正/録画モード・台本・解説パネルをまとめる。
 // URL: ?app=<id>（直接開く） &scenario=<名前>（scenarios/<名前>.json を再生） &theme=dark &panel=0 &rec=<録画名> &speed=1
+//      &clock=<時刻>（アプリを開いた時の模擬の時刻。'19:30' か '2026-12-13T19:30'。台本の "clock" でも決められる。既定 2026-12-13 7:40）
 import '../blocks/index.js';
 import '../blocks/ui/index.js';
 import { Runtime } from '../core/runtime.js';
@@ -76,6 +77,8 @@ class Stage {
     if (q.get('app')) { const a = this.apps.find((x) => x.id === q.get('app')); if (a) await this.openApp(a, null, { instant: true }); }
     if (q.get('scenario')) {
       const script = await fetch(`/scenarios/${q.get('scenario')}.json`).then((r) => r.json());
+      // 台本の clock: 場面に合った時刻（URL の clock が優先）
+      if (script.clock && !q.get('clock')) setClock(script.clock);
       this.director.play(script.steps || script);
     }
     window.__stage = this;
@@ -142,7 +145,9 @@ class Stage {
         v.frame(now);
         this.phone.setTime(v.rt.now());
         const top = v.visibleScreenEl();
-        this.phone.setOnMedia(!!top && top._tpl === 'T03' && !v.rt.nav.sheet);
+        // 状態バーの文字の色は画面の型が決める（el._onMedia: 真偽か関数。カメラ・編集中のエディタなど暗い地の上は白）
+        const m = top?._onMedia;
+        this.phone.setOnMedia(!!(typeof m === 'function' ? m() : m) && !v.rt.nav.sheet);
       } else this.phone.setTime(demoClock() + performance.now());
       this.recordMode.frame();
       if (now - panelT > 250) { panelT = now; this.updatePanelLive(); }
@@ -263,7 +268,18 @@ function firstRecording(def) {
 function aboutFrom(def) { return def?.meta?.description || ''; }
 function countRecords(rt) { let n = 0; for (const t of Object.keys(rt.def.data?.tables || {})) if (!rt.def.data?.seed?.[t]) n += rt.db.count(t); return n; }
 /** 模擬の時刻: 2026-12-13（土）の朝 7:40 */
-function demoClock() { return new Date(2026, 11, 13, 7, 40, 0).getTime(); }
+// 模擬の時計。アプリを開いた時の時刻（既定は 2026-12-13 7:40）。?clock= か台本の clock で変えられる
+let CLOCK = null;
+/** '19:30'（既定の日付のその時刻）か '2026-12-13T19:30'（その日時）を受け取る */
+export function setClock(v) {
+  const s = String(v ?? '').trim();
+  let m = /^(\d{1,2}):(\d{2})$/.exec(s);
+  if (m) { CLOCK = new Date(2026, 11, 13, Number(m[1]), Number(m[2]), 0).getTime(); return; }
+  const t = Date.parse(s.length <= 16 && /T\d\d:\d\d$/.test(s) ? `${s}:00` : s);
+  CLOCK = Number.isFinite(t) ? t : null;
+}
+if (q.get('clock')) setClock(q.get('clock'));
+function demoClock() { return CLOCK ?? new Date(2026, 11, 13, 7, 40, 0).getTime(); }
 function escapeHtml(s) { return String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
 
 const stage = new Stage();

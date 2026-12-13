@@ -56,21 +56,11 @@
 .p07-cam[data-state="frozen"] .p07-orig { bottom: calc(50% - 4px); }
 
 /* ---- 下の段 ---- */
-.p07-bottom { position: absolute; left: 0; right: 0; bottom: 0; padding: var(--space-6) 0 calc(var(--safe-bottom) + var(--space-4)); display: flex; flex-direction: column; gap: var(--space-6); align-items: center; z-index: 6; background: linear-gradient(to top, rgba(0, 0, 0, 0.55), rgba(0, 0, 0, 0)); transition: transform var(--dur-spring-standard) var(--ease-spring-standard), opacity var(--dur-fade-fast); }
-.p07-bottom.hide { transform: translateY(40px); opacity: 0; pointer-events: none; }
-.p07-modes { width: 272px; }
-.p07-modes .p07-choice .segment, .p07-modes > .segment { margin: 0; background: rgba(0, 0, 0, 0.45); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.2); }
-.p07-modes .segment .seg { color: rgba(255, 255, 255, 0.86); }
-.p07-modes .segment .seg[aria-selected="true"] { color: #000; }
-.p07-modes .segment .thumb { background: rgba(255, 255, 255, 0.95) !important; }
-.p07-shutter-row { width: 100%; padding: 0 var(--space-8); display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; }
-.p07-shutter-row .shutter { justify-self: center; }
 .p07-last { justify-self: start; width: 48px; height: 48px; border-radius: var(--radius-s); overflow: hidden; display: grid; place-items: center; background: rgba(255, 255, 255, 0.16); box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.85); color: #fff; }
 .p07-last canvas { width: 100% !important; height: 100% !important; }
 .p07-last .icon { width: 22px; height: 22px; }
 .p07-photo { justify-self: end; width: 48px; height: 48px; border-radius: var(--radius-full); display: grid; place-items: center; color: #fff; }
 .p07-photo .icon { width: 22px; height: 22px; }
-.camera-screen .cam-top:empty { display: none; }
 
 /* ---- 結果シート ---- */
 .p07-result-sheet .sheet-head { min-height: 32px; padding-bottom: 0; }

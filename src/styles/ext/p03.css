@@ -2,8 +2,6 @@
 
 /* ---------- 記録前（T02 の簡易版）---------- */
 .p03-start { display: flex; flex-direction: column; gap: var(--space-4); padding: var(--space-2) var(--gutter) 0; }
-/* タブの中では T02 のシートがタブバーの下に潜るので、その分だけ中身を持ち上げる（REQUESTS p03-6） */
-.tabs-root .p03-start { padding-bottom: 84px; }
 .p03-start-top { display: flex; justify-content: center; }
 .p03-start .btn.block { width: 100%; }
 .p03-hint { margin: 0; font-size: var(--type-footnote); line-height: var(--lh-footnote); color: var(--label-secondary); text-align: center; }
@@ -14,10 +12,7 @@
 .pill.p03-gps.wait .dot { animation: rec-blink 1.2s ease-in-out infinite; }
 .phone[data-reduce-motion="true"] .pill.p03-gps .dot { animation: none; }
 
-/* ---------- 記録中（T04。カメラの無い記録中ダッシュボード）---------- */
-/* 型 T04 の骨組みは黒い地のカメラ画面なので、この画面だけ地と置き場所を戻す */
-.screen[data-screen$="_live"] { background: var(--bg-base) !important; }
-.screen[data-screen$="_live"] .cam-top { inset: 0; left: 0; top: 0; display: block; }
+/* ---------- 記録中（T04。カメラの無い記録中ダッシュボード。部品が画面いっぱいに描く）---------- */
 .p03-live { position: absolute; inset: 0; display: flex; flex-direction: column; background: var(--bg-base); color: var(--label-primary); }
 .p03-live-top { display: flex; align-items: center; justify-content: space-between; padding: calc(var(--safe-top) + var(--space-3)) var(--gutter) var(--space-3); }
 .p03-live-top .pill { background: var(--fill-quiet); }

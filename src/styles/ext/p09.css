@@ -1,9 +1,7 @@
 /* ペルソナ p09（食事記録）専用。部品のクラスは p09- で始める。値はトークンだけ */
 
-/* タブの画面の下端ボタン（撮る）をタブバーの上に上げる（土台の bottom-bar はタブバーと重なる: REQUESTS.md） */
-.screen.has-tabbar:has(.p09-slots, .p09-pipe, .p09-hero) .bottom-bar { bottom: 83px; padding-bottom: var(--space-3); }
+/* タブの画面の下端ボタン（撮る）の詰め方。タブバーの上に上げるのは土台（components.css）が行う */
 .screen.has-tabbar:has(.p09-slots, .p09-pipe, .p09-hero) .scroll { padding-bottom: 260px; }
-.screen.has-tabbar:has(.p09-slots, .p09-pipe, .p09-hero) .bottom-bar::before { inset: -28px 0 -83px 0; }
 .screen.has-tabbar:has(.p09-slots) .bottom-bar { gap: var(--space-2); }
 .screen.has-tabbar:has(.p09-slots) .bottom-bar > .btn, .screen.has-tabbar:has(.p09-slots) .bottom-bar > * > .btn { min-height: 48px; }
 .screen.has-tabbar:has(.p09-slots) .bottom-bar .btn-row .btn { min-height: 40px; background: transparent; }

@@ -1,8 +1,12 @@
 // 画面部品: 一覧（§4.1）。source の簡易クエリを実行し、表の変更に追従する。
 // style: rows（既定）| cards（大きな行。始める画面のメニューなど）。空・エラー・ゴミ箱の状態を持つ。
+// row（スキーマの list_row）: title・subtitle・thumb（画像の URL か記号の名前）・snippet・trailing。
+//   trailing が真偽になる時は行の右端のスイッチ。切り替えると tap を scope {row, value} で実行する（行そのものは押せない）。
+//   snippet は tap の無い一覧では「開くと中が出る行」（押すと snippet を下に出す）。tap があれば 3 行目に出す。
+// group_by: 行の列名か式。値ごとに見出しを付けて分ける（出てきた順）。
 import { registerBlock } from '../../core/registry.js';
 import { h, icon, pressable } from '../../ui/dom.js';
-import { list, emptyState, errorState, section, listRow } from '../../ui/kit.js';
+import { list, emptyState, errorState, section, listRow, toggle } from '../../ui/kit.js';
 import { runQuery, queryTable, childSummary, showValue, estimateMinutes, fkName, tableCols } from './_shared.js';
 
 registerBlock('ui.list', {
@@ -47,14 +51,50 @@ function content(item, c, table, rows) {
     if (subtitle && typeof subtitle === 'string') subtitle = humanizeRule(c, subtitle);
     if (typeof title === 'string') title = humanizeRule(c, title);
     const icon = r.spec?.icon;
-    return {
-      title: String(title ?? ''), subtitle, value,
-      lead: icon ? { icon } : null,
-      onTap: item.tap ? () => c.act(item, { row: r }) : null,
+    const thumb = rowSpec.thumb ? c.val(rowSpec.thumb, scope) : null;
+    const trailing = rowSpec.trailing ? c.val(rowSpec.trailing, scope) : undefined;
+    const snippet = rowSpec.snippet ? c.val(rowSpec.snippet, scope) : null;
+    const isSwitch = typeof trailing === 'boolean';
+    const out = {
+      title: String(title ?? ''), subtitle, value: value ?? (trailing != null && !isSwitch ? String(trailing) : null),
+      lead: thumb ? (/^(data:|blob:|https?:|\/)/.test(String(thumb)) ? { thumb: h('img', { src: String(thumb), alt: '' }) } : { icon: String(thumb) }) : icon ? { icon } : null,
+      onTap: item.tap && !isSwitch ? () => c.act(item, { row: r }) : null,
       dataset: { rowId: r.id },
     };
+    if (isSwitch) {
+      out.chevron = false;
+      out.trailing = toggle({ checked: trailing, label: String(title ?? ''), onChange: (v) => { if (item.tap) c.exec(item.tap, { row: r, value: v }); if (item.id) c.rt.uiEvent(item, 'change', { row: r }, { row: r.id, value: v }); } });
+    }
+    if (snippet != null && snippet !== '') {
+      if (item.tap && !isSwitch) out.subtitle = [out.subtitle, String(snippet)].filter(Boolean).join('\n');
+      else out._snippet = String(snippet);
+    }
+    if (item.group_by) out._group = r[item.group_by] !== undefined ? r[item.group_by] : c.val(/\$\{/.test(item.group_by) ? item.group_by : `\${${item.group_by}}`, scope);
+    return out;
   });
-  return list(items, { header: item.title ? String(c.val(item.title)) : null });
+  const header = item.title ? String(c.val(item.title)) : null;
+  const build = (rs, hd) => {
+    const el = list(rs, { header: hd });
+    // 開くと中が出る行（tap の無い一覧の snippet）
+    rs.forEach((r, i) => {
+      if (!r._snippet) return;
+      const row = el.querySelectorAll('.row')[i];
+      if (!row) return;
+      const more = h('div', { class: 'row-snippet', hidden: true }, r._snippet);
+      row.classList.add('expandable'); row.setAttribute('aria-expanded', 'false');
+      row.append(h('span', { class: 'chev' }, icon('chevron.down')));
+      row.after(more);
+      pressable(row, () => { const open = more.hidden; more.hidden = !open; row.setAttribute('aria-expanded', String(open)); row.classList.toggle('open', open); });
+    });
+    return el;
+  };
+  if (!item.group_by) return build(items, header);
+  const groups = new Map();
+  for (const it of items) { const k = it._group == null ? '' : String(it._group); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(it); }
+  const wrap = h('div', { class: 'list-groups' });
+  let first = true;
+  for (const [k, rs] of groups) { wrap.append(build(rs, first && header ? `${header}${k ? `・${k}` : ''}` : k || null)); first = false; }
+  return wrap;
 }
 const TABLE_WORD = { menus: 'メニュー', exercises: '種目', sets: '記録', entries: '記事', form_events: 'フォームの指摘' };
 function humanizeRule(c, s) { return c.label(s) !== s ? c.label(s) : s; }

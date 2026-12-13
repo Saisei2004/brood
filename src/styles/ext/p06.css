@@ -88,7 +88,7 @@
 .p06-yc-x { margin-top: var(--space-2); font-size: var(--type-body); line-height: var(--lh-body-para); color: var(--label-primary); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 
 /* ---- 記録を読む ---- */
-.screen:has(.p06-reader) .large-title, .screen:has(.p06-ed) .large-title { display: none; }
+.screen:has(.p06-reader) .large-title { display: none; }
 .p06-reader { display: block; }
 .p06-hero { margin: 0; height: 300px; overflow: hidden; }
 .p06-hero-pad { height: calc(var(--safe-top) + 52px); }
@@ -118,7 +118,7 @@
 
 /* ---- AI（問いかけ・要約・週のまとめ） ---- */
 .p06-ai { margin: 0 var(--gutter); padding: var(--space-4) var(--space-5); border-radius: var(--radius-l); background: var(--surface-card-on-grouped); }
-.screen:not(.grouped) .p06-ai, .p06-ed-screen .p06-ai { background: var(--fill-quiet); }
+.screen:not(.grouped) .p06-ai, .t07--long .p06-ai { background: var(--fill-quiet); }
 .p06-ai-h { display: flex; align-items: center; justify-content: space-between; min-height: 28px; font-size: var(--type-footnote); font-weight: var(--w-semibold); color: var(--label-secondary); }
 .p06-ai-q { margin-top: var(--space-2); font-size: var(--type-body); line-height: var(--lh-body-para); color: var(--label-primary); }
 .p06-ai-note { margin-top: var(--space-2); font-size: var(--type-subhead); color: var(--label-secondary); }
@@ -150,10 +150,7 @@
 .p06-wl .subtitle { font-size: var(--type-footnote); }
 
 /* ---- 書く画面 ---- */
-.p06-ed { padding: calc(var(--safe-top) + 52px) var(--gutter) 0; }
-.screen.p06-ed-screen { background: var(--bg-base); }
-.p06-ed-screen .navbar::before { background: linear-gradient(to bottom, var(--bg-base) 0%, color-mix(in srgb, var(--bg-base) 82%, transparent) 62%, transparent 100%); }
-.p06-ed-screen.has-bottom .scroll { padding-bottom: 170px; }
+.p06-ed { padding: 0 var(--gutter); }
 .p06-ed-row { display: flex; align-items: center; justify-content: space-between; min-height: 44px; }
 .p06-ed-date { display: inline-flex; align-items: baseline; gap: var(--space-3); min-height: 44px; color: var(--label-primary); }
 .p06-ed-date .d { font-family: var(--font-display); font-size: var(--type-title2); line-height: var(--lh-title2); font-weight: var(--w-bold); }
@@ -189,7 +186,7 @@
 .p06-ed-ban .a { display: flex; gap: var(--space-3); margin-top: var(--space-3); }
 .p06-ed-ban .btn { min-height: 36px; padding: 0 var(--space-5); font-size: var(--type-subhead); }
 .p06-ed + .p06-ai-wrap, .p06-ai-wrap { margin-top: var(--space-5); }
-.p06-ed-screen .p06-ai-wrap .section { margin-top: 0; }
+.t07--long .p06-ai-wrap .section { margin-top: 0; }
 
 .p06-ed-bar { position: absolute; z-index: 55; left: var(--space-4); right: var(--space-4); bottom: calc(var(--safe-bottom) + var(--space-2)); height: 64px; border-radius: var(--radius-full); display: flex; align-items: center; padding: 0 var(--space-3); }
 .p06-tools { flex: 1; display: flex; justify-content: space-around; }

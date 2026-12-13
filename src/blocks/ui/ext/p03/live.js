@@ -10,6 +10,7 @@ import { paceText, clock } from '../../../ext/p03/_util.js';
 const MAIN = ['distance', 'time', 'pace'];
 
 registerBlock('ui._p03_live', {
+  slot: 'media',   // T04 の画面いっぱいに置く（状態の帯・主数字・操作を自分で並べる）
   render(item, c) {
     const rt = c.rt, id = item.rec, o = () => rt.nodes.get(id)?.out || {};
     const theme = c.view.theme === 'dark' ? 'dark' : 'light';

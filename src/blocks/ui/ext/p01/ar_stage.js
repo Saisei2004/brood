@@ -79,8 +79,6 @@ ownFor('ui.ar_view', {
     const bottom = h('div', { class: 'p01-ar-bottom' }, snackBtn, h('div', { class: 'p01-ball-slot' }, ballBtn, left), h('div', { class: 'p01-ar-spacer' }));
     const fled = h('div', { class: 'p01-fled', style: { display: 'none' } });
     el.append(bg, stage, top, note, coach, bottom, fled);
-    // カメラの型は知らない部品を上の帯（.cam-top）に入れるので、画面の全面へ移す
-    queueMicrotask(() => { const scr = el.closest('.camera-screen'); if (scr && el.parentElement !== scr) scr.prepend(el); });
 
     // ---- 背景（カメラ映像 or 絵の舞台）
     let bgImg = null;

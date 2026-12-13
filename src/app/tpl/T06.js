@@ -96,10 +96,7 @@ function sceneChips(item, c, view) {
         const hook = adapterFor('scene_toast', c);
         const text = (typeof hook === 'function' ? hook(row, c) : null) || `「${row.name}」を実行しました`;
         const m = /^call:([a-z0-9_]+)\./.exec(typeof item.tap === 'string' ? item.tap : '');
-        showToast(view.overlay, {
-          text, iconName: 'checkmark.circle', ms: 5000,
-          action: m ? { label: '取り消す', onTap: () => { c.act(item, { row }, 'undo'); c.exec(`call:${m[1]}.undo`); } } : null,
-        });
+        c.rt.effect({ type: 'toast', text, ...(m ? { undo: () => { c.act(item, { row }, 'undo'); c.exec(`call:${m[1]}.undo`); } } : {}) });
       });
       return b;
     }));
@@ -305,7 +302,5 @@ const CSS = `
 .t6-tile.l .t6-top .t6-text { margin-top: 0; }
 .t6-tile.l .t6-body { grid-column: 1 / -1; margin-top: var(--space-4); min-width: 0; }
 .t6-detail { padding-bottom: var(--space-8); }
-.screen.t6.has-tabbar .bottom-bar { bottom: 83px; }
-.screen.t6.has-tabbar.has-bottom .scroll { padding-bottom: 180px; }
 @media (prefers-reduced-motion: reduce) { .t6-tile.shake { animation: none; } }
 `;

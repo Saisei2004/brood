@@ -6,11 +6,12 @@
 //     auto（自動で聴き続けている）・found_auto（その間に見つけた物）・result（見つけた物。T11 の結果の形で出す）
 //   部品に actions.auto があれば、ボタンの長押しで「自動で聴き続ける」。actions.close で結果を閉じる。
 //   ほかの body の部品: ui.list は下端に 1 行（「最近見つけた〜」）、役割が主でない ui.button は「見つからない」時の次の手。
-// 結果（T11 の変種）: 画面定義に variant: 'result' の印が付いた画面（ui.card kind: header source: row を持つ画面）の body を
-//   「見つけた物」を row にして描く。同じ描き方を履歴からの詳細画面にも使う（variant 'result' の画面はこの型で全画面に出る）。
+// 結果（T11 の変種 result）: 型が T11・変種 result の画面（アプリが defineLayoutRule で選ぶ。p08 は ui.card kind: header source: row の画面）の
+//   body を「見つけた物」を row にして描く。同じ描き方を履歴からの詳細画面にも使う（変種 result の画面はこの型で全画面に出る）。
 // 絵（ジャケット・地図）はアプリごとに registerT10Media(アプリid, {media(row, size), map(row, view), mount(view)}) で渡す。
 //   mount は画面を作るたびに呼ぶ（通知の帯など、アプリ全体の受け口を 1 回だけ付ける用）。
 import { defineTemplate, navbar } from '../templates.js';
+import { inferLayout } from '../infer.js';
 import { renderItem } from '../context.js';
 import { h, icon, pressable, svg, clear, relDay } from '../../ui/dom.js';
 import { button, iconButton, statusPill } from '../../ui/kit.js';
@@ -24,7 +25,8 @@ const hooksOf = (view) => MEDIA.get(view.rt.def.meta?.id) || {};
 const HINT = { loud: '音が大きすぎます。少し離して持ってください', speech: '話し声が多いです。音源に近づけてください', quiet: '音が小さいです。音源に近づけてください' };
 const SIZE = 168;
 
-defineTemplate('T10', (view, sd, c, o) => (sd.variant === 'result' ? resultScreen(view, sd, c, o) : waitScreen(view, sd, c, o)));
+defineTemplate('T10', (view, sd, c, o) => waitScreen(view, sd, c, o));
+defineTemplate('T11', (view, sd, c, o) => resultScreen(view, sd, c, o), { variant: 'result' });
 
 // ---------------------------------------------------------------- 待受
 function waitScreen(view, sd, c, o) {
@@ -173,7 +175,7 @@ function targetOf(tap) {
   for (const a of list) { const m = /^(run|start|call):([a-z][a-z0-9_]*)/.exec(String(a || '')); if (m) return m[2]; }
   return null;
 }
-function resultScreenDef(rt) { return Object.values(rt.def.screens || {}).find((s) => s.variant === 'result') || null; }
+function resultScreenDef(rt) { return Object.entries(rt.def.screens || {}).find(([id, s]) => inferLayout(s, rt, id).variant === 'result')?.[1] || null; }
 
 function compactRow(view, c, listItem, r) {
   const hooks = hooksOf(view);

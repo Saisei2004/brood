@@ -7,36 +7,18 @@
 // 見えている部品の組が変わった時だけ段を決め直す: 検索中→high、ピンを選んだ・候補を比べる・見出しのカード→mid、それ以外→low。
 // 中身が少なくて low に収まる時は low。ピンを選んだら、ピンがシートの上の真ん中に来るように地図をずらす（吹き出しは描かない）。
 import { defineTemplate } from '../templates.js';
-import { h, svg, icon as baseIcon, pressable } from '../../ui/dom.js';
+import { h, icon as baseIcon, pressable } from '../../ui/dom.js';
 import { segment, chips, emptyState } from '../../ui/kit.js';
 import { openMenu } from '../../ui/overlays.js';
 import { renderItem, partName } from '../context.js';
 import { cityOf } from '../../blocks/ui/ui.map.js';
 import { runQuery } from '../../blocks/ui/_shared.js';
-import { NAMES, SHAPES } from './T02.icons.js';
 
 const W = 402, H = 874, SAFE_TOP = 62, SAFE_BOTTOM = 34, HIGH_TOP = 58;
 const isExpr = (s) => typeof s === 'string' && /^\$\{[\s\S]*\}$/.test(s.trim());
 
-/** 記号。土台の表に無い物は T02.icons.js の形で描く */
-export function sym(name, cls = '') {
-  const n = String(name || 'circle');
-  const shape = NAMES[n] && SHAPES[NAMES[n]];
-  if (!shape) return baseIcon(n, { cls });
-  const el = svg('svg', { viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': 2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', class: `icon ${cls}`.trim(), 'aria-hidden': 'true' });
-  for (const [tag, attrs] of shape) el.append(svg(tag, attrs));
-  el.dataset.icon = n;
-  return el;
-}
-/** 土台の部品が描いた記号のうち、土台の表に無い物を描き直す */
-function patchIcons(root) {
-  for (const s of root.querySelectorAll('svg.icon[data-icon]')) {
-    const n = s.dataset.icon, shape = NAMES[n] && SHAPES[NAMES[n]];
-    if (!shape || s.dataset.t02) continue;
-    s.replaceChildren(...shape.map(([tag, attrs]) => svg(tag, attrs)));
-    s.dataset.t02 = '1';
-  }
-}
+/** 記号（土台の記号表 src/ui/icon-map.js。地図・乗り物・店の記号もそこにある） */
+export function sym(name, cls = '') { return baseIcon(String(name || 'circle'), { cls }); }
 const CAT_ICON = { 食事: 'fork.knife', カフェ: 'cup.and.saucer', コンビニ: 'storefront', 駅: 'tram.fill', 駐車場: 'parkingsign', 公園: 'tree', 薬局: 'pills', パン: 'birthday.cake', 買い物: 'basket', 病院: 'cross.case' };
 
 defineTemplate('T02', (view, sd, c, o) => {
@@ -50,7 +32,9 @@ defineTemplate('T02', (view, sd, c, o) => {
   const onlyButtons = rest.every((b) => b.type === 'ui.button' || b.type === 'ui.button_row');
   const variant = rest.length && !onlyButtons ? 'sheet' : 'bar';
   const city = cityOf(Number(mapItem.seed ?? 7));
-  const el = h('div', { class: `screen t02 t02--${variant}`, dataset: { variant } });
+  const el = h('div', { class: `screen t02 t02--${variant} ${o.inTabs ? 't02--tabs' : ''}`, dataset: { variant } });
+  // タブの中ではシートの低い段と下の浮きをタブバー（83pt）の上に置く
+  const BOTTOM = o.inTabs ? 83 : SAFE_BOTTOM;
   let searchOpen = false;
 
   // ================================================================ 地図
@@ -237,7 +221,6 @@ defineTemplate('T02', (view, sd, c, o) => {
       { label: '標準', icon: S.style === 'standard' ? 'checkmark' : null, onTap: () => { S.style = 'standard'; draw(true); } },
       { label: '色を抑える', icon: S.style === 'muted' ? 'checkmark' : null, onTap: () => { S.style = 'muted'; draw(true); } },
     ] });
-    patchIcons(host);
   });
   const compass = floatBtn('location.north.line', '北を上にする', () => { S.rot = 0; if (S.follow === 'heading') S.follow = 'user'; draw(true); });
   compass.style.display = 'none';
@@ -355,7 +338,6 @@ defineTemplate('T02', (view, sd, c, o) => {
   if (variant === 'sheet') {
     el.append(sheet);
     if (bigBtn) { bigBox = h('div', { class: 't02-go-wrap' }, place(bigBtn, goButton(bigBtn))); el.append(bigBox); }
-    patchIcons(sheet);
   } else {
     // シートなし: ボタンを下に 1 枚のガラスで並べる（最大 3 つ。主は真ん中）
     const btns = [];
@@ -370,10 +352,8 @@ defineTemplate('T02', (view, sd, c, o) => {
       const bar = h('div', { class: 't02-bar glass', role: 'toolbar' });
       for (const b of btns.slice(0, 3)) bar.append(place(b, barButton(b)));
       el.append(bar);
-      patchIcons(bar);
     }
   }
-  patchIcons(el);
 
   // ---- 見えている組が変わったら段を決め直す。ピンの選択・経路が変わったら地図を合わせる
   let lastSel = null, lastTrack = '', lastPins = '', firstFrame = true, pending = 0;
@@ -383,14 +363,14 @@ defineTemplate('T02', (view, sd, c, o) => {
     const sel = drawn.pins.find((p) => p.selected)?.id || pins().find((p) => p.selected)?.id || null;
     // low に収まる高さ: つまみ＋先頭の 1〜2 個（1 個目が大きければ 1 個）
     const bottoms = vis.map((p) => p.offsetTop + p.offsetHeight);
-    const total = (bottoms.at(-1) || 22) + 16 + SAFE_BOTTOM;
+    const total = (bottoms.at(-1) || 22) + 16 + BOTTOM;
     const n = vis[0] && vis[0].offsetHeight > 110 ? 1 : 2;
-    const firstN = (bottoms[Math.min(n, bottoms.length) - 1] || 22) + 16;
-    lowH = Math.round(Math.max(120, total <= H * 0.32 ? total : Math.min(H * 0.32, firstN)));
+    const firstN = (bottoms[Math.min(n, bottoms.length) - 1] || 22) + 16 + (o.inTabs ? BOTTOM : 0);
+    lowH = Math.round(Math.max(120, total <= H * 0.32 + (o.inTabs ? BOTTOM : 0) ? total : Math.min(H * 0.32 + (o.inTabs ? BOTTOM : 0), firstN)));
     const isResult = (p) => p._item?.type === 'ui.list' && p._item.style !== 'grid' && isExpr(p._item.source) && p.offsetHeight > 0;
     let d = 'low';
     if (focused) d = 'high';
-    else if (total <= H * 0.32 + 2) d = 'low';
+    else if (total <= H * 0.32 + (o.inTabs ? BOTTOM : 0) + 2) d = 'low';
     else if (sel || vis.some(isResult) || vis.some((p) => p._item?.type === 'ui.card' && p._item.kind === 'header')) d = 'mid';
     sheetState.want = d;
     scroller.scrollTop = 0;
@@ -536,7 +516,6 @@ defineTemplate('T02', (view, sd, c, o) => {
       const inner = it.style === 'grid' ? h('div', { class: 't02-tiles' }, kids) : it.style === 'cards' ? h('div', { class: 't02-cards', role: 'list' }, kids) : h('div', { class: 'inset', role: 'list' }, kids);
       box.replaceChildren(title ? h('h2', { class: 't02-h' }, title) : '', rows.length ? inner : it.empty ? h('p', { class: 't02-note' }, String(c.val(it.empty))) : '');
       box.style.display = rows.length || it.empty ? '' : 'none';
-      patchIcons(box);
     };
     draw(true);
     c.live(() => draw(false));
@@ -647,7 +626,6 @@ defineTemplate('T02', (view, sd, c, o) => {
         if (p.kind === 'add') { const b = h('button', { class: 't02-photo add', 'aria-label': p.label || '写真を追加' }, sym('plus'), h('span', {}, p.label || '写真を追加')); pressable(b, () => c.act(it)); return b; }
         return h('div', { class: 't02-photo', role: 'listitem' }, p.url ? h('img', { src: p.url, alt: p.label || '' }) : '');
       }));
-      patchIcons(box);
     };
     up(); c.live(() => { if (box.parentElement?.style.display !== 'none') up(); });
     return box;

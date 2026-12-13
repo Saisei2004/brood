@@ -13,7 +13,7 @@ import { SOUND_ICON } from '../../../ext/p08/catalog.js';
 const hm = (ms) => { const d = new Date(ms); return `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`; };
 const hms = (ms) => { const s = Math.max(0, Math.floor(ms / 1000)); return `${Math.floor(s / 3600)}:${String(Math.floor(s / 60) % 60).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; };
 
-defineTemplate('p08.ambient', (view, sd, c, o) => {
+defineTemplate('T01', (view, sd, c, o) => {
   const rt = view.rt;
   mountNotices(view);
   const body = sd.body || [];
@@ -179,4 +179,4 @@ defineTemplate('p08.ambient', (view, sd, c, o) => {
     }
   });
   return el;
-});
+}, { variant: 'ambient', app: 'sound_id' });

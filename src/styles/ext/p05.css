@@ -11,9 +11,6 @@
 .t05 .t05-top { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); padding: var(--safe-top) var(--space-3) 0; height: calc(var(--safe-top) + 48px); }
 .t05 .t05-bottom { padding-bottom: calc(var(--safe-bottom) - var(--space-2)); background: var(--bg-base); }
 .t05 .t05-panel { min-height: 152px; display: flex; flex-direction: column; justify-content: center; }
-/* 編集中は状態バーとホームの印を白に（暗い地の上） */
-.phone:has(.screen.t05.editing) .statusbar { color: #fff; }
-.phone:has(.screen.t05.editing) .home-indicator { background: #fff; }
 
 /* ---- 上の帯 ---- */
 .p05-text-btn { min-height: 44px; padding: 0 var(--space-3); font-size: var(--type-body); color: var(--label-primary); border-radius: var(--radius-full); }

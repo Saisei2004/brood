@@ -8,7 +8,7 @@ registerBlock('recipe.teach', {
     return {
       screens: () => ({
         [id]: {
-          type: 'stack', template: 'T08', recipe: id, title: '種目を教える',
+          type: 'stack', template: 'T08', variant: 'teach', recipe: id, title: '種目を教える',
           body: [
             { type: 'ui.steps', steps: [
               { label: '動きを録画する', icon: 'video' },

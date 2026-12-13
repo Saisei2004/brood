@@ -1,25 +1,10 @@
-// p03 の部品の小道具。共有の型名（input.location など）は他の担当も登録するので、
-// p01・p02 の ownFor と同じく「この小アプリ（activity）の時だけ」p03 の実装を使う（provide）。
-// 登録済みならその場で包み、無ければ登録する。後から読まれた担当に上書きされても残るよう setTimeout 0 でも確かめる。
-// 既定の出口（primary）は先に登録した担当の物になりうるので、定義では出口を名前で書く（gps.fix など）。
-import { getBlock, registerBlock } from '../../../core/registry.js';
+// p03 の部品の小道具。共有の型名（input.location など）は「この小アプリ（activity）の時だけ」使う実装として登録する
+// （土台の registerBlock の app 指定。provide）。
+import { registerBlock } from '../../../core/registry.js';
 
 export const APP_ID = 'activity';
 export const isMine = (rt) => rt?.def?.meta?.id === APP_ID;
-const MARK = Symbol.for('p03.own');
-
-export function provide(type, impl) {
-  const install = () => {
-    const cur = getBlock(type);
-    if (cur && cur[MARK]) return;
-    if (!cur) { registerBlock(type, { ...impl, [MARK]: true }); return; }
-    const prevCreate = cur.create;
-    cur.create = function (api) { return isMine(api.runtime) ? impl.create(api) : prevCreate ? prevCreate.call(this, api) : {}; };
-    cur[MARK] = true;
-  };
-  install();
-  setTimeout(install, 0);
-}
+export function provide(type, impl) { registerBlock(type, impl, { app: APP_ID }); }
 
 // 緯度経度 ⇄ 街の座標（m。x は東、y は南）。録画の device.origin と同じ原点
 export const ORIGIN = { lat: 35.6, lon: 139.6 };

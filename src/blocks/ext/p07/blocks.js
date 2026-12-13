@@ -175,7 +175,7 @@ claim('recipe.capture_ask', {
     const det = () => [...rt.nodes.values()].find((n) => n.cfg.type === 'input.image_classify' && (n.cfg.model || 'system') !== 'own');
     const mine = () => [...rt.nodes.values()].find((n) => n.cfg.type === 'input.image_classify' && n.cfg.model === 'own');
     const liveScene = () => nodeOfType(rt, 'input.camera')?.out.frame?.scene || 'desk';
-    let touchIdx = 0, recogAt = null, captureId = null;
+    let recogAt = null, captureId = null;
 
     const objectsOf = (scene) => {
       const own = mine()?.out.objects || [];
@@ -249,13 +249,11 @@ claim('recipe.capture_ask', {
       },
       again() { o.state = 'live'; o.selected = null; o.region = null; o.result = null; o.recognizing = false; recogAt = null; captureId = null; api.signal('live'); },
     };
+    // 録画の指の操作（試験の実行器では画面が無いので、土台が録画の touch を replay.touch として流す）
+    api.on('replay.touch', (e) => actions[e.act]?.({ value: e.value, id: e.value, box: e.box, scene: e.value }));
     return {
       actions,
       update(t) {
-        // 録画に入っている指の操作（試験の実行器では画面が無いので、録画の touch で操作する）
-        const touch = api.replay('touch')?.samples || [];
-        const ct = camClock(api);
-        while (touchIdx < touch.length && touch[touchIdx].t <= ct) { const e = touch[touchIdx++]; actions[e.act]?.({ value: e.value, id: e.value, box: e.box, scene: e.value }); }
         if (recogAt != null && t >= recogAt) { recogAt = null; finishRecognize(); }
         if (o.state === 'live') o.scene = liveScene();
         o.live_scene = liveScene();
@@ -307,7 +305,8 @@ claim('recipe.teach', {
       cancel() { reset(); api.signal('cancel'); },
     };
     api.onFrom((p) => heard(p?.text));
-    let sayIdx = 0;
+    // 録画の声（土台が録画の speech を replay.speech として流す）
+    api.on('replay.speech', (e) => heard(e.text));
     // 角度: 録画に angle があればそれを、無ければ人が回す様子を作る
     const synthAngle = (t) => {
       const st = o.state;
@@ -322,9 +321,6 @@ claim('recipe.teach', {
         [id]: { type: 'camera', title: '物を教える', body: [{ type: 'ui.camera_view', source: 'cam', overlays: [{ kind: 'guide', from: `${id}.seen` }] }] },
       }),
       update(t) {
-        // 録画の声（試験の実行器には声の入口が無いので、録画の speech をここで聞く）
-        const said = api.replay('speech')?.samples || [];
-        while (sayIdx < said.length && said[sayIdx].t <= camClock(api)) heard(said[sayIdx++].text);
         const cam = api.replay('camera');
         const s = sampleStream(cam, camClock(api));
         const collecting = o.state === 'collect' || o.state === 'request';

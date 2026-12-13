@@ -1,28 +1,10 @@
-// p08 の部品を、共有の型名（input.mic・proc.threshold など）で登録する道具。
-// 同じ型名を他の担当が後から登録しても壊れないように、「おとしるべ（sound_id）のときだけ p08 の実装、
-// それ以外は元の実装（無ければ空の部品＋警告）」に分ける。全部の部品の読み込みが終わった後（マイクロタスク）にも掛け直す。
-// 共有の部品の本実装ができたら、この振り分けは外す（REQUESTS.md に記載）。
-import { registerBlock, getBlock } from '../../../core/registry.js';
+// p08 の部品を、共有の型名（input.mic・proc.threshold など）に「おとしるべ（sound_id）の時だけ」使う実装として登録する
+// （土台の registerBlock の app 指定）。
+import { registerBlock } from '../../../core/registry.js';
 
 export const APP_ID = 'sound_id';
-const mine = new Map();
 export const isMine = (api) => api?.runtime?.def?.meta?.id === APP_ID;
-
-export function claim(type, impl) { mine.set(type, impl); apply(type); }
-
-function apply(type) {
-  const impl = mine.get(type);
-  const cur = getBlock(type);
-  if (!cur) {
-    registerBlock(type, { ...impl, _p08: true, create: (api) => (isMine(api) ? impl.create(api) : (api.warn('この部品は おとしるべ 用の模擬だけです'), {})) });
-    return;
-  }
-  if (cur._p08) return;
-  const orig = cur.create;
-  cur.create = (api) => (isMine(api) ? impl.create(api) : orig ? orig.call(cur, api) : {});
-  cur._p08 = true;
-}
-queueMicrotask(() => { for (const t of mine.keys()) apply(t); });
+export function claim(type, impl) { registerBlock(type, impl, { app: APP_ID }); }
 
 /** 実行系の中から型で部品を探す */
 export const nodeOfType = (rt, type) => [...rt.nodes.values()].find((n) => n.cfg.type === type) || null;

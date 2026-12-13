@@ -15,7 +15,7 @@ import { SOUND_ICON } from '../../../ext/p08/catalog.js';
 const hm = (ms) => { const d = new Date(ms); return `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`; };
 const dayKey = (ms) => { const d = new Date(ms); return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`; };
 
-defineTemplate('p08.history', (view, sd, c, o) => {
+defineTemplate('T01', (view, sd, c, o) => {
   const rt = view.rt;
   mountNotices(view);
   const body = sd.body || [];
@@ -128,8 +128,10 @@ defineTemplate('p08.history', (view, sd, c, o) => {
   }
 
   function removeRow(table, r) {
+    const before = rt.db.get(table, r.id);
     rt.db.remove(table, r.id);
-    rt.effect({ type: 'toast', text: '削除しました', undo: true });
+    // 「取り消す」で戻す（論理削除なら deleted_at を戻す・物理削除なら入れ直す）
+    rt.effect({ type: 'toast', text: '削除しました', icon: 'trash', undo: () => { if (rt.db.get(table, r.id)) rt.db.update(table, r.id, { deleted_at: null }); else if (before) rt.db.insert(table, before); } });
   }
   function dayHeader(ms) { const rel = relDay(ms, rt.now()); return rel === '今日' || rel === '昨日' ? `${rel}・${jpDate(ms)}` : jpDate(ms); }
 
@@ -137,7 +139,7 @@ defineTemplate('p08.history', (view, sd, c, o) => {
   c.onData(() => draw());
   c.live(() => { if (el._map !== rt.settings.history_map) { el._map = rt.settings.history_map; draw(); } });
   return el;
-});
+}, { variant: 'history', app: 'sound_id' });
 
 function byDay(rows, col) {
   const m = new Map();

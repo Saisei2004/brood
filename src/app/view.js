@@ -164,7 +164,8 @@ export class AppView {
   }
 
   #effect(e) {
-    if (e.type === 'toast') showToast(this.overlay, { text: e.text, iconName: e.undo ? 'trash' : 'checkmark.circle', action: e.undo ? { label: '元に戻す', onTap: () => {} } : null });
+    // トースト: e.undo（関数）があれば「取り消す」で実際に戻す。記号は e.icon（無ければ完了の印）
+    if (e.type === 'toast') showToast(this.overlay, { text: e.text, iconName: e.icon || 'checkmark.circle', action: typeof e.undo === 'function' ? { label: '取り消す', onTap: () => e.undo() } : null });
     if (e.type === 'confirm') openDialog(this.overlay, { title: String(e.arg ?? '実行しますか？'), buttons: [{ label: 'キャンセル', role: 'cancel' }, { label: '実行', role: 'primary' }] });
     if (e.type === 'export') showToast(this.overlay, { text: '書き出しを用意しました', iconName: 'square.and.arrow.up' });
     this.onEffect(e);

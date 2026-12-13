@@ -7,7 +7,8 @@
 // 出力: 標準出力の最後の 1 行に結果の JSON。合格なら終了コード 0、不合格 1、実行できない 2。
 //
 // expect の式で使えるもの（実行系の式の言葉に、試験の関数を足した物）:
-//   count(表)                  表の行の数（削除済みを除く）
+//   count(表)                  表の行の数（削除済みを除く）。count(a.ev) は出来事 a.ev の数
+//   a.ev[0]・a.ev[2]           出来事の列の n 番目の時刻（ms。0 から数える）
 //   exact_rate(表)             その表の行のうち reps（回数の列）が label.count と同じ割合
 //   recall(表, label.bad_form) ラベルの悪いフォームのうち、前後 2.5 秒に表の行がある割合
 //   <部品>.state_at(t)         その時刻の部品の state（例 sets.state_at(label.out + 1.5s)）
@@ -30,8 +31,10 @@ const factoryRoot = resolve(mockRoot, '..');
 const args = parseArgs(process.argv.slice(2));
 
 function parseArgs(a) { const o = {}; for (let i = 0; i < a.length; i++) if (a[i].startsWith('--')) { const k = a[i].slice(2); o[k] = a[i + 1] && !a[i + 1].startsWith('--') ? a[++i] : true; } return o; }
-function done(result, code) { process.stdout.write(JSON.stringify(result) + '\n'); process.exit(code); }
-function fail(msg, extra = {}) { done({ ok: false, pass: false, error: msg, app: args.app, test: args.test, ...extra }, 2); }
+// 書き終えてから終える（Windows で書き込み中に exit すると libuv の assert で落ちることがある）
+// 最後の結果は exit せずに終える（Windows で実行系の後に process.exit すると libuv の assert で落ちることがある）
+function done(result, code) { process.exitCode = code; process.stdout.write(JSON.stringify(result) + '\n'); }
+function fail(msg, extra = {}) { process.stdout.write(JSON.stringify({ ok: false, pass: false, error: msg, app: args.app, test: args.test, ...extra }) + '\n'); process.exit(2); }
 
 if (!args.app || !args.test) fail('使い方: node mock/tools/run-test.mjs --app <id> --test <試験id>');
 
@@ -81,13 +84,14 @@ const t0 = Date.now();
 const SQL = await loadSql();
 const rt = new Runtime({ def, SQL, platform: createNodePlatform({ mockRoot }), replay: rec, perms: { microphone: true, camera: true } });
 await rt.init();
+// 出来事の記録は始める前に付ける（app.open の規則や入口の動作が出す最初の出来事も列に入る）
+const timelines = new Map();   // '部品.出来事' -> [t]
+rt.on('event', (e) => { if (!timelines.has(e.evt)) timelines.set(e.evt, []); timelines.get(e.evt).push(e.t); });
 rt.start();
 // 意図（entry_points の intent）から始める＝ショートカットで開いたのと同じ
 const ep = Object.values(def.meta?.entry_points || {}).find((e) => e.do) || null;
 if (ep) rt.exec(ep.do);
 
-const timelines = new Map();   // '部品.出来事' -> [t]
-rt.on('event', (e) => { if (!timelines.has(e.evt)) timelines.set(e.evt, []); timelines.get(e.evt).push(e.t); });
 const states = new Map();      // 部品 id -> [{t, state}]
 const sample = () => { for (const [id, n] of rt.nodes) if ('state' in n.out && typeof n.out.state === 'string') { const a = states.get(id) || []; if (a.at(-1)?.state !== n.out.state) a.push({ t: rt.t, state: n.out.state }); states.set(id, a); } };
 const total = (rec.duration_ms || 30000) + 3000;
@@ -106,7 +110,15 @@ const fns = {
 };
 // 表の名前は文字ではなく名前で書かれるので、引数の木を見て名前を取る
 const nameArg = (node) => (node.k === 'id' ? node.name : null);
-fns.count = Object.assign((argsN) => tableRows(nameArg(argsN[0])).length, { lazy: true });
+// count(表) は表の行の数。count(a.b) のように出来事（や列）を渡すと、その数（出来事の種類ごとの数）
+fns.count = Object.assign((argsN, ctx, ev) => {
+  const name = nameArg(argsN[0]);
+  if (name && rt.db.has(name)) return tableRows(name).length;
+  const v = ev(argsN[0], ctx);
+  if (Array.isArray(v)) return v.length;
+  if (name) return tableRows(name).length;   // 表が無い時のいつもの失敗
+  return v == null ? 0 : 1;
+}, { lazy: true });
 fns.exact_rate = Object.assign((argsN) => { const r = tableRows(nameArg(argsN[0])); return r.length ? r.filter((x) => Number(x.reps_corrected ?? x.reps) === truth.count).length / r.length : 0; }, { lazy: true });
 fns.recall = Object.assign((argsN, ctx, ev) => {
   const rows = tableRows(nameArg(argsN[0]));
@@ -123,6 +135,12 @@ const ctx = {
   resolvePath: (p) => {
     if (p[0] === 'label') return p.slice(1).reduce((o, k) => o?.[k], truth);
     const key = p.join('.');
+    // a.ev[0] のような添字: 出来事の列の n 番目
+    if (p.length >= 3 && /^-?\d+$/.test(p.at(-1))) {
+      const k = p.slice(0, -1).join('.');
+      const ok = timelines.has(k) || (p.length === 3 && rt.nodes.has(p[0]) && !(p[1] in (rt.nodes.get(p[0]).out)));
+      if (ok) { const a = timelines.get(k) || []; const i = Number(p.at(-1)); return a.at(i) ?? null; }
+    }
     if (timelines.has(key) || (p.length === 2 && rt.nodes.has(p[0]) && !(p[1] in (rt.nodes.get(p[0]).out)))) return timelines.get(key) || [];
     return rt.resolvePath(p);
   },

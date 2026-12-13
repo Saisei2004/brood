@@ -3,22 +3,14 @@
 import { h, icon, pressable, jpDate } from '../ui/dom.js';
 import { iconButton, button, statusPill, holdToConfirm, banner } from '../ui/kit.js';
 import { renderItem, makeCtx } from './context.js';
+import { inferLayout, defineLayoutRule } from './infer.js';
+import { getBlock } from '../core/registry.js';
 
-export function inferTemplate(sd) {
-  if (sd.template) return sd.template;
-  if (sd.type === 'camera') return 'T03';
-  if (sd.type === 'map') return 'T02';
-  if (sd.type === 'settings') return 'T09';
-  if (sd.type === 'sheet') return 'T07';
-  const types = (sd.body || []).map((b) => b.type);
-  if (types.includes('ui.timer') || (types.includes('ui.card') && sd.body.find((b) => b.type === 'ui.card')?.kind === 'numbers')) return 'T11';
-  if (types[0] === 'ui.chart') return 'T05';
-  if (types.includes('ui.device_card')) return 'T06';
-  if (types.includes('ui.form')) return 'T07';
-  return 'T01';
-}
+/** 画面の型の ID（変種は inferLayout で）。型の決まり方は src/app/infer.js */
+export function inferTemplate(sd, rt = null, id = null) { return inferLayout(sd, rt, id).template; }
+export { inferLayout, defineLayoutRule };
 
-const TEMPLATES = { T01: listTemplate, T02: mapTemplate, T03: cameraTemplate, T04: cameraTemplate, T05: listTemplate, T06: listTemplate, T07: formTemplate, T08: stepsTemplate, T09: settingsTemplate, T10: listTemplate, T11: focusTemplate, T12: listTemplate };
+const TEMPLATES = { T01: listTemplate, T02: mapTemplate, T03: cameraTemplate, T04: dashTemplate, T05: listTemplate, T06: listTemplate, T07: formTemplate, T08: stepsTemplate, T09: settingsTemplate, T10: listTemplate, T11: focusTemplate, T12: listTemplate };
 
 /**
  * 画面を 1 つ組み立てる。返り値の el._live / el._data に毎フレームの更新と表の変更の受け手が入る。
@@ -28,14 +20,18 @@ const TEMPLATES = { T01: listTemplate, T02: mapTemplate, T03: cameraTemplate, T0
  */
 export function buildScreen(view, entry, o = {}) {
   const sd = view.rt.screenDef(entry.screen);
-  const tpl = inferTemplate(sd);
+  const { template: tpl, variant } = inferLayout(sd, view.rt, entry.screen);
   const live = [], data = [];
-  const c = makeCtx(view, { scope: entry.scope || {}, screen: sd, tpl, onMedia: tpl === 'T03' || tpl === 'T04', live, data });
-  const el = (TEMPLATES[tpl] || listTemplate)(view, sd, c, { ...o, entry });
+  const media = tpl === 'T03' || (tpl === 'T04' && hasCamera(sd));
+  const c = makeCtx(view, { scope: entry.scope || {}, screen: sd, tpl, variant, onMedia: media, live, data });
+  const el = templateFor(tpl, variant, view.rt.def.meta?.id)(view, sd, c, { ...o, entry, variant });
   el.dataset.screen = entry.screen;
   el.dataset.template = tpl;
+  if (variant) el.dataset.variant = variant;
   el._live = live; el._data = data;
-  el._tpl = tpl;
+  el._tpl = tpl; el._variant = variant;
+  // 状態バーの文字を白くするか（写真・カメラ・暗い地の上）。型が el._onMedia を決めていなければカメラの型だけ白
+  if (el._onMedia == null) el._onMedia = media;
   return el;
 }
 
@@ -126,6 +122,52 @@ function formTemplate(view, sd, c, o) {
   return el;
 }
 
+// ---------- T07 の変種「長文」（書く画面。§3.7 の P06）----------
+// [上] 戻る＋題名（小さく）／[中身] 文章の部品（大見出しなし）／[下] 道具の帯（部品が c.t07.tools に入れる）か下端のボタン。
+function longFormTemplate(view, sd, c, o) {
+  const title = screenTitle(view, sd, c, o);
+  const el = h('div', { class: `screen t07 t07--long ${o.inTabs ? 'has-tabbar' : ''}` });
+  const scroll = h('div', { class: 'scroll' });
+  const tools = h('div', { class: 't07-tools' });
+  const bar = navbar(view, { title, canBack: o.canBack, right: toolbarButtons(view, sd, c), inline: true });
+  const cc = c.child({});
+  cc.t07 = { el, scroll, tools };
+  const bottom = [];
+  for (const item of sd.body || []) {
+    if (item.type === 'ui.button' || item.type === 'ui.button_row') { bottom.push(item); continue; }
+    const e = renderItem(cc, item); if (e) scroll.append(e);
+  }
+  el.append(scroll, bar);
+  if (tools.childElementCount) { el.classList.add('has-bottom', 'has-tools'); el.append(tools); }
+  else if (bottom.length) { el.classList.add('has-bottom'); el.append(bottomBar(c, bottom)); }
+  watchScroll(scroll, bar);
+  return el;
+}
+
+// ---------- T04 記録中ダッシュボード（カメラの無い形。§3.4）----------
+// [上] 状態の帯・帯（banner）／[中身] 主数字（ui.metric の hero）・副数字・地図やグラフ／[下] 操作（ボタン）。
+// 部品は c.t04 = {el, top, main, bottom} を受け取り、自分で帯や操作を置いてもよい（slot: 'media' の部品は画面いっぱい）。
+// 本文に ui.camera_view があればカメラ映像と重ねた形（T03 と同じ描き方。P04）。
+function dashTemplate(view, sd, c, o) {
+  if (hasCamera(sd)) return cameraTemplate(view, sd, c, o);
+  const el = h('div', { class: 'screen t04' });
+  const top = h('div', { class: 't04-top' }), main = h('div', { class: 't04-main' }), bottom = h('div', { class: 't04-bottom btn-row' });
+  const cc = c.child({});
+  cc.t04 = { el, top, main, bottom };
+  const app = view.rt.def.meta?.id;
+  for (const item of sd.body || []) {
+    const t = item.type;
+    const e = renderItem(cc, t === 'ui.metric' && item.prominence === 'hero' ? { ...item, _t04: 'hero' } : item);
+    if (!e) continue;
+    if (getBlock(t, app)?.slot === 'media') el.append(e);
+    else if (t === 'ui.banner') top.append(e);
+    else if (t === 'ui.button' || t === 'ui.button_row') bottom.append(e);
+    else main.append(e);
+  }
+  el.prepend(top); el.append(main, bottom);
+  return el;
+}
+
 // ---------- T08 手順（オンボーディング・教える）----------
 function stepsTemplate(view, sd, c, o) {
   const el = h('div', { class: 'screen' });
@@ -143,7 +185,16 @@ function stepsTemplate(view, sd, c, o) {
 
 // ---------- T09 設定（土台が自動で作る）----------
 const SETTING_LABELS = { show_angles: ['関節の角度を表示', 'ruler'], haptics: ['振動', 'iphone.radiowaves.left.and.right'], health_write: ['ヘルスケアに記録', 'heart'], notify: ['通知', 'bell'], sound: ['音', 'speaker.wave.2'] };
-const PERM_LABELS = { camera: ['カメラ', 'camera'], microphone: ['マイク', 'mic'], speech: ['音声認識', 'waveform'], health_write: ['ヘルスケア', 'heart'], notifications: ['通知', 'bell'], location: ['位置情報', 'location'], photos: ['写真', 'photo'] };
+// 権限の日本語名と記号（スキーマの permission の kind をすべて）
+const PERM_LABELS = {
+  camera: ['カメラ', 'camera'], microphone: ['マイク', 'mic'], speech: ['音声認識', 'waveform'],
+  location_when_in_use: ['位置情報（使用中のみ）', 'location'], location_always: ['位置情報（常に）', 'location'],
+  motion: ['モーションとフィットネス', 'figure.walk'], health_read: ['ヘルスケア（読み取り）', 'heart'], health_write: ['ヘルスケア', 'heart'],
+  photos_add: ['写真（追加のみ）', 'photo'], bluetooth: ['Bluetooth', 'bluetooth'], notifications: ['通知', 'bell'],
+  local_network: ['ローカルネットワーク', 'wifi'], contacts_add: ['連絡先（追加のみ）', 'person'], homekit: ['ホーム', 'house'],
+  calendar: ['カレンダー', 'calendar'], nfc: ['NFC', 'wave.3.right'], device_auth: ['本人確認（Face ID）', 'faceid'],
+  location: ['位置情報', 'location'], photos: ['写真', 'photo'],   // 古い名前
+};
 function settingsTemplate(view, sd, c, o) {
   const rt = view.rt;
   const el = h('div', { class: `screen grouped ${o.inTabs ? 'has-tabbar' : ''}` });
@@ -186,27 +237,43 @@ function mapTemplate(view, sd, c, o) {
 }
 
 // ---------- T03 / T04 カメラ全画面（記録中のダッシュボードを重ねた形）----------
-// 部品の置き場所は型が決める: カメラ映像＝全面、大きな数字＝右上、目盛り＝右端、一時の文字＝下の帯、
-// 帯（banner）＝上、主ボタン＝下端。進行のレシピがあれば、状態の帯・一時停止・長押しで終了を土台が足す。
+// 部品の置き場所は型が決める: カメラ映像（ui.camera_view・ui.ar_view・slot: 'media' の部品）＝全面、大きな数字＝右上、
+// 目盛り＝右端、一時の文字＝下の帯、帯（banner）＝上、選択（ui.choice）＝下のモードの段、主ボタン＝下端。
+// 下端のシャッターの段（§3.3: 左＝写真から・中央＝シャッター・右＝履歴）は、部品が c.t03.left / center / right に入れる。
+// 進行のレシピがあれば、状態の帯・一時停止・長押しで終了を土台が足す。
 function cameraTemplate(view, sd, c, o) {
   const rt = view.rt;
   const el = h('div', { class: 'screen camera-screen', style: { background: '#000' } });
+  el._onMedia = true;
   const body = sd.body || [];
   const top = h('div', { class: 'cam-top' });
   const bottom = h('div', { class: 'cam-bottom' });
+  const modes = h('div', { class: 'cam-modes' });
+  const left = h('div', { class: 'cam-cell left' }), center = h('div', { class: 'cam-cell center' }), right = h('div', { class: 'cam-cell right' });
+  const shutterRow = h('div', { class: 'cam-shutter-row' }, left, center, right);
+  const cc = c.child({});
+  cc.t03 = { el, top, bottom, modes, left, center, right };
+  const app = rt.def.meta?.id;
   const sp = [...rt.nodes.values()].find((n) => n.cfg.type === 'recipe.set_progress');
   const state = () => sp?.out.state;
   for (const item of body) {
     const t = item.type;
-    if (t === 'ui.camera_view') { const e = renderItem(c, { ...item, _guide: !!sp }); if (e) el.append(e); continue; }
-    if (t === 'ui.metric' && item.prominence === 'hero') { const e = renderItem(c, { ...item, _cam: true }); if (e) el.append(e); continue; }
-    if (t === 'ui.gauge') { const e = renderItem(c, { ...item, _cam: true }); if (e) el.append(e); continue; }
-    if (t === 'ui.text') { const e = renderItem(c, { ...item, _cam: true }); if (e) bottom.prepend(e); continue; }
-    if (t === 'ui.banner') { const e = renderItem(c, { ...item, _cam: true }); if (e) top.append(e); continue; }
-    if (t === 'ui.button' || t === 'ui.button_row') { const e = renderItem(c, { ...item, _cam: true }); if (e) bottom.append(e); continue; }
-    if (t === 'ui.timer') { const e = renderItem(c, { ...item, _cam: true }); if (e) el.append(e); continue; }
-    const e = renderItem(c, item); if (e) top.append(e);
+    if (t === 'ui.camera_view') { const e = renderItem(cc, { ...item, _guide: !!sp }); if (e) el.append(e); continue; }
+    if (t === 'ui.ar_view' || getBlock(t, app)?.slot === 'media') { const e = renderItem(cc, item); if (e) el.append(e); continue; }
+    if (t === 'ui.metric' && item.prominence === 'hero') { const e = renderItem(cc, { ...item, _cam: true }); if (e) el.append(e); continue; }
+    if (t === 'ui.gauge') { const e = renderItem(cc, { ...item, _cam: true }); if (e) el.append(e); continue; }
+    if (t === 'ui.text') { const e = renderItem(cc, { ...item, _cam: true }); if (e) bottom.prepend(e); continue; }
+    if (t === 'ui.banner') { const e = renderItem(cc, { ...item, _cam: true }); if (e) top.append(e); continue; }
+    if (t === 'ui.choice') { const e = renderItem(cc, { ...item, _cam: true }); if (e) modes.append(e); continue; }
+    if (t === 'ui.button' || t === 'ui.button_row') { const e = renderItem(cc, { ...item, _cam: true }); if (e) bottom.append(e); continue; }
+    if (t === 'ui.timer') { const e = renderItem(cc, { ...item, _cam: true }); if (e) el.append(e); continue; }
+    const e = renderItem(cc, item); if (e) top.append(e);
   }
+  // モードの段とシャッターの段は、中身がある時だけ置く（下の帯は暗幕つきの全幅になる）
+  const hasShutter = !!(left.firstChild || center.firstChild || right.firstChild);
+  if (modes.firstChild) bottom.append(modes);
+  if (hasShutter) bottom.append(shutterRow);
+  if (hasShutter || modes.firstChild) bottom.classList.add('wide');
   if (sp) {
     // 状態の帯（左上）
     const pill = statusPill({ kind: 'paused', text: '', onMedia: true });
@@ -272,5 +339,22 @@ function pauseText(r) {
 
 export { navbar, bottomBar, jpDate };
 
-/** 型の差し替え（src/app/tpl/T0x.js から呼ぶ）。fn の引数は buildScreen 内で型関数に渡すものと同じ。 */
-export function defineTemplate(id, fn) { TEMPLATES[id] = fn; }
+/**
+ * 型の実装を登録する（src/app/tpl/T0x.js や各アプリの画面部品から呼ぶ）。fn(view, sd, c, o) は画面の要素を返す。
+ * o.variant: 変種の名前（inferLayout が決める。例 T02 の heading、T07 の long、T11 の result）だけに効く実装にする
+ * o.app: その小アプリ（meta.id）だけに効く実装にする
+ * 引く順: 型＋変種＋アプリ → 型＋変種 → 型＋アプリ → 型。
+ * 要素の el._onMedia（真偽か、毎フレーム呼ぶ関数）で状態バーの文字を白くできる。
+ */
+export function defineTemplate(id, fn, { variant = null, app = null } = {}) {
+  if (!variant && !app) { TEMPLATES[id] = fn; return; }
+  VARIANTS.set(`${id}|${variant || ''}|${app || ''}`, fn);
+}
+const VARIANTS = new Map();
+function templateFor(id, variant, app) {
+  return (variant && app && VARIANTS.get(`${id}|${variant}|${app}`)) || (variant && VARIANTS.get(`${id}|${variant}|`))
+    || (app && VARIANTS.get(`${id}||${app}`)) || TEMPLATES[id] || listTemplate;
+}
+function hasCamera(sd) { return (sd.body || []).some((b) => b.type === 'ui.camera_view' || b.type === 'ui.ar_view') || sd.type === 'camera'; }
+
+defineTemplate('T07', longFormTemplate, { variant: 'long' });

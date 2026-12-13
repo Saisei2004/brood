@@ -43,7 +43,7 @@ function slots(item, c) {
         inset.append(el);
         continue;
       }
-      const lead = r.scene ? thumb(r.scene, null, 56) : glyph(r.method === 'barcode' ? 'viewfinder' : 'square.and.pencil');
+      const lead = r.scene ? thumb(r.scene, null, 56) : glyph(r.method === 'barcode' ? 'barcode.viewfinder' : 'square.and.pencil');
       inset.append(listRow({ title: r.title, subtitle: r.names, value: `${comma(r.kcal)} kcal`, lead: { thumb: lead }, media: true, onTap: () => c.act(item, { row: r }) }));
     }
     box.replaceChildren(h('h2', { class: 'section-h' }, item.title || '食事'), inset);
@@ -271,7 +271,7 @@ claim('ui.card', {
       const k = `${o.value}|${o.state}|${q}`; if (k === key) return; key = k;
       const p = o.product;
       if (!p) {
-        box.replaceChildren(emptyState({ iconName: 'viewfinder', title: '見本の商品表にありませんでした', body: `番号 ${o.value || '—'}。手入力で料理を探して追加できます` }));
+        box.replaceChildren(emptyState({ iconName: 'barcode.viewfinder', title: '見本の商品表にありませんでした', body: `番号 ${o.value || '—'}。手入力で料理を探して追加できます` }));
         return;
       }
       const cell = (k2, v, u) => h('div', { class: 'cell' }, h('span', { class: 'k' }, k2), h('span', { class: 'v' }, v, h('small', {}, u)));

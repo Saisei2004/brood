@@ -8,8 +8,8 @@ import { drawLensScene } from '../../../../render/ext/p07.js';
 import { SCENES, W, H, linesOf, blocksOf, boxPx, QA, sway } from '../../../ext/p07/world.js';
 import { ic, lensNode, askNode, camNode, MODES, MODE_LABEL, thumb, confWord } from './common.js';
 
-// kit.button の記号は土台の表から引くので、表に無い物（copy など）は p07 の記号に差し替える
-function btn(o) { const b = button(o); if (o.iconName) { const old = b.querySelector('svg.icon'); if (old) old.replaceWith(ic(o.iconName)); } return b; }
+// 記号は土台の表から引く（copy なども土台の表にある）
+const btn = (o) => button(o);
 
 const HINT = {
   look: ['物に向けてください', '調べたい物を押してください'],
@@ -52,25 +52,21 @@ export function renderLens(item, c) {
   origBtn.addEventListener('pointerdown', () => { showOrig = true; origBtn.classList.add('is-pressed'); });
   for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) origBtn.addEventListener(ev, () => { showOrig = false; origBtn.classList.remove('is-pressed'); });
 
-  // ---- 下の段（モード・シャッター・履歴・写真から）
-  const modeSlot = h('div', { class: 'p07-modes' });
+  // ---- 下の段（モード・シャッター・履歴・写真から）。置き場所は T03 の段（c.t03）。モードの切り替え（ui.choice）は型がモードの段に置く
   const lastBtn = h('button', { class: 'p07-last', 'aria-label': '履歴' });
   pressable(lastBtn, () => c.exec('go:history'));
   const shutter = shutterButton({ onTap: () => { c.exec('haptic:light'); act('shutter'); } });
   shutter.setAttribute('aria-label', '撮って調べる');
   const photoBtn = h('button', { class: 'p07-photo glass clear', 'aria-label': '写真から調べる' }, ic('image'));
   pressable(photoBtn, () => pickPhoto());
-  const bottom = h('div', { class: 'p07-bottom' }, modeSlot, h('div', { class: 'p07-shutter-row' }, lastBtn, shutter, photoBtn));
-  root.append(stage, top, hint, origBtn, bottom);
+  const slots = c.t03;
+  slots?.left.append(lastBtn); slots?.center.append(shutter); slots?.right.append(photoBtn);
+  const bottom = slots?.bottom || h('div');
+  root.append(stage, top, hint, origBtn);
 
-  // モードの切り替え（ui.choice が出す segment を下の段へ。無ければ自分で作る）
+  // モードの segment（型がモードの段に置いた ui.choice の物）。表示を状態に合わせるために引く
   let seg = null;
-  const adoptChoice = () => {
-    const scr = root.closest('.camera-screen');
-    const ch = scr?.querySelector('.cam-top [data-part="ui.choice"]');
-    if (ch) { modeSlot.append(ch); seg = ch.querySelector('.segment'); }
-    if (!seg) { seg = segment(MODES.map((m) => MODE_LABEL[m]), { value: MODE_LABEL[L().mode || 'look'], onChange: (v) => act('mode', { value: MODES.find((m) => MODE_LABEL[m] === v) }) }); modeSlot.append(seg); }
-  };
+  const adoptChoice = () => { seg = slots?.modes.querySelector('.segment') || null; };
 
   // 履歴の縮小（最後に調べた物）
   const drawLast = () => {

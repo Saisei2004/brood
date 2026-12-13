@@ -1,13 +1,10 @@
 // p06 ひび帳の画面部品の共通の道具: 記号の追加・写真の小さな絵・記録の 1 行の情報・ロック・取り消しのトースト・シート。
 import { h, icon, pressable } from '../../../../ui/dom.js';
-import { ICONS } from '../../../../ui/icons-data.js';
 import { button, spinner } from '../../../../ui/kit.js';
 import { showToast, openSheet, openMenu } from '../../../../ui/overlays.js';
 import { photoURL } from '../../../../render/ext/p06.js';
-import { P06_ICONS } from './icons-data.js';
 import { J, WEATHER, moodOf, attachmentsOf, firstPhoto, T, A } from '../../../ext/p06/journal.js';
 
-for (const [k, v] of Object.entries(P06_ICONS)) if (!ICONS[k]) ICONS[k] = v;
 
 export { h, icon, pressable };
 export const accentIcon = (name) => { const e = icon(name); e.classList.add('p06-ic'); return e; };
@@ -44,7 +41,7 @@ export function deleteEntry(c, id, { after } = {}) {
   const rt = c.rt;
   rt.db.remove(T, id);
   after?.();
-  showToast(c.view.overlay, { text: '削除しました', iconName: 'trash', action: { label: '取り消す', onTap: () => rt.db.update(T, id, { deleted_at: null }) } });
+  rt.effect({ type: 'toast', text: '削除しました', icon: 'trash', undo: () => rt.db.update(T, id, { deleted_at: null }) });
 }
 export function toggleStar(c, e) { c.rt.db.update(T, e.id, { starred: !e.starred }); }
 

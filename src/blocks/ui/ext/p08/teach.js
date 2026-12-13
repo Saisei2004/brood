@@ -28,7 +28,7 @@ function amp(st, t) {
   return n;
 }
 
-defineTemplate('p08.teach', (view, sd, c, o) => {
+defineTemplate('T08', (view, sd, c, o) => {
   const rt = view.rt;
   mountNotices(view);
   rt.ui.p08_teach ||= { step: 0 };
@@ -36,8 +36,8 @@ defineTemplate('p08.teach', (view, sd, c, o) => {
   st.name ||= 'うちのチャイム'; st.kind ||= 'alert'; st.segs ||= []; st.negs ||= 0;
   const el = h('div', { class: 'screen grouped p08-teach' });
   const scroll = h('div', { class: 'scroll' });
-  const bar = navbar(view, { title: sd.title || '新しい音を教える', canBack: o.canBack });
-  const head = h('h1', { class: 'large-title' }, sd.title || '新しい音を教える');
+  const bar = navbar(view, { title: '新しい音を教える', canBack: o.canBack });
+  const head = h('h1', { class: 'large-title' }, '新しい音を教える');
   const stepsBox = h('div', { class: 'p08-t-steps' });
   const main = h('div', { class: 'p08-t-main' });
   const bottom = h('div', { class: 'bottom-bar' });
@@ -232,7 +232,7 @@ defineTemplate('p08.teach', (view, sd, c, o) => {
       },
     };
   }
-});
+}, { variant: 'teach', app: 'sound_id' });
 
 function miniWave(sg) {
   const W = 56, H = 28;

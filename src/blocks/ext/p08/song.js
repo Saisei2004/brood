@@ -4,6 +4,7 @@
 // 出口: state（idle|listening|searching|found|none）・level（0〜1）・elapsed・limit・hint・auto・result・found_auto
 // 出来事: start・match（新しい曲。data.write が書く）・repeat・none
 import { sampleStream } from '../../../sim/recording.js';
+import { defineLayoutRule } from '../../../app/infer.js';
 import { claim, nodeOfType } from './claim.js';
 import { CATALOG } from './catalog.js';
 
@@ -20,7 +21,6 @@ claim('input.song_recognize', {
     let heard = { id: null, ms: 0 }, searchUntil = 0, pending = null, noisy = false, extended = false, hintUntil = 0, lastAutoId = null;
     const set = (k, v) => api.set(k, v);
     set('state', 'idle'); set('level', 0); set('elapsed', 0); set('limit', maxMs); set('auto', false); set('count', 0); set('found_auto', []);
-    api.on('ready', () => markScreens(rt));
 
     function begin(auto) {
       if (rt.perm.microphone === false) { set('state', 'denied'); return; }
@@ -103,26 +103,15 @@ claim('input.song_recognize', {
   },
 });
 
-// ---- 画面の型の指定（模擬だけの回り道）----
-// 土台の inferTemplate は T10 を推さないため、起動の後に画面定義へ見えない印（列挙されない template）を付ける。
-// 定義の中身（JSON にした時）は変えない。REQUESTS.md「T10 の推定」を参照。
-function markScreens(rt) {
-  const mark = (sd, tpl, variant) => {
-    if (!sd) return;
-    Object.defineProperty(sd, 'template', { value: tpl, enumerable: false, configurable: true, writable: true });
-    if (variant) Object.defineProperty(sd, 'variant', { value: variant, enumerable: false, configurable: true, writable: true });
-  };
-  for (const [id, sd] of Object.entries(rt.def.screens || {})) {
-    const body = sd.body || [];
-    if (body.some((b) => b.type === 'ui.button' && b.prominence === 'half_screen')) mark(sd, 'T10');
-    else if (body.some((b) => b.type === 'ui.card' && b.kind === 'header' && b.source === 'row')) mark(sd, 'T10', 'result');
-    else if (body.some((b) => b.type === 'ui.choice') && body.some((b) => b.type === 'ui.list')) mark(sd, 'p08.history');
-    else if (body.some((b) => /^start:/.test(String(b.tap || '')))) mark(sd, 'p08.ambient');
-    void id;
-  }
-  // recipe.teach が作る画面（土台では姿勢向けの文言）を、音を教える流れの型に差し替える
-  for (const n of rt.nodes.values()) {
-    if (n.cfg.type !== 'recipe.teach') continue;
-    rt.virtualScreens[n.id] = { type: 'stack', title: '新しい音を教える', template: 'p08.teach', recipe: n.id, body: [] };
-  }
-}
+// ---- 画面の型（土台の defineLayoutRule。おとしるべの時だけ）----
+// 曲の結果（ui.card kind: header の source: row）→ T11 の変種 result（T10.js の全画面の詳細）、
+// 履歴（ui.choice と ui.list）→ T01 の変種 history、周りの音（start: で見守りを始めるボタン）→ T01 の変種 ambient。
+// 待受（half_screen の主ボタン）は土台の規則で T10、教える（recipe.teach）は土台の T08 の変種 teach。
+defineLayoutRule((sd) => {
+  if (sd.type && sd.type !== 'stack') return null;
+  const body = sd.body || [];
+  if (body.some((b) => b.type === 'ui.card' && b.kind === 'header' && b.source === 'row')) return { template: 'T11', variant: 'result' };
+  if (body.some((b) => b.type === 'ui.choice') && body.some((b) => b.type === 'ui.list')) return { template: 'T01', variant: 'history' };
+  if (body.some((b) => /^start:/.test(String(b.tap || '')))) return { template: 'T01', variant: 'ambient' };
+  return null;
+}, { app: 'sound_id' });

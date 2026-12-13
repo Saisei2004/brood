@@ -13,10 +13,6 @@ registerBlock('proc.image_pipeline', {
   primary: 'state',
   create(api) {
     const rt = api.runtime;
-    // T05 の推定: 画面定義に template を書けないので、ui.image_editor を含む画面を T05 にする（REQUESTS.md 参照）
-    for (const sd of Object.values(rt.def.screens || {})) {
-      if ((sd.body || []).some((b) => b.type === 'ui.image_editor') && !sd.template) sd.template = 'T05';
-    }
     const tbl = (t) => (rt.db?.has(t) ? t : null);
     const S = {
       project: null, steps: [], past: [], future: [], draft: null,

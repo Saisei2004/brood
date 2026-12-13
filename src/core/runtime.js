@@ -76,7 +76,7 @@ export class Runtime extends Emitter {
   }
 
   #createNode(id, cfg) {
-    const block = getBlock(cfg.type);
+    const block = getBlock(cfg.type, this.def.meta?.id);
     const node = { id, cfg, block, out: {}, enabled: true, inst: null };
     this.nodes.set(id, node);
     if (!block || !block.create) {
@@ -164,6 +164,7 @@ export class Runtime extends Emitter {
       const due = this.timers.filter((x) => x.at <= this.t);
       if (due.length) { this.timers = this.timers.filter((x) => x.at > this.t); for (const d of due) d.fn(); }
     }
+    this.#replayInputs();
     for (const node of this.order) {
       const en = node.cfg.enabled;
       node.enabled = en === undefined ? true : truthy(this.resolveSafe(en));
@@ -171,6 +172,23 @@ export class Runtime extends Emitter {
         try { node.inst.update(this.t, dt); }
         catch (e) { this.warn(`${node.id}: ${e?.message ?? e}`); if (globalThis.process?.env?.DODAI_DEBUG) console.error(e); node.inst.update = null; }
       }
+    }
+  }
+
+  /** 録画（dodai-rec/1）の指（touch）と声（speech）の流れを、カメラの時計（カメラの画面に入ってからの時間）で
+   *  replay.touch・replay.speech の出来事として流す。試験の実行器には画面も声の入口も無いので、部品はこれを聞く。
+   *  touch の 1 件は {t, act, value, ...}、speech の 1 件は {t, text}。カメラの画面が無いアプリでは開いてからの時間。 */
+  #replayInputs() {
+    const streams = this.replay?.streams;
+    if (!streams) return;
+    const clock = Math.max(0, this.t - (this.cameraT0 ?? 0));
+    this._replayIdx ??= {};
+    for (const topic of ['touch', 'speech']) {
+      const ss = streams[topic]?.samples;
+      if (!ss?.length) continue;
+      let i = this._replayIdx[topic] ?? 0;
+      while (i < ss.length && ss[i].t <= clock) this.fire(`replay.${topic}`, ss[i++]);
+      this._replayIdx[topic] = i;
     }
   }
 
@@ -351,7 +369,15 @@ const VERBS = {
   },
   emit(arg, scope) { this.fire(`ev.${arg}`, scope?.ev ?? {}); },
   write(arg, scope) { const t = String(arg); if (scope?.values && this.db.has(t)) { const id = scope.values.id; if (id) this.db.update(t, id, scope.values); else this.db.insert(t, scope.values); } },
-  delete(arg, scope) { const t = String(arg); const row = scope?.row; if (row?.id && this.db.has(t)) { this.db.remove(t, row.id); this.effect({ type: 'toast', text: '削除しました', undo: true }); } },
+  // 消して、トーストの「取り消す」で戻せるようにする（論理削除なら deleted_at を戻す・物理削除なら行を入れ直す）
+  delete(arg, scope) {
+    const t = String(arg); const row = scope?.row;
+    if (!row?.id || !this.db.has(t)) return;
+    const before = this.db.get(t, row.id);
+    this.db.remove(t, row.id);
+    const undo = () => { if (!before) return; if (this.db.get(t, row.id)) this.db.update(t, row.id, { deleted_at: null }); else this.db.insert(t, before); };
+    this.effect({ type: 'toast', text: '削除しました', icon: 'trash', undo });
+  },
   speak(arg) {
     const sp = [...this.nodes.values()].find((n) => n.cfg.type === 'output.speak');
     let text = String(arg ?? '');
@@ -370,7 +396,14 @@ const VERBS = {
     this.effect({ type: 'haptic', kind: arg || 'count' });
   },
   light(arg) { this.effect({ type: 'light', target: arg }); },
-  toast(arg) { this.effect({ type: 'toast', text: String(arg) }); },
+  // toast: 文字だけ、または {text, icon, undo}（undo は「取り消す」で行う動作。同じ scope で実行する）
+  toast(arg, scope) {
+    if (arg && typeof arg === 'object') {
+      const text = this.resolveSafe(String(arg.text ?? ''), scope);
+      const undo = arg.undo == null ? null : typeof arg.undo === 'function' ? arg.undo : () => this.exec(arg.undo, scope);
+      this.effect({ type: 'toast', text, ...(arg.icon ? { icon: arg.icon } : {}), ...(undo ? { undo } : {}) });
+    } else this.effect({ type: 'toast', text: String(arg) });
+  },
   notify(arg) { this.effect({ type: 'notify', text: String(arg) }); },
   confirm(arg) { this.effect({ type: 'confirm', arg }); },
   enqueue(arg) { this.effect({ type: 'enqueue', arg }); },
