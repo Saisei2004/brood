@@ -8,7 +8,7 @@
 //   {say: "スタート"}               話す（字幕。小アプリの声の入力・修正モード・録画モードへ渡る）
 //   {wait: 800}                     実時間で待つ（模擬の時計も進む）
 //   {advanceSim: 5000}              模擬の時計だけ早送り（画面は 30fps 相当で追従）
-//   {until: "<式>", timeout?: 20000} 式が真になるまで待つ（例 "sets.state == 'active'"、"screen == 'set_summary'"）
+//   {until: "<式>", timeout?: 20000} 式が真になるまで待つ（例 "sets.state == 'active'"、"screen == 'set_summary'"、"make == 'done'"）
 //   {note: "説明"}                  解説パネルに出す
 //   {shot: "名前"}                  撮影の合図（Playwright が window.__shot を見て撮る）
 //   {mode: "edit"|"record"|"none"} {home: true} {theme: "dark"} {speed: 2}
@@ -192,6 +192,7 @@ export class Director {
       return;
     }
     if (st.recordMode.active) { st.recordMode.hear(text); await this.sleep(300); return; }
+    if (st.makeFlow?.listening) { st.makeFlow.hear(text); await this.sleep(Math.min(ms, 1400)); return; }
     st.view?.rt.hear(text);
     await this.sleep(Math.min(ms, 900));
   }

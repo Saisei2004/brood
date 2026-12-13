@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>app-factory 小アプリ 10 本</title>
+<style>
+:root {
+  --bg: #FFFFFF; --bg-alt: #F5F5F7; --text: #1D1D1F; --text-2: #6E6E73; --line: #D2D2D7; --link: #0A63D6;
+  --font: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Meiryo", sans-serif;
+  --mono: ui-monospace, "SF Mono", "Cascadia Mono", Consolas, monospace;
+}
+[data-accent="green"] { --acc: #1E7B34; } [data-accent="blue"] { --acc: #0A63D6; } [data-accent="orange"] { --acc: #B45309; }
+[data-accent="teal"] { --acc: #0F766E; } [data-accent="purple"] { --acc: #8233C2; } [data-accent="indigo"] { --acc: #4B4FD1; }
+[data-accent="cyan"] { --acc: #0E7490; } [data-accent="pink"] { --acc: #C2185B; } [data-accent="yellow"], [data-accent="amber"] { --acc: #8A6100; }
+[data-accent="red"], [data-accent="coral"] { --acc: #C2410C; } [data-accent="mint"] { --acc: #0B7558; }
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; scroll-padding-top: 64px; }
+body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--font); font-size: 17px; line-height: 1.6; -webkit-font-smoothing: antialiased; }
+a { color: var(--link); text-decoration: none; }
+a:hover { text-decoration: underline; }
+code { font-family: var(--mono); font-size: 0.86em; }
+.wrap { max-width: 1080px; margin: 0 auto; padding: 0 28px; }
+
+/* 上の段: 題名・アプリへの道・ライト/ダーク */
+.bar { position: sticky; top: 0; z-index: 10; background: rgba(255, 255, 255, 0.92); -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px); border-bottom: 1px solid rgba(0, 0, 0, 0.08); }
+.bar .wrap { display: flex; align-items: center; gap: 20px; height: 52px; }
+.bar .title { font-weight: 600; font-size: 15px; white-space: nowrap; color: var(--text); }
+.bar nav { flex: 1; overflow-x: auto; scrollbar-width: none; }
+.bar nav ol { display: flex; gap: 18px; list-style: none; margin: 0; padding: 0; font-size: 13px; white-space: nowrap; }
+.bar nav a { color: var(--text-2); }
+.bar nav a:hover { color: var(--text); text-decoration: none; }
+.seg { display: inline-flex; padding: 2px; border-radius: 9px; background: #E8E8ED; flex: none; }
+.seg button { font: inherit; font-size: 13px; border: 0; background: transparent; color: var(--text); padding: 4px 12px; border-radius: 7px; cursor: pointer; }
+.seg button[aria-pressed="true"] { background: #FFFFFF; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12); font-weight: 600; }
+
+/* 始まり */
+.intro { padding-top: 72px; padding-bottom: 40px; }
+.intro h1 { font-size: 48px; line-height: 1.12; letter-spacing: -0.01em; margin: 0; font-weight: 700; }
+.intro .lead { font-size: 21px; line-height: 1.5; color: var(--text-2); margin: 18px 0 0; max-width: 40em; }
+.intro .counts { display: flex; gap: 40px; margin: 36px 0 0; padding: 0; }
+.intro .counts div { display: flex; flex-direction: column; }
+.intro .counts dt { font-size: 13px; color: var(--text-2); order: 2; }
+.intro .counts dd { margin: 0; font-size: 32px; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+.films { background: var(--bg-alt); padding: 56px 0 64px; }
+.films .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 48px; }
+.films h2 { font-size: 28px; margin: 0; }
+.films p { color: var(--text-2); margin: 6px 0 20px; font-size: 15px; }
+.films .vid { max-height: 78vh; }
+
+/* アプリ */
+.app { padding: 72px 0 64px; border-top: 1px solid var(--line); }
+.app:first-of-type { border-top: 0; }
+.app-main { display: grid; grid-template-columns: 1fr 340px; gap: 56px; align-items: start; }
+.num { margin: 0; font-size: 15px; color: var(--acc); font-weight: 600; font-variant-numeric: tabular-nums; }
+.app h2 { font-size: 40px; line-height: 1.15; margin: 4px 0 0; font-weight: 700; }
+.line { font-size: 21px; line-height: 1.5; margin: 12px 0 0; color: var(--text); max-width: 28em; }
+.facts { display: grid; grid-template-columns: repeat(4, auto); justify-content: start; gap: 0 36px; margin: 36px 0 0; }
+.facts div { display: flex; flex-direction: column; }
+.facts dt { font-size: 13px; color: var(--text-2); order: 2; }
+.facts dd { margin: 0; font-size: 15px; color: var(--text-2); white-space: nowrap; }
+.facts dd b { font-size: 28px; color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; margin-right: 2px; }
+.facts .sub { display: block; font-size: 12px; line-height: 1.3; }
+.made-of { margin-top: 36px; font-size: 14px; max-width: 560px; }
+.made-of h3 { font-size: 13px; color: var(--text-2); font-weight: 600; margin: 0 0 8px; }
+.made-of .sum { margin: 0 0 6px; }
+.made-of details { margin-top: 14px; }
+.made-of summary { cursor: pointer; color: var(--link); font-size: 14px; list-style: none; margin-bottom: 8px; }
+.made-of summary::-webkit-details-marker { display: none; }
+.made-of summary::after { content: " ›"; }
+.made-of details[open] summary::after { content: ""; }
+.made-of ul { list-style: none; margin: 0; padding: 0; }
+.parts li { display: grid; grid-template-columns: 4.5em 1fr; gap: 8px; padding: 6px 0; border-top: 1px solid #ECECF0; }
+.parts .k { color: var(--text-2); }
+.parts code { display: inline-block; margin: 0 10px 2px 0; color: var(--text); }
+.tpls { display: flex; flex-wrap: wrap; gap: 4px 22px; }
+.tpls code { color: var(--text-2); margin-right: 4px; }
+.tpls .n { color: var(--text-2); margin-left: 4px; font-variant-numeric: tabular-nums; }
+.made-of .src { color: var(--text-2); margin: 16px 0 0; }
+.app-video { margin: 0; }
+.vid { display: block; width: 100%; height: auto; aspect-ratio: 9 / 16; background: var(--bg-alt); border-radius: 18px; }
+figcaption { font-size: 13px; color: var(--text-2); margin-top: 8px; text-align: center; }
+.none { color: var(--text-2); }
+.shots { display: grid; grid-template-columns: repeat(5, 1fr); gap: 20px; margin-top: 48px; padding: 28px; background: var(--bg-alt); border-radius: 18px; }
+body.dark-shots .shots { background: #1D1D1F; }
+.shot { display: block; }
+.shot img { display: block; width: 100%; height: auto; }
+
+footer { border-top: 1px solid var(--line); padding: 28px 0 56px; font-size: 13px; color: var(--text-2); }
+footer p { margin: 4px 0; }
+
+@media (max-width: 860px) {
+  .intro h1 { font-size: 36px; }
+  .films .grid, .app-main { grid-template-columns: 1fr; }
+  .app-video { max-width: 340px; }
+  .facts { grid-template-columns: repeat(2, auto); gap: 16px 36px; }
+  .shots { grid-template-columns: repeat(3, 1fr); padding: 16px; gap: 12px; }
+  .bar nav { display: none; }
+  .bar .wrap { justify-content: space-between; }
+}
+</style>
+</head>
+<body>
+<header class="bar">
+  <div class="wrap">
+    <span class="title">app-factory</span>
+    <nav aria-label="小アプリ"><ol><li><a href="#location_game">ノラリさんぽ</a></li><li><a href="#maps">道帳</a></li><li><a href="#activity">運動記録</a></li><li><a href="#pose_fitness">姿勢トレ</a></li><li><a href="#photo_editor">写真なおし</a></li><li><a href="#journal">ひび帳</a></li><li><a href="#visual_lens">なにこれ</a></li><li><a href="#sound_id">おとしるべ</a></li><li><a href="#meal_log">食事記録</a></li><li><a href="#home_control">家電操作</a></li></ol></nav>
+    <div class="seg" role="group" aria-label="画面写真の見た目"><button type="button" data-theme="light" aria-pressed="true">ライト</button><button type="button" data-theme="dark" aria-pressed="false">ダーク</button></div>
+  </div>
+</header>
+<main>
+  <div class="wrap intro">
+    <h1>話して頼むと、その場で小アプリができる。</h1>
+    <p class="lead">iPhone の中の「もう一つのホーム画面」に、自分専用の小さなアプリを並べます。頼むと PC の AI がアプリ定義を書き、土台の部品と画面の型で組み立てます。下の 10 本は、その定義を模擬で動かしたものです。</p>
+    <dl class="counts">
+      <div><dt>小アプリ</dt><dd>10</dd></div>
+      <div><dt>使った部品の種類</dt><dd>93</dd></div>
+      <div><dt>画面</dt><dd>71</dd></div>
+      <div><dt>試験</dt><dd>32</dd></div>
+    </dl>
+  </div>
+  <section class="films" aria-label="動画">
+    <div class="wrap grid">
+      <div>
+        <h2>作るところ</h2>
+        <p>ランチャーの「作る」で話して頼む → 作成中に質問に答える → できたら開く。触って話して直し、録画して試験に使う。0:35・音なし</p>
+        <video class="vid" src="../out/video/showcase_make.mp4" poster="poster/showcase_make.jpg" controls muted playsinline preload="none" aria-label="作るところの動画"></video>
+      </div>
+      <div>
+        <h2>10 本の総集編</h2>
+        <p>作るところと、各アプリの見どころを約 20 秒ずつ。4:15・音なし</p>
+        <video class="vid" src="../out/video/highlights.mp4" poster="poster/highlights.jpg" controls muted playsinline preload="none" aria-label="10 本の総集編"></video>
+      </div>
+    </div>
+  </section>
+  <div class="wrap">
+
+<section class="app" id="location_game" data-accent="green">
+  <div class="app-main">
+    <div class="app-text">
+      <p class="num">01</p>
+      <h2>ノラリさんぽ</h2>
+      <p class="line">街にいる架空の生き物を、歩いて探してカメラで捕まえる</p>
+      <dl class="facts">
+        <div><dt>部品</dt><dd><b>16</b> 種</dd></div>
+        <div><dt>画面</dt><dd><b>7</b> 枚</dd></div>
+        <div><dt>定義の大きさ</dt><dd><b>2.9KB</b> gzip<span class="sub">生 6.5KB</span></dd></div>
+        <div><dt>試験</dt><dd><b>3</b> 本</dd></div>
+      </dl>
+      <div class="made-of">
+        <h3>何でできているか</h3>
+        <p class="sum">部品　入力 2・処理 4・出力 2・データ 1・制御 1・画面 6</p>
+        <ul class="tpls"><li><code>T01</code> 一覧＋詳細<span class="n">×2</span></li><li><code>T07</code> フォーム<span class="n">×2</span></li><li><code>T02</code> 地図＋下シート</li><li><code>T03</code> カメラ全画面</li><li><code>T11</code> 結果・まとめ</li></ul>
+        <details>
+          <summary>部品の一覧</summary>
+          <ul class="parts"><li><span class="k">入力</span><span class="v"><code>input.heading</code> <code>input.location</code></span></li><li><span class="k">処理</span><span class="v"><code>proc.distance_speed</code> <code>proc.gps_clean</code> <code>proc.place_search</code> <code>proc.script</code></span></li><li><span class="k">出力</span><span class="v"><code>output.haptic</code> <code>output.sound</code></span></li><li><span class="k">データ</span><span class="v"><code>data.write</code></span></li><li><span class="k">制御</span><span class="v"><code>ctrl.state_machine</code></span></li><li><span class="k">画面</span><span class="v"><code>ui.ar_view</code> <code>ui.button</code> <code>ui.card</code> <code>ui.list</code> <code>ui.map</code> <code>ui.photo_grid</code></span></li></ul>
+          <p class="src">定義 <code>spec/apps/01-location_game.yaml</code></p>
+        </details>
+      </div>
+    </div>
+    <figure class="app-video"><video class="vid" src="../out/video/location_game.mp4" poster="poster/location_game.jpg" controls muted playsinline preload="none" aria-label="ノラリさんぽを使っている様子"></video><figcaption>0:33・音なし</figcaption></figure>
+  </div>
+  <div class="shots"><a class="shot" href="../shots/core/location_game-light-02-map-walking.png" data-light="../shots/core/location_game-light-02-map-walking.png" data-dark="../shots/core/location_game-dark-02-map-walking.png"><img loading="lazy" width="428" height="900" src="img/location_game-light-02-map-walking.webp" data-light="img/location_game-light-02-map-walking.webp" data-dark="img/location_game-dark-02-map-walking.webp" alt="ノラリさんぽの画面 map-walking"></a><a class="shot" href="../shots/core/location_game-light-04-ar-scan.png" data-light="../shots/core/location_game-light-04-ar-scan.png" data-dark="../shots/core/location_game-dark-04-ar-scan.png"><img loading="lazy" width="428" height="900" src="img/location_game-light-04-ar-scan.webp" data-light="img/location_game-light-04-ar-scan.webp" data-dark="img/location_game-dark-04-ar-scan.webp" alt="ノラリさんぽの画面 ar-scan"></a><a class="shot" href="../shots/core/location_game-light-05-ar-aim.png" data-light="../shots/core/location_game-light-05-ar-aim.png" data-dark="../shots/core/location_game-dark-05-ar-aim.png"><img loading="lazy" width="428" height="900" src="img/location_game-light-05-ar-aim.webp" data-light="img/location_game-light-05-ar-aim.webp" data-dark="img/location_game-dark-05-ar-aim.webp" alt="ノラリさんぽの画面 ar-aim"></a><a class="shot" href="../shots/core/location_game-light-07-caught.png" data-light="../shots/core/location_game-light-07-caught.png" data-dark="../shots/core/location_game-dark-07-caught.png"><img loading="lazy" width="428" height="900" src="img/location_game-light-07-caught.webp" data-light="img/location_game-light-07-caught.webp" data-dark="img/location_game-dark-07-caught.webp" alt="ノラリさんぽの画面 caught"></a><a class="shot" href="../shots/core/location_game-light-09-dex.png" data-light="../shots/core/location_game-light-09-dex.png" data-dark="../shots/core/location_game-dark-09-dex.png"><img loading="lazy" width="428" height="900" src="img/location_game-light-09-dex.webp" data-light="img/location_game-light-09-dex.webp" data-dark="img/location_game-dark-09-dex.webp" alt="ノラリさんぽの画面 dex"></a></div>
+</section>
+
+<section class="app" id="maps" data-accent="blue">
+  <div class="app-main">
+    <div class="app-text">
+      <p class="num">02</p>
+      <h2>道帳</h2>
+      <p class="line">近所の店を探し、徒歩・電車・車を比べて、曲がり角を声で案内する</p>
+      <dl class="facts">
+        <div><dt>部品</dt><dd><b>19</b> 種</dd></div>
+        <div><dt>画面</dt><dd><b>4</b> 枚</dd></div>
+        <div><dt>定義の大きさ</dt><dd><b>2.9KB</b> gzip<span class="sub">生 8.9KB</span></dd></div>
+        <div><dt>試験</dt><dd><b>3</b> 本</dd></div>
+      </dl>
+      <div class="made-of">
+        <h3>何でできているか</h3>
+        <p class="sum">部品　入力 1・処理 3・出力 3・制御 1・画面 11</p>
+        <ul class="tpls"><li><code>T02</code> 地図＋下シート<span class="n">×3</span></li><li><code>T01</code> 一覧＋詳細</li></ul>
+        <details>
+          <summary>部品の一覧</summary>
+          <ul class="parts"><li><span class="k">入力</span><span class="v"><code>input.location</code></span></li><li><span class="k">処理</span><span class="v"><code>proc.place_search</code> <code>proc.route</code> <code>proc.route_tracker</code></span></li><li><span class="k">出力</span><span class="v"><code>output.haptic</code> <code>output.live_activity</code> <code>output.speak</code></span></li><li><span class="k">制御</span><span class="v"><code>ctrl.background</code></span></li><li><span class="k">画面</span><span class="v"><code>ui.banner</code> <code>ui.button</code> <code>ui.button_row</code> <code>ui.card</code> <code>ui.choice</code> <code>ui.list</code> <code>ui.map</code> <code>ui.metric</code> <code>ui.photo_grid</code> <code>ui.search</code> <code>ui.text</code></span></li></ul>
+          <p class="src">定義 <code>spec/apps/02-maps.yaml</code></p>
+        </details>
+      </div>
+    </div>
+    <figure class="app-video"><video class="vid" src="../out/video/maps.mp4" poster="poster/maps.jpg" controls muted playsinline preload="none" aria-label="道帳を使っている様子"></video><figcaption>1:26・音なし・早送りの所は速めて縮めています</figcaption></figure>
+  </div>
+  <div class="shots"><a class="shot" href="../shots/core/maps-light-01-explore.png" data-light="../shots/core/maps-light-01-explore.png" data-dark="../shots/core/maps-dark-01-explore.png"><img loading="lazy" width="428" height="900" src="img/maps-light-01-explore.webp" data-light="img/maps-light-01-explore.webp" data-dark="img/maps-dark-01-explore.webp" alt="道帳の画面 explore"></a><a class="shot" href="../shots/core/maps-light-04-detail.png" data-light="../shots/core/maps-light-04-detail.png" data-dark="../shots/core/maps-dark-04-detail.png"><img loading="lazy" width="428" height="900" src="img/maps-light-04-detail.webp" data-light="img/maps-light-04-detail.webp" data-dark="img/maps-dark-04-detail.webp" alt="道帳の画面 detail"></a><a class="shot" href="../shots/core/maps-light-06-route-walk.png" data-light="../shots/core/maps-light-06-route-walk.png" data-dark="../shots/core/maps-dark-06-route-walk.png"><img loading="lazy" width="428" height="900" src="img/maps-light-06-route-walk.webp" data-light="img/maps-light-06-route-walk.webp" data-dark="img/maps-dark-06-route-walk.webp" alt="道帳の画面 route-walk"></a><a class="shot" href="../shots/core/maps-light-11-nav-turn.png" data-light="../shots/core/maps-light-11-nav-turn.png" data-dark="../shots/core/maps-dark-11-nav-turn.png"><img loading="lazy" width="428" height="900" src="img/maps-light-11-nav-turn.webp" data-light="img/maps-light-11-nav-turn.webp" data-dark="img/maps-dark-11-nav-turn.webp" alt="道帳の画面 nav-turn"></a><a class="shot" href="../shots/core/maps-light-12-arrived.png" data-light="../shots/core/maps-light-12-arrived.png" data-dark="../shots/core/maps-dark-12-arrived.png"><img loading="lazy" width="428" height="900" src="img/maps-light-12-arrived.webp" data-light="img/maps-light-12-arrived.webp" data-dark="img/maps-dark-12-arrived.webp" alt="道帳の画面 arrived"></a></div>
+</section>
+
+<section class="app" id="activity" data-accent="orange">
+  <div class="app-main">
+    <div class="app-text">
+      <p class="num">03</p>
+      <h2>運動記録</h2>
+      <p class="line">走る・歩く・自転車を GPS で記録し、区間と週の推移で振り返る</p>
+      <dl class="facts">
+        <div><dt>部品</dt><dd><b>10</b> 種</dd></div>
+        <div><dt>画面</dt><dd><b>5</b> 枚</dd></div>
+        <div><dt>定義の大きさ</dt><dd><b>1.1KB</b> gzip<span class="sub">生 2.3KB</span></dd></div>
+        <div><dt>試験</dt><dd><b>5</b> 本</dd></div>
+      </dl>
+      <div class="made-of">
+        <h3>何でできているか</h3>
+        <p class="sum">部品　入力 4・処理 2・レシピ 1・出力 3</p>
+        <ul class="tpls"><li><code>T01</code> 一覧＋詳細<span class="n">×2</span></li><li><code>T02</code> 地図＋下シート</li><li><code>T04</code> 記録中</li><li><code>T11</code> 結果・まとめ</li></ul>
+        <details>
+          <summary>部品の一覧</summary>
+          <ul class="parts"><li><span class="k">入力</span><span class="v"><code>input.activity</code> <code>input.ble</code> <code>input.location</code> <code>input.pedometer</code></span></li><li><span class="k">処理</span><span class="v"><code>proc.distance_speed</code> <code>proc.gps_clean</code></span></li><li><span class="k">レシピ</span><span class="v"><code>recipe.session_recorder</code></span></li><li><span class="k">出力</span><span class="v"><code>output.haptic</code> <code>output.live_activity</code> <code>output.speak</code></span></li></ul>
+          <p class="src">定義 <code>spec/apps/03-activity.yaml</code></p>
+        </details>
+      </div>
+    </div>
+    <figure class="app-video"><video class="vid" src="../out/video/activity.mp4" poster="poster/activity.jpg" controls muted playsinline preload="none" aria-label="運動記録を使っている様子"></video><figcaption>1:27・音なし・早送りの所は速めて縮めています</figcaption></figure>
+  </div>
+  <div class="shots"><a class="shot" href="../shots/core/activity-light-02-start-ready.png" data-light="../shots/core/activity-light-02-start-ready.png" data-dark="../shots/core/activity-dark-02-start-ready.png"><img loading="lazy" width="428" height="900" src="img/activity-light-02-start-ready.webp" data-light="img/activity-light-02-start-ready.webp" data-dark="img/activity-dark-02-start-ready.webp" alt="運動記録の画面 start-ready"></a><a class="shot" href="../shots/core/activity-light-04-live-lap.png" data-light="../shots/core/activity-light-04-live-lap.png" data-dark="../shots/core/activity-dark-04-live-lap.png"><img loading="lazy" width="428" height="900" src="img/activity-light-04-live-lap.webp" data-light="img/activity-light-04-live-lap.webp" data-dark="img/activity-dark-04-live-lap.webp" alt="運動記録の画面 live-lap"></a><a class="shot" href="../shots/core/activity-light-06-summary.png" data-light="../shots/core/activity-light-06-summary.png" data-dark="../shots/core/activity-dark-06-summary.png"><img loading="lazy" width="428" height="900" src="img/activity-light-06-summary.webp" data-light="img/activity-light-06-summary.webp" data-dark="img/activity-dark-06-summary.webp" alt="運動記録の画面 summary"></a><a class="shot" href="../shots/core/activity-light-08-history-week.png" data-light="../shots/core/activity-light-08-history-week.png" data-dark="../shots/core/activity-dark-08-history-week.png"><img loading="lazy" width="428" height="900" src="img/activity-light-08-history-week.webp" data-light="img/activity-light-08-history-week.webp" data-dark="img/activity-dark-08-history-week.webp" alt="運動記録の画面 history-week"></a><a class="shot" href="../shots/core/activity-light-10-detail.png" data-light="../shots/core/activity-light-10-detail.png" data-dark="../shots/core/activity-dark-10-detail.png"><img loading="lazy" width="428" height="900" src="img/activity-light-10-detail.webp" data-light="img/activity-light-10-detail.webp" data-dark="img/activity-dark-10-detail.webp" alt="運動記録の画面 detail"></a></div>
+</section>
+
+<section class="app" id="pose_fitness" data-accent="teal">
+  <div class="app-main">
+    <div class="app-text">
+      <p class="num">04</p>
+      <h2>姿勢トレ</h2>
+      <p class="line">カメラで姿勢を見て回数を数え、フォームを声で直す</p>
+      <dl class="facts">
+        <div><dt>部品</dt><dd><b>41</b> 種</dd></div>
+        <div><dt>画面</dt><dd><b>17</b> 枚</dd></div>
+        <div><dt>定義の大きさ</dt><dd><b>3.3KB</b> gzip<span class="sub">生 9.2KB</span></dd></div>
+        <div><dt>試験</dt><dd><b>4</b> 本</dd></div>
+      </dl>
+      <div class="made-of">
+        <h3>何でできているか</h3>
+        <p class="sum">部品　入力 5・処理 13・レシピ 4・出力 5・データ 1・制御 1・画面 12</p>
+        <ul class="tpls"><li><code>T01</code> 一覧＋詳細<span class="n">×10</span></li><li><code>T07</code> フォーム<span class="n">×3</span></li><li><code>T11</code> 結果・まとめ<span class="n">×2</span></li><li><code>T03</code> カメラ全画面</li><li><code>T08</code> 初回・権限</li></ul>
+        <details>
+          <summary>部品の一覧</summary>
+          <ul class="parts"><li><span class="k">入力</span><span class="v"><code>input.camera</code> <code>input.device_state</code> <code>input.motion</code> <code>input.pose</code> <code>input.speech</code></span></li><li><span class="k">処理</span><span class="v"><code>proc.calibration</code> <code>proc.capture_quality</code> <code>proc.cue_scheduler</code> <code>proc.form_rules</code> <code>proc.gesture_trigger</code> <code>proc.hold_timer</code> <code>proc.in_frame_check</code> <code>proc.joint_angle</code> <code>proc.rep_counter</code> <code>proc.script</code> <code>proc.smooth</code> <code>proc.subject_lock</code> <code>proc.view_estimate</code></span></li><li><span class="k">レシピ</span><span class="v"><code>recipe.crud_list</code> <code>recipe.history</code> <code>recipe.set_progress</code> <code>recipe.teach</code></span></li><li><span class="k">出力</span><span class="v"><code>output.haptic</code> <code>output.health_write</code> <code>output.light</code> <code>output.sound</code> <code>output.speak</code></span></li><li><span class="k">データ</span><span class="v"><code>data.write</code></span></li><li><span class="k">制御</span><span class="v"><code>ctrl.device_guard</code></span></li><li><span class="k">画面</span><span class="v"><code>ui.banner</code> <code>ui.button</code> <code>ui.button_row</code> <code>ui.camera_view</code> <code>ui.card</code> <code>ui.chart</code> <code>ui.form</code> <code>ui.gauge</code> <code>ui.list</code> <code>ui.metric</code> <code>ui.text</code> <code>ui.timer</code></span></li></ul>
+          <p class="src">定義 <code>spec/examples/04-pose-fitness.yaml</code></p>
+        </details>
+      </div>
+    </div>
+    <figure class="app-video"><video class="vid" src="../out/video/pose_fitness.mp4" poster="poster/pose_fitness.jpg" controls muted playsinline preload="none" aria-label="姿勢トレを使っている様子"></video><figcaption>0:48・音なし</figcaption></figure>
+  </div>
+  <div class="shots"><a class="shot" href="../shots/core/pose_fitness-light-02-home.png" data-light="../shots/core/pose_fitness-light-02-home.png" data-dark="../shots/core/pose_fitness-dark-02-home.png"><img loading="lazy" width="428" height="900" src="img/pose_fitness-light-02-home.webp" data-light="img/pose_fitness-light-02-home.webp" data-dark="img/pose_fitness-dark-02-home.webp" alt="姿勢トレの画面 home"></a><a class="shot" href="../shots/core/pose_fitness-light-04-countdown.png" data-light="../shots/core/pose_fitness-light-04-countdown.png" data-dark="../shots/core/pose_fitness-dark-04-countdown.png"><img loading="lazy" width="428" height="900" src="img/pose_fitness-light-04-countdown.webp" data-light="img/pose_fitness-light-04-countdown.webp" data-dark="img/pose_fitness-dark-04-countdown.webp" alt="姿勢トレの画面 countdown"></a><a class="shot" href="../shots/core/pose_fitness-light-05-active.png" data-light="../shots/core/pose_fitness-light-05-active.png" data-dark="../shots/core/pose_fitness-dark-05-active.png"><img loading="lazy" width="428" height="900" src="img/pose_fitness-light-05-active.webp" data-light="img/pose_fitness-light-05-active.webp" data-dark="img/pose_fitness-dark-05-active.webp" alt="姿勢トレの画面 active"></a><a class="shot" href="../shots/core/pose_fitness-light-07-knee.png" data-light="../shots/core/pose_fitness-light-07-knee.png" data-dark="../shots/core/pose_fitness-dark-07-knee.png"><img loading="lazy" width="428" height="900" src="img/pose_fitness-light-07-knee.webp" data-light="img/pose_fitness-light-07-knee.webp" data-dark="img/pose_fitness-dark-07-knee.webp" alt="姿勢トレの画面 knee"></a><a class="shot" href="../shots/core/pose_fitness-light-08-summary.png" data-light="../shots/core/pose_fitness-light-08-summary.png" data-dark="../shots/core/pose_fitness-dark-08-summary.png"><img loading="lazy" width="428" height="900" src="img/pose_fitness-light-08-summary.webp" data-light="img/pose_fitness-light-08-summary.webp" data-dark="img/pose_fitness-dark-08-summary.webp" alt="姿勢トレの画面 summary"></a></div>
+</section>
+
+<section class="app" id="photo_editor" data-accent="purple">
+  <div class="app-main">
+    <div class="app-text">
+      <p class="num">05</p>
+      <h2>写真なおし</h2>
+      <p class="line">写真を言葉で直す。「空を青く」と言えば、その部分だけ変わる</p>
+      <dl class="facts">
+        <div><dt>部品</dt><dd><b>4</b> 種</dd></div>
+        <div><dt>画面</dt><dd><b>1</b> 枚</dd></div>
+        <div><dt>定義の大きさ</dt><dd><b>0.7KB</b> gzip<span class="sub">生 1.2KB</span></dd></div>
+        <div><dt>試験</dt><dd><b>4</b> 本</dd></div>
+      </dl>
+      <div class="made-of">
+        <h3>何でできているか</h3>
+        <p class="sum">部品　入力 1・処理 1・出力 1・画面 1</p>
+        <ul class="tpls"><li><code>T05</code> エディタ</li></ul>
+        <details>
+          <summary>部品の一覧</summary>
+          <ul class="parts"><li><span class="k">入力</span><span class="v"><code>input.speech</code></span></li><li><span class="k">処理</span><span class="v"><code>proc.image_pipeline</code></span></li><li><span class="k">出力</span><span class="v"><code>output.haptic</code></span></li><li><span class="k">画面</span><span class="v"><code>ui.image_editor</code></span></li></ul>
+          <p class="src">定義 <code>spec/apps/05-photo_editor.yaml</code></p>
+        </details>
+      </div>
+    </div>
+    <figure class="app-video"><video class="vid" src="../out/video/photo_editor.mp4" poster="poster/photo_editor.jpg" controls muted playsinline preload="none" aria-label="写真なおしを使っている様子"></video><figcaption>0:27・音なし</figcaption></figure>
+  </div>
+  <div class="shots"><a class="shot" href="../shots/core/photo_editor-light-03-editor.png" data-light="../shots/core/photo_editor-light-03-editor.png" data-dark="../shots/core/photo_editor-dark-03-editor.png"><img loading="lazy" width="428" height="900" src="img/photo_editor-light-03-editor.webp" data-light="img/photo_editor-light-03-editor.webp" data-dark="img/photo_editor-dark-03-editor.webp" alt="写真なおしの画面 editor"></a><a class="shot" href="../shots/core/photo_editor-light-05-adjust.png" data-light="../shots/core/photo_editor-light-05-adjust.png" data-dark="../shots/core/photo_editor-dark-05-adjust.png"><img loading="lazy" width="428" height="900" src="img/photo_editor-light-05-adjust.webp" data-light="img/photo_editor-light-05-adjust.webp" data-dark="img/photo_editor-dark-05-adjust.webp" alt="写真なおしの画面 adjust"></a><a class="shot" href="../shots/core/photo_editor-light-06-plan.png" data-light="../shots/core/photo_editor-light-06-plan.png" data-dark="../shots/core/photo_editor-dark-06-plan.png"><img loading="lazy" width="428" height="900" src="img/photo_editor-light-06-plan.webp" data-light="img/photo_editor-light-06-plan.webp" data-dark="img/photo_editor-dark-06-plan.webp" alt="写真なおしの画面 plan"></a><a class="shot" href="../shots/core/photo_editor-light-08-compare.png" data-light="../shots/core/photo_editor-light-08-compare.png" data-dark="../shots/core/photo_editor-dark-08-compare.png"><img loading="lazy" width="428" height="900" src="img/photo_editor-light-08-compare.webp" data-light="img/photo_editor-light-08-compare.webp" data-dark="img/photo_editor-dark-08-compare.webp" alt="写真なおしの画面 compare"></a><a class="shot" href="../shots/core/photo_editor-light-10-export.png" data-light="../shots/core/photo_editor-light-10-export.png" data-dark="../shots/core/photo_editor-dark-10-export.png"><img loading="lazy" width="428" height="900" src="img/photo_editor-light-10-export.webp" data-light="img/photo_editor-light-10-export.webp" data-dark="img/photo_editor-dark-10-export.webp" alt="写真なおしの画面 export"></a></div>
+</section>
+
+<section class="app" id="journal" data-accent="indigo">
+  <div class="app-main">
+    <div class="app-text">
+      <p class="num">06</p>
+      <h2>ひび帳</h2>
+      <p class="line">文章・写真・声・場所・気分で毎日を残し、日付や地図で読み返す</p>
+      <dl class="facts">
+        <div><dt>部品</dt><dd><b>18</b> 種</dd></div>
+        <div><dt>画面</dt><dd><b>13</b> 枚</dd></div>
+        <div><dt>定義の大きさ</dt><dd><b>2.8KB</b> gzip<span class="sub">生 7.5KB</span></dd></div>
+        <div><dt>試験</dt><dd><b>2</b> 本</dd></div>
+      </dl>
+      <div class="made-of">
+        <h3>何でできているか</h3>
+        <p class="sum">部品　入力 3・処理 3・レシピ 3・データ 1・画面 8</p>
+        <ul class="tpls"><li><code>T01</code> 一覧＋詳細<span class="n">×9</span></li><li><code>T07</code> フォーム<span class="n">×2</span></li><li><code>T02</code> 地図＋下シート</li><li><code>T09</code> 設定</li></ul>
+        <details>
+          <summary>部品の一覧</summary>
+          <ul class="parts"><li><span class="k">入力</span><span class="v"><code>input.location</code> <code>input.photo_pick</code> <code>input.weather</code></span></li><li><span class="k">処理</span><span class="v"><code>proc.aggregate</code> <code>proc.ask_ai</code> <code>proc.geocode</code></span></li><li><span class="k">レシピ</span><span class="v"><code>recipe.crud_list</code> <code>recipe.search</code> <code>recipe.voice_note</code></span></li><li><span class="k">データ</span><span class="v"><code>data.query</code></span></li><li><span class="k">画面</span><span class="v"><code>ui.audio</code> <code>ui.button</code> <code>ui.calendar</code> <code>ui.card</code> <code>ui.list</code> <code>ui.map</code> <code>ui.photo_grid</code> <code>ui.text_editor</code></span></li></ul>
+          <p class="src">定義 <code>spec/apps/06-journal.yaml</code></p>
+        </details>
+      </div>
+    </div>
+    <figure class="app-video"><video class="vid" src="../out/video/journal.mp4" poster="poster/journal.jpg" controls muted playsinline preload="none" aria-label="ひび帳を使っている様子"></video><figcaption>0:25・音なし</figcaption></figure>
+  </div>
+  <div class="shots"><a class="shot" href="../shots/core/journal-light-02-timeline.png" data-light="../shots/core/journal-light-02-timeline.png" data-dark="../shots/core/journal-dark-02-timeline.png"><img loading="lazy" width="428" height="900" src="img/journal-light-02-timeline.webp" data-light="img/journal-light-02-timeline.webp" data-dark="img/journal-dark-02-timeline.webp" alt="ひび帳の画面 timeline"></a><a class="shot" href="../shots/core/journal-light-03-editor-new.png" data-light="../shots/core/journal-light-03-editor-new.png" data-dark="../shots/core/journal-dark-03-editor-new.png"><img loading="lazy" width="428" height="900" src="img/journal-light-03-editor-new.webp" data-light="img/journal-light-03-editor-new.webp" data-dark="img/journal-dark-03-editor-new.webp" alt="ひび帳の画面 editor-new"></a><a class="shot" href="../shots/core/journal-light-05-voice.png" data-light="../shots/core/journal-light-05-voice.png" data-dark="../shots/core/journal-dark-05-voice.png"><img loading="lazy" width="428" height="900" src="img/journal-light-05-voice.webp" data-light="img/journal-light-05-voice.webp" data-dark="img/journal-dark-05-voice.webp" alt="ひび帳の画面 voice"></a><a class="shot" href="../shots/core/journal-light-07-editor-filled.png" data-light="../shots/core/journal-light-07-editor-filled.png" data-dark="../shots/core/journal-dark-07-editor-filled.png"><img loading="lazy" width="428" height="900" src="img/journal-light-07-editor-filled.webp" data-light="img/journal-light-07-editor-filled.webp" data-dark="img/journal-dark-07-editor-filled.webp" alt="ひび帳の画面 editor-filled"></a><a class="shot" href="../shots/core/journal-light-09-entry.png" data-light="../shots/core/journal-light-09-entry.png" data-dark="../shots/core/journal-dark-09-entry.png"><img loading="lazy" width="428" height="900" src="img/journal-light-09-entry.webp" data-light="img/journal-light-09-entry.webp" data-dark="img/journal-dark-09-entry.webp" alt="ひび帳の画面 entry"></a></div>
+</section>
+
+<section class="app" id="visual_lens" data-accent="cyan">
+  <div class="app-main">
+    <div class="app-text">
+      <p class="num">07</p>
+      <h2>なにこれ</h2>
+      <p class="line">映した物の名前・文字・訳を調べて残す</p>
+      <dl class="facts">
+        <div><dt>部品</dt><dd><b>18</b> 種</dd></div>
+        <div><dt>画面</dt><dd><b>4</b> 枚</dd></div>
+        <div><dt>定義の大きさ</dt><dd><b>1.8KB</b> gzip<span class="sub">生 3.8KB</span></dd></div>
+        <div><dt>試験</dt><dd><b>3</b> 本</dd></div>
+      </dl>
+      <div class="made-of">
+        <h3>何でできているか</h3>
+        <p class="sum">部品　入力 5・処理 3・レシピ 2・出力 1・画面 7</p>
+        <ul class="tpls"><li><code>T01</code> 一覧＋詳細<span class="n">×2</span></li><li><code>T03</code> カメラ全画面<span class="n">×2</span></li></ul>
+        <details>
+          <summary>部品の一覧</summary>
+          <ul class="parts"><li><span class="k">入力</span><span class="v"><code>input.barcode</code> <code>input.camera</code> <code>input.image_classify</code> <code>input.speech</code> <code>input.text</code></span></li><li><span class="k">処理</span><span class="v"><code>proc.ask_ai</code> <code>proc.redact</code> <code>proc.translate</code></span></li><li><span class="k">レシピ</span><span class="v"><code>recipe.capture_ask</code> <code>recipe.teach</code></span></li><li><span class="k">出力</span><span class="v"><code>output.haptic</code></span></li><li><span class="k">画面</span><span class="v"><code>ui.button</code> <code>ui.camera_view</code> <code>ui.card</code> <code>ui.choice</code> <code>ui.image_view</code> <code>ui.list</code> <code>ui.search</code></span></li></ul>
+          <p class="src">定義 <code>spec/apps/07-visual_lens.yaml</code></p>
+        </details>
+      </div>
+    </div>
+    <figure class="app-video"><video class="vid" src="../out/video/visual_lens.mp4" poster="poster/visual_lens.jpg" controls muted playsinline preload="none" aria-label="なにこれを使っている様子"></video><figcaption>0:35・音なし</figcaption></figure>
+  </div>
+  <div class="shots"><a class="shot" href="../shots/core/visual_lens-light-01-live-look.png" data-light="../shots/core/visual_lens-light-01-live-look.png" data-dark="../shots/core/visual_lens-dark-01-live-look.png"><img loading="lazy" width="428" height="900" src="img/visual_lens-light-01-live-look.webp" data-light="img/visual_lens-light-01-live-look.webp" data-dark="img/visual_lens-dark-01-live-look.webp" alt="なにこれの画面 live-look"></a><a class="shot" href="../shots/core/visual_lens-light-02-result-pothos.png" data-light="../shots/core/visual_lens-light-02-result-pothos.png" data-dark="../shots/core/visual_lens-dark-02-result-pothos.png"><img loading="lazy" width="428" height="900" src="img/visual_lens-light-02-result-pothos.webp" data-light="img/visual_lens-light-02-result-pothos.webp" data-dark="img/visual_lens-dark-02-result-pothos.webp" alt="なにこれの画面 result-pothos"></a><a class="shot" href="../shots/core/visual_lens-light-03-ask-streaming.png" data-light="../shots/core/visual_lens-light-03-ask-streaming.png" data-dark="../shots/core/visual_lens-dark-03-ask-streaming.png"><img loading="lazy" width="428" height="900" src="img/visual_lens-light-03-ask-streaming.webp" data-light="img/visual_lens-light-03-ask-streaming.webp" data-dark="img/visual_lens-dark-03-ask-streaming.webp" alt="なにこれの画面 ask-streaming"></a><a class="shot" href="../shots/core/visual_lens-light-06-live-translate.png" data-light="../shots/core/visual_lens-light-06-live-translate.png" data-dark="../shots/core/visual_lens-dark-06-live-translate.png"><img loading="lazy" width="428" height="900" src="img/visual_lens-light-06-live-translate.webp" data-light="img/visual_lens-light-06-live-translate.webp" data-dark="img/visual_lens-dark-06-live-translate.webp" alt="なにこれの画面 live-translate"></a><a class="shot" href="../shots/core/visual_lens-light-08-done.png" data-light="../shots/core/visual_lens-light-08-done.png" data-dark="../shots/core/visual_lens-dark-08-done.png"><img loading="lazy" width="428" height="900" src="img/visual_lens-light-08-done.webp" data-light="img/visual_lens-light-08-done.webp" data-dark="img/visual_lens-dark-08-done.webp" alt="なにこれの画面 done"></a></div>
+</section>
+
+<section class="app" id="sound_id" data-accent="pink">
+  <div class="app-main">
+    <div class="app-text">
+      <p class="num">08</p>
+      <h2>おとしるべ</h2>
+      <p class="line">流れている曲を当て、周りの音を聞き分けて知らせる</p>
+      <dl class="facts">
+        <div><dt>部品</dt><dd><b>20</b> 種</dd></div>
+        <div><dt>画面</dt><dd><b>5</b> 枚</dd></div>
+        <div><dt>定義の大きさ</dt><dd><b>3.3KB</b> gzip<span class="sub">生 8.5KB</span></dd></div>
+        <div><dt>試験</dt><dd><b>3</b> 本</dd></div>
+      </dl>
+      <div class="made-of">
+        <h3>何でできているか</h3>
+        <p class="sum">部品　入力 4・処理 3・レシピ 1・出力 3・データ 1・制御 1・画面 7</p>
+        <ul class="tpls"><li><code>T01</code> 一覧＋詳細<span class="n">×2</span></li><li><code>T08</code> 初回・権限</li><li><code>T10</code> 1ボタン待受</li><li><code>T11</code> 結果・まとめ</li></ul>
+        <details>
+          <summary>部品の一覧</summary>
+          <ul class="parts"><li><span class="k">入力</span><span class="v"><code>input.location</code> <code>input.mic</code> <code>input.song_recognize</code> <code>input.sound_classify</code></span></li><li><span class="k">処理</span><span class="v"><code>proc.filter</code> <code>proc.geocode</code> <code>proc.threshold</code></span></li><li><span class="k">レシピ</span><span class="v"><code>recipe.teach</code></span></li><li><span class="k">出力</span><span class="v"><code>output.live_activity</code> <code>output.notify</code> <code>output.pc</code></span></li><li><span class="k">データ</span><span class="v"><code>data.write</code></span></li><li><span class="k">制御</span><span class="v"><code>ctrl.background</code></span></li><li><span class="k">画面</span><span class="v"><code>ui.button</code> <code>ui.card</code> <code>ui.chart</code> <code>ui.choice</code> <code>ui.list</code> <code>ui.map</code> <code>ui.search</code></span></li></ul>
+          <p class="src">定義 <code>spec/apps/08-sound_id.yaml</code></p>
+        </details>
+      </div>
+    </div>
+    <figure class="app-video"><video class="vid" src="../out/video/sound_id.mp4" poster="poster/sound_id.jpg" controls muted playsinline preload="none" aria-label="おとしるべを使っている様子"></video><figcaption>1:19・音なし</figcaption></figure>
+  </div>
+  <div class="shots"><a class="shot" href="../shots/core/sound_id-light-02-listening.png" data-light="../shots/core/sound_id-light-02-listening.png" data-dark="../shots/core/sound_id-dark-02-listening.png"><img loading="lazy" width="428" height="900" src="img/sound_id-light-02-listening.webp" data-light="img/sound_id-light-02-listening.webp" data-dark="img/sound_id-dark-02-listening.webp" alt="おとしるべの画面 listening"></a><a class="shot" href="../shots/core/sound_id-light-04-result.png" data-light="../shots/core/sound_id-light-04-result.png" data-dark="../shots/core/sound_id-dark-04-result.png"><img loading="lazy" width="428" height="900" src="img/sound_id-light-04-result.webp" data-light="img/sound_id-light-04-result.webp" data-dark="img/sound_id-dark-04-result.webp" alt="おとしるべの画面 result"></a><a class="shot" href="../shots/core/sound_id-light-08-history.png" data-light="../shots/core/sound_id-light-08-history.png" data-dark="../shots/core/sound_id-dark-08-history.png"><img loading="lazy" width="428" height="900" src="img/sound_id-light-08-history.webp" data-light="img/sound_id-light-08-history.webp" data-dark="img/sound_id-dark-08-history.webp" alt="おとしるべの画面 history"></a><a class="shot" href="../shots/core/sound_id-light-13-alert.png" data-light="../shots/core/sound_id-light-13-alert.png" data-dark="../shots/core/sound_id-dark-13-alert.png"><img loading="lazy" width="428" height="900" src="img/sound_id-light-13-alert.webp" data-light="img/sound_id-light-13-alert.webp" data-dark="img/sound_id-dark-13-alert.webp" alt="おとしるべの画面 alert"></a><a class="shot" href="../shots/core/sound_id-light-20-teach-result.png" data-light="../shots/core/sound_id-light-20-teach-result.png" data-dark="../shots/core/sound_id-dark-20-teach-result.png"><img loading="lazy" width="428" height="900" src="img/sound_id-light-20-teach-result.webp" data-light="img/sound_id-light-20-teach-result.webp" data-dark="img/sound_id-dark-20-teach-result.webp" alt="おとしるべの画面 teach-result"></a></div>
+</section>
+
+<section class="app" id="meal_log" data-accent="green">
+  <div class="app-main">
+    <div class="app-text">
+      <p class="num">09</p>
+      <h2>食事記録</h2>
+      <p class="line">料理を真上から撮って、料理と量を判定して記録する</p>
+      <dl class="facts">
+        <div><dt>部品</dt><dd><b>23</b> 種</dd></div>
+        <div><dt>画面</dt><dd><b>11</b> 枚</dd></div>
+        <div><dt>定義の大きさ</dt><dd><b>3.0KB</b> gzip<span class="sub">生 8.2KB</span></dd></div>
+        <div><dt>試験</dt><dd><b>2</b> 本</dd></div>
+      </dl>
+      <div class="made-of">
+        <h3>何でできているか</h3>
+        <p class="sum">部品　入力 4・処理 2・レシピ 1・出力 2・データ 1・画面 13</p>
+        <ul class="tpls"><li><code>T07</code> フォーム<span class="n">×5</span></li><li><code>T01</code> 一覧＋詳細<span class="n">×3</span></li><li><code>T03</code> カメラ全画面<span class="n">×2</span></li><li><code>T06</code> ダッシュボード</li></ul>
+        <details>
+          <summary>部品の一覧</summary>
+          <ul class="parts"><li><span class="k">入力</span><span class="v"><code>input.barcode</code> <code>input.camera</code> <code>input.depth</code> <code>input.image_classify</code></span></li><li><span class="k">処理</span><span class="v"><code>proc.aggregate</code> <code>proc.ask_ai</code></span></li><li><span class="k">レシピ</span><span class="v"><code>recipe.capture_ask</code></span></li><li><span class="k">出力</span><span class="v"><code>output.health_write</code> <code>output.pc</code></span></li><li><span class="k">データ</span><span class="v"><code>data.sample_collect</code></span></li><li><span class="k">画面</span><span class="v"><code>ui.banner</code> <code>ui.button</code> <code>ui.camera_view</code> <code>ui.card</code> <code>ui.chart</code> <code>ui.choice</code> <code>ui.form</code> <code>ui.gauge</code> <code>ui.list</code> <code>ui.metric</code> <code>ui.search</code> <code>ui.steps</code> <code>ui.text</code></span></li></ul>
+          <p class="src">定義 <code>spec/apps/09-meal_log.yaml</code></p>
+        </details>
+      </div>
+    </div>
+    <figure class="app-video"><video class="vid" src="../out/video/meal_log.mp4" poster="poster/meal_log.jpg" controls muted playsinline preload="none" aria-label="食事記録を使っている様子"></video><figcaption>0:28・音なし</figcaption></figure>
+  </div>
+  <div class="shots"><a class="shot" href="../shots/core/meal_log-light-02-shoot.png" data-light="../shots/core/meal_log-light-02-shoot.png" data-dark="../shots/core/meal_log-dark-02-shoot.png"><img loading="lazy" width="428" height="900" src="img/meal_log-light-02-shoot.webp" data-light="img/meal_log-light-02-shoot.webp" data-dark="img/meal_log-dark-02-shoot.webp" alt="食事記録の画面 shoot"></a><a class="shot" href="../shots/core/meal_log-light-04-result.png" data-light="../shots/core/meal_log-light-04-result.png" data-dark="../shots/core/meal_log-dark-04-result.png"><img loading="lazy" width="428" height="900" src="img/meal_log-light-04-result.webp" data-light="img/meal_log-light-04-result.webp" data-dark="img/meal_log-dark-04-result.webp" alt="食事記録の画面 result"></a><a class="shot" href="../shots/core/meal_log-light-06-today.png" data-light="../shots/core/meal_log-light-06-today.png" data-dark="../shots/core/meal_log-dark-06-today.png"><img loading="lazy" width="428" height="900" src="img/meal_log-light-06-today.webp" data-light="img/meal_log-light-06-today.webp" data-dark="img/meal_log-dark-06-today.webp" alt="食事記録の画面 today"></a><a class="shot" href="../shots/core/meal_log-light-07-review.png" data-light="../shots/core/meal_log-light-07-review.png" data-dark="../shots/core/meal_log-dark-07-review.png"><img loading="lazy" width="428" height="900" src="img/meal_log-light-07-review.webp" data-light="img/meal_log-light-07-review.webp" data-dark="img/meal_log-dark-07-review.webp" alt="食事記録の画面 review"></a><a class="shot" href="../shots/core/meal_log-light-10-deployed.png" data-light="../shots/core/meal_log-light-10-deployed.png" data-dark="../shots/core/meal_log-dark-10-deployed.png"><img loading="lazy" width="428" height="900" src="img/meal_log-light-10-deployed.webp" data-light="img/meal_log-light-10-deployed.webp" data-dark="img/meal_log-dark-10-deployed.webp" alt="食事記録の画面 deployed"></a></div>
+</section>
+
+<section class="app" id="home_control" data-accent="yellow">
+  <div class="app-main">
+    <div class="app-text">
+      <p class="num">10</p>
+      <h2>家電操作</h2>
+      <p class="line">家の照明やエアコンを押して動かし、場面でまとめて切り替える</p>
+      <dl class="facts">
+        <div><dt>部品</dt><dd><b>5</b> 種</dd></div>
+        <div><dt>画面</dt><dd><b>4</b> 枚</dd></div>
+        <div><dt>定義の大きさ</dt><dd><b>1.4KB</b> gzip<span class="sub">生 3.0KB</span></dd></div>
+        <div><dt>試験</dt><dd><b>3</b> 本</dd></div>
+      </dl>
+      <div class="made-of">
+        <h3>何でできているか</h3>
+        <p class="sum">部品　入力 1・出力 1・画面 3</p>
+        <ul class="tpls"><li><code>T01</code> 一覧＋詳細<span class="n">×2</span></li><li><code>T03</code> カメラ全画面</li><li><code>T06</code> ダッシュボード</li></ul>
+        <details>
+          <summary>部品の一覧</summary>
+          <ul class="parts"><li><span class="k">入力</span><span class="v"><code>input.device_event</code></span></li><li><span class="k">出力</span><span class="v"><code>output.device_control</code></span></li><li><span class="k">画面</span><span class="v"><code>ui.card</code> <code>ui.choice</code> <code>ui.device_card</code></span></li></ul>
+          <p class="src">定義 <code>spec/apps/10-home_control.yaml</code></p>
+        </details>
+      </div>
+    </div>
+    <figure class="app-video"><video class="vid" src="../out/video/home_control.mp4" poster="poster/home_control.jpg" controls muted playsinline preload="none" aria-label="家電操作を使っている様子"></video><figcaption>0:29・音なし</figcaption></figure>
+  </div>
+  <div class="shots"><a class="shot" href="../shots/core/home_control-light-01-home.png" data-light="../shots/core/home_control-light-01-home.png" data-dark="../shots/core/home_control-dark-01-home.png"><img loading="lazy" width="428" height="900" src="img/home_control-light-01-home.webp" data-light="img/home_control-light-01-home.webp" data-dark="img/home_control-dark-01-home.webp" alt="家電操作の画面 home"></a><a class="shot" href="../shots/core/home_control-light-02-sending.png" data-light="../shots/core/home_control-light-02-sending.png" data-dark="../shots/core/home_control-dark-02-sending.png"><img loading="lazy" width="428" height="900" src="img/home_control-light-02-sending.webp" data-light="img/home_control-light-02-sending.webp" data-dark="img/home_control-dark-02-sending.webp" alt="家電操作の画面 sending"></a><a class="shot" href="../shots/core/home_control-light-04-light-detail.png" data-light="../shots/core/home_control-light-04-light-detail.png" data-dark="../shots/core/home_control-dark-04-light-detail.png"><img loading="lazy" width="428" height="900" src="img/home_control-light-04-light-detail.webp" data-light="img/home_control-light-04-light-detail.webp" data-dark="img/home_control-dark-04-light-detail.webp" alt="家電操作の画面 light-detail"></a><a class="shot" href="../shots/core/home_control-light-05-scene-undo.png" data-light="../shots/core/home_control-light-05-scene-undo.png" data-dark="../shots/core/home_control-dark-05-scene-undo.png"><img loading="lazy" width="428" height="900" src="img/home_control-light-05-scene-undo.webp" data-light="img/home_control-light-05-scene-undo.webp" data-dark="img/home_control-dark-05-scene-undo.webp" alt="家電操作の画面 scene-undo"></a><a class="shot" href="../shots/core/home_control-light-08-bedroom.png" data-light="../shots/core/home_control-light-08-bedroom.png" data-dark="../shots/core/home_control-dark-08-bedroom.png"><img loading="lazy" width="428" height="900" src="img/home_control-light-08-bedroom.webp" data-light="img/home_control-light-08-bedroom.webp" data-dark="img/home_control-dark-08-bedroom.webp" alt="家電操作の画面 bedroom"></a></div>
+</section>
+  </div>
+</main>
+<footer>
+  <div class="wrap">
+    <p>画面はすべて模擬（mock）の描画です。カメラ・地図・音は録画の再生で、実機の動作ではありません。声は字幕で出しています。</p>
+    <p>部品は定義の nodes と画面に置いた ui.* の種類の数、画面はレシピが作る画面を含む数（タブの入れ物を除く）、定義の大きさは spec/tools/check.py の値（tests を除く本体、最小化した JSON）です。</p>
+  </div>
+</footer>
+<script>
+// 画面写真のライト/ダーク
+const btns = document.querySelectorAll('.seg button');
+for (const b of btns) b.addEventListener('click', () => {
+  const t = b.dataset.theme;
+  btns.forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+  document.body.classList.toggle('dark-shots', t === 'dark');
+  document.querySelectorAll('.shot').forEach((a) => { a.href = a.dataset[t]; const img = a.querySelector('img'); img.src = img.dataset[t]; });
+});
+// 動画は同時に 1 本だけ再生
+document.addEventListener('play', (e) => { document.querySelectorAll('video').forEach((v) => { if (v !== e.target) v.pause(); }); }, true);
+</script>
+</body>
+</html>

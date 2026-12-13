@@ -15,6 +15,7 @@ import '../app/tpl/index.js';
 import { EditMode } from '../modes/edit-mode.js';
 import { RecordMode } from '../modes/record-mode.js';
 import { Director } from './director.js';
+import { MakeFlow } from '../shell/make-flow.js';
 import { h } from '../ui/dom.js';
 import { showToast, hideToast } from '../ui/overlays.js';
 import { presetPerms } from '../app/permissions.js';
@@ -62,6 +63,7 @@ class Stage {
     this.editMode = new EditMode({ phone: this.phone, stage: this });
     this.recordMode = new RecordMode({ phone: this.phone, stage: this });
     this.director = new Director(this);
+    this.makeFlow = new MakeFlow(this);
 
     const [schema, index, SQL] = await Promise.all([
       fetch('/spec/app-definition.schema.json').then((r) => r.json()),
@@ -78,13 +80,14 @@ class Stage {
       const m = res.def?.meta || {};
       return { ...a, text, def: res.def, valid: res.ok, errors: res.errors, name: a.name || m.name, icon: a.icon || m.icon, accent: a.accent || m.accent, about: a.about || m.description || aboutFrom(res.def) };
     }));
+    this.allApps = [...this.apps];   // 隠した物も含む（「作る」の模擬が定義を借りる）
     this.launcher = createLauncher(this.phone.layers.launcher, this.phone.layers.overlay, {
       apps: this.apps,
       onOpen: (a, iconEl) => this.openApp(a, iconEl),
       onEdit: async (a) => { await this.openApp(a); this.setMode('edit'); },
       onRecord: async (a) => { await this.openApp(a); this.setMode('record'); },
       onDelete: (a) => { this.apps.splice(this.apps.indexOf(a), 1); this.launcher.redraw(); showToast(this.phone.layers.overlay, { text: `${a.name}を削除しました`, iconName: 'trash' }); },
-      onMake: () => showToast(this.phone.layers.overlay, { text: '話して頼む作り方はPCとつながっている時に使えます', iconName: 'info.circle' }),
+      onMake: () => this.makeFlow.open(),
       onWarn: (m) => this.note(`並び: ${m}`, 'warn'),
     });
     this.renderPanel();
@@ -98,6 +101,9 @@ class Stage {
       if (script.clock && !q.get('clock')) setClock(script.clock);
       if (script.perm && !q.get('perm')) this.permMode = script.perm;
       if (script.offline && !q.get('offline')) this.offline = script.offline;
+      // hide: ランチャーに並べない小アプリ（「作る」で同じ物を作る場面など）。make: 「作る」の模擬でできる物 { app, name?, question? }
+      if (script.hide) { for (const id of script.hide) { const i = this.apps.findIndex((a) => a.id === id); if (i >= 0) this.apps.splice(i, 1); } this.launcher.redraw(); }
+      if (script.make) this.makeConfig = script.make;
       this.director.play(script.steps || script);
     }
     window.__stage = this;
@@ -197,6 +203,8 @@ class Stage {
     const m = /^screen\s*==\s*'?([\w.]+)'?$/.exec(expr.trim());
     if (m) return v?.currentScreen() === m[1];
     if (expr.trim() === 'home') return !v;
+    const mk = /^make\s*==\s*'?(\w+)'?$/.exec(expr.trim());
+    if (mk) return this.makeFlow.state === mk[1];
     if (!v) return false;
     try { return v.rt.test(expr); } catch { return false; }
   }

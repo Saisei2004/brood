@@ -4,6 +4,7 @@ import { chromium } from 'playwright';
 import { spawn } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { createServer } from 'node:net';
 import { dirname, join } from 'node:path';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -15,7 +16,7 @@ const theme = opt('theme', 'light');
 const out = join(root, opt('out', 'shots/core'));
 const extra = opt('url', '');
 const full = args.includes('--full');
-const port = 5181 + Math.floor(Math.random() * 300);
+const port = await new Promise((r) => { const sv = createServer(); sv.listen(0, '127.0.0.1', () => { const p = sv.address().port; sv.close(() => r(p)); }); });   // 空いている番号（決め打ちの範囲はほかの物と重なり 503 になることがある）
 mkdirSync(out, { recursive: true });
 
 const server = spawn(process.execPath, [join(root, 'serve.mjs'), String(port)], { stdio: 'ignore' });

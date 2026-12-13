@@ -154,3 +154,17 @@
 .menu-lift { transition: transform var(--dur-spring-snappy) var(--ease-spring-snappy); }
 .menu-lift.show { transform: scale(1.1); }
 .menu-lift .app-icon { box-shadow: 0 12px 30px rgba(0, 0, 0, 0.28); }
+
+/* 「作る」: 話して頼むシート（§6.1）。問い 1 行・補足・文字起こし。主ボタンはシートの下端 */
+.make { padding: var(--space-4) var(--gutter) var(--space-6); }
+.make-q { font-size: var(--type-title2); line-height: var(--lh-title2); font-weight: var(--w-bold); }
+.make-hint { font-size: var(--type-subhead); line-height: var(--lh-subhead); color: var(--label-secondary); margin-top: var(--space-2); }
+.make-listen { display: flex; gap: var(--space-3); align-items: flex-start; margin-top: var(--space-7); }
+.make-listen .wave { display: flex; gap: 2px; align-items: center; height: 28px; flex: none; }
+.make-listen .wave i { width: 3px; border-radius: 2px; background: var(--accent); animation: wave 0.9s ease-in-out infinite; }
+.make-listen .wave i:nth-child(2) { animation-delay: 0.15s; } .make-listen .wave i:nth-child(3) { animation-delay: 0.3s; } .make-listen .wave i:nth-child(4) { animation-delay: 0.45s; }
+.make-tx { margin: 0; font-size: var(--type-title3); line-height: var(--lh-title3); }
+.make-tx.placeholder { color: var(--label-tertiary); }
+.make-foot { padding: 0 var(--gutter); }
+/* 作成中で AI が答えを待っている */
+.l-name .l-sub.asking { color: var(--accent); font-weight: var(--w-semibold); }

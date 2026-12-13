@@ -39,7 +39,8 @@ export function createLauncher(host, overlay, o) {
     if (a.new && !building) wrap.append(h('i', { class: 'l-new', 'aria-label': '新しい' }));
     if (failed) wrap.append(h('i', { class: 'l-fail' }, '!'));
     // 作成中も名前は出す。その下に小さく「作成中」（§6.4）
-    const label = building ? h('span', { class: 'l-name' }, a.name, h('small', { class: 'l-sub' }, '作成中')) : h('span', { class: 'l-name' }, a.name);
+    // AI が答えを待っている間は「質問があります」（押すとシートで答えられる）
+    const label = building ? h('span', { class: 'l-name' }, a.name, h('small', { class: `l-sub ${a.asking ? 'asking' : ''}` }, a.asking ? '質問あり' : '作成中')) : h('span', { class: 'l-name' }, a.name);
     const t = h('button', { class: `l-app ${building ? 'building' : ''}`, role: 'listitem', 'aria-label': building ? `${a.name}、作成中、${STAGES[a.stage ?? 0]}の段階` : a.name, dataset: { app: a.id } }, wrap, label);
     pressable(t, () => {
       if (building) return buildingSheet(a);
@@ -83,12 +84,15 @@ export function createLauncher(host, overlay, o) {
     const body = h('div', { style: { padding: '0 0 var(--space-5)' } },
       h('div', { class: 'about-head', style: { padding: '0 var(--gutter)' } }, appIcon(a, { building: true }), h('div', {}, h('div', { class: 'about-name' }, a.name), h('div', { class: 'about-sub' }, `${STAGES[cur]}の段階です。ふつう1〜2分かかります`))),
       h('div', { style: { marginTop: 'var(--space-5)' } }, stepsList(STAGES.map((s) => ({ label: s })), cur)),
-      q ? h('div', { class: 'ask' }, h('div', { class: 'ask-q' }, h('span', { class: 'ask-who' }, 'AIからの質問'), q.text), chips(q.choices, { kind: 'suggestion', onChange: (v) => { a.answer = v[0]; } })) : null);
-    openSheet(overlay, { title: '作成中', titleCenter: true, content: body, detents: ['mid', 'high'] });
+      q ? h('div', { class: 'ask' }, h('div', { class: 'ask-q' }, h('span', { class: 'ask-who' }, 'AIからの質問'), q.text), chips(q.choices, { kind: 'suggestion', selected: a.answer ? [a.answer] : [], onChange: (v) => { a.answer = v[0]; a.onAnswer?.(v[0]); } })) : null);
+    openedSheet = openSheet(overlay, { title: '作成中', titleCenter: true, content: body, detents: ['mid', 'high'], detent: q ? 'high' : 'mid', onClose: () => { openedSheet = null; } });
+    // ランチャーのシートは小アプリの色を持たない（最後に開いた小アプリの色を引き継がない）。「作る」と同じ墨色
+    openedSheet.el.dataset.accent = 'graphite';
   }
 
+  let openedSheet = null;
   draw();
-  return { el, redraw: draw, tileFor: (id) => grid.querySelector(`[data-app="${id}"]`) };
+  return { el, redraw: draw, tileFor: (id) => grid.querySelector(`[data-app="${id}"]`), closeSheet: () => openedSheet?.close() };
 }
 
 /** 並びの検査（§6.2）: 同じ色・近い色のアイコンが上下左右で隣り合っていないか。4 列 */
