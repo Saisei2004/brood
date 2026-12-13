@@ -300,9 +300,11 @@ export function renderLens(item, c) {
       setTimeout(() => f.querySelector('input')?.focus({ preventScroll: true }), 60);
       return row;
     }
+    // 問いは 1 行目、対の 2 つは 2 行目に並べる（泣き別れにしない。CRITIQUE-r2 V-28）
     row.append(h('span', { class: 'q' }, 'この名前は合っていますか'),
-      quiet('合ってた', 'checkmark', () => { act('feedback', { verdict: 'right' }); c.exec('haptic:selection'); }),
-      quiet('違ってた', 'xmark', () => { fixOpen = true; sheetKey = ''; }));
+      h('div', { class: 'yn' },
+        quiet('合ってた', 'checkmark', () => { act('feedback', { verdict: 'right' }); c.exec('haptic:selection'); }),
+        quiet('違ってた', 'xmark', () => { fixOpen = true; sheetKey = ''; })));
     return row;
   }
   // QR の中身（種類で出し分け）。URL はドメインを大きく出し、押すまで開かない

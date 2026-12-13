@@ -69,7 +69,7 @@
     {"tap": "button:飛ばす"},
     {"wait": 600},
     {"shot": "18-teach-quick"},
-    {"tap": "button:PCで仕上げる"},
+    {"tap": "button:PCで覚えさせる"},
     {"advanceSim": 6000},
     {"shot": "19-teach-training"},
     {"advanceSim": 12000},

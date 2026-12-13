@@ -17,6 +17,16 @@ export function createPhone({ theme = 'light' } = {}) {
     finger: h('div', { class: 'phone-layer finger-layer' }),
   };
   const phone = h('div', { class: 'phone', 'data-theme': theme, role: 'application', 'aria-label': '模擬のiPhone' }, layers.launcher, layers.app, layers.overlay, layers.mode, statusbar, island, home, layers.finger);
+  // 端の処理（iOS 26 のスクロールの縁）: 画面の中身が上へ流れたら、状態バーの裏を地の色で隠す（.screen.edge-on::after）。
+  // どの型・部品の画面でも効くよう、端末の上でまとめて見る（地図・カメラなど .scroll で流れない画面には付かない）
+  phone.addEventListener('scroll', (e) => {
+    const sc = e.target;
+    if (!(sc instanceof Element)) return;
+    // シートの中身: 見出しの段の下で切れる行を、縁のぼかしで見せる（CRITIQUE-r2 V-35）
+    if (sc.classList.contains('sheet-body')) { sc.classList.toggle('edge-on', sc.scrollTop > 2); return; }
+    if (!sc.classList.contains('scroll')) return;
+    sc.closest('.screen')?.classList.toggle('edge-on', sc.scrollTop > 2);
+  }, { capture: true, passive: true });
   const device = h('div', { class: 'device' },
     h('i', { class: 'device-btn action' }), h('i', { class: 'device-btn vol-up' }), h('i', { class: 'device-btn vol-down' }), h('i', { class: 'device-btn power' }), h('i', { class: 'device-btn camera-ctl' }),
     phone);

@@ -84,9 +84,9 @@ void main(){
   if (bgMode > 1.5 && bgMode < 2.5) c = mix(vec3(luma(c)), c, subj);
   if (bgMode > 2.5) { vec2 q = floor(vUv * vec2(28.0, 28.0 * srcPx.y / srcPx.x)); float ch = mod(q.x + q.y, 2.0) > 0.5 ? 0.82 : 0.66; c = mix(vec3(ch), c, subj); }
   if (showReg > -0.5) {
-    // 範囲の表示: state.danger の赤を 40% で重ね、縁に白い点線（写真は見え続ける）
+    // 範囲の表示: 赤みを掛け合わせで重ね、縁に白い点線（写真は見え続ける）
     float w = regionW(showReg, showShape, uv, mA);
-    c = mix(c, vec3(1.0, 0.231, 0.188), w * 0.4);
+    c = mix(c, c * vec3(1.0, 0.62, 0.58), w * 0.75);   // 掛け合わせの薄い赤: 空の雲・濃淡が透けて見える（CRITIQUE-r2 V-32）
     float e = 0.0; vec2 px = 2.5 / srcPx;
     for (int k = 0; k < 8; k++) { float a = float(k) * 0.785398; vec2 q = uv + vec2(cos(a), sin(a)) * px; e += regionW(showReg, showShape, q, texture2D(tMaskA, q)); }
     float edge = clamp(abs(e / 8.0 - w) * 4.0, 0.0, 1.0);

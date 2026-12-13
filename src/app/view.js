@@ -35,10 +35,20 @@ export class AppView {
   /** オフラインの帯（§5.13「オフライン・〇〇時点の内容です」）。time が null なら消す */
   setOffline(time) {
     this.offline = time || null;
+    this.rt?.setNet?.(!!time, time || null);
     this.strip?.remove(); this.strip = null;
     if (!time) return;
     this.strip = h('div', { class: 'offline-strip' }, kit.offlineStrip(time));
     this.overlay.append(this.strip);
+    this._stripKey = '';
+  }
+  /** 帯の文を画面の型で出し分ける（CRITIQUE-r2 U-12）。聞く・撮る画面は「〇〇時点の内容」ではなく、照合を後に回すことを言う。
+   *  short: ボタンの段に入らない時の短い文（大見出しに重ねない） */
+  stripText(short) {
+    const el = this.visibleScreenEl();
+    const live = el?.matches?.('.t10, .t03, .t04, .camera-screen') || !!el?.querySelector?.(':scope > .t10, :scope > .camera-screen');
+    if (live) return short ? 'オフライン・照合は後で' : 'オフライン・照合はつながってから行います';
+    return short ? `オフライン・${this.offline}時点` : `オフライン・${this.offline}時点の内容です`;
   }
   /** 権限が変わった時: 権限で中身の変わる画面（設定など）だけ描き直す */
   rerenderIfNeeded(force = false) {
@@ -178,7 +188,15 @@ export class AppView {
     // オフラインの帯: 上のボタンの間に収まらなければ、ボタンの段の下へ
     if (this.strip && (this._stripN = (this._stripN || 0) + 1) % 15 === 1) {
       const r = topRoom(this.host.closest('.phone'));
+      // 画面が変わったら長い文から測り直す
+      const el = this.visibleScreenEl();
+      if (el !== this._stripEl) { this._stripEl = el; this._stripShort = false; }
+      const txt = this.strip.querySelector('.txt');
+      const want = this.stripText(this._stripShort);
+      if (txt && txt.textContent !== want) txt.textContent = want;
       const w = this.strip.firstChild?.offsetWidth || 280;
+      const fits = r.center >= w + 4 || (402 - r.right - 8 - 16 >= w && r.left < 16) || (402 - r.left - 8 - 16 >= w && r.right < 16);
+      if (!fits && !this._stripShort) { this._stripShort = true; txt && (txt.textContent = this.stripText(true)); this._stripN = 0; return; }
       // 真ん中に収まらなければ、空いている側に寄せる。それでも入らなければボタンの段の下へ
       const st = this.strip.style;
       if (r.center >= w + 4) { st.left = ''; st.transform = ''; this.strip.classList.remove('low'); }

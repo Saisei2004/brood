@@ -1,4 +1,4 @@
-// 総集編（out/video/highlights.mp4）: 作るところと 10 本の見どころを 15〜25 秒ずつつなぐ。間に 1 秒の白地にアプリ名の札。
+// 総集編（out/video/highlights.mp4）: 作るところと 10 本の見どころ・土台を 15〜25 秒ずつつなぐ。間に 1 秒の白地にアプリ名の札。
 // 先に tools/record-video.mjs で各動画を作っておく。札は Playwright で描く（和文の書体のため）。無音・H.264・30fps。
 // 使い方: node tools/make-reel.mjs
 import { chromium } from 'playwright';
@@ -26,6 +26,7 @@ const PICKS = [
   { file: 'sound_id', num: '08', name: 'おとしるべ', from: 0.3, len: 22 },
   { file: 'meal_log', num: '09', name: '食事記録', from: 0.3, len: 22 },
   { file: 'home_control', num: '10', name: '家電操作', from: 1, len: 22 },
+  { file: 'showcase_host', num: '', name: '土台', from: 0.3, len: 25 },
 ];
 
 const ENC = ['-an', '-c:v', 'libx264', '-preset', 'slow', '-crf', '23', '-pix_fmt', 'yuv420p', '-r', '30'];

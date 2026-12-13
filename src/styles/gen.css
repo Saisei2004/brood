@@ -4,8 +4,38 @@
 .gen-form .row.gf-col .main { flex: none; }
 .gen-form .gf-line { display: flex; align-items: center; gap: var(--space-3); }
 .gen-form .gf-line .main { flex: 1; }
-.gen-form .gf-num, .gen-form .gf-date { flex: none; min-width: 0; width: 132px; height: 36px; border: 0; outline: none; border-radius: var(--radius-s); background: var(--fill-quiet); color: var(--label-primary); font: inherit; font-size: var(--type-body); text-align: right; padding: 0 var(--space-3); }
-.gen-form .gf-date { width: auto; text-align: left; color-scheme: light dark; }
+.gen-form .gf-num { flex: none; min-width: 0; width: 120px; height: 36px; border: 0; outline: none; background: transparent; color: var(--label-primary); font: inherit; font-size: var(--type-body); text-align: right; padding: 0; }
+.gen-form .gf-num:focus { color: var(--accent); }
+/* 文字の 1 行: 左に欄名、右に値（連絡先の編集の作法） */
+.gen-form .row.gf-textrow .main { flex: none; max-width: 42%; }
+.gen-form .row.gf-textrow .gf-text { flex: 1; min-width: 0; text-align: right; }
+.gen-form .row.gf-multi .gf-cap { font-size: var(--type-footnote); color: var(--label-secondary); }
+/* 計算の欄（読むだけ） */
+.gen-form .row.gf-ro { cursor: default; }
+.gen-form .gf-val { display: inline-flex; align-items: baseline; gap: var(--space-1); margin-left: auto; font-size: var(--type-body); color: var(--label-primary); font-weight: var(--w-semibold); }
+.gen-form .gf-auto { flex: none; margin-left: var(--space-2); font-size: var(--type-caption); color: var(--label-secondary); padding: 2px 8px; border-radius: var(--radius-full); background: var(--fill-quiet); }
+/* 日付・時刻（iOS のコンパクトの日付）: 右に淡い地の値。押すと下に暦・時刻の輪 */
+.gen-form .row.gf-dt { cursor: default; }
+.gen-form .gf-pills { margin-left: auto; display: flex; gap: var(--space-2); }
+.gen-form .gf-pill { height: 34px; padding: 0 12px; border-radius: 8px; background: var(--fill-quiet); color: var(--label-primary); font-size: var(--type-body); }
+.gen-form .gf-pill.on { color: var(--accent); }
+.gen-form .gf-picker { padding: var(--space-2) var(--space-4) var(--space-4); border-top: 0.5px solid var(--separator); }
+.gen-form .gf-cal-head { display: flex; align-items: center; gap: var(--space-2); height: 44px; }
+.gen-form .gf-cal-title { flex: 1; font-size: var(--type-headline); font-weight: var(--w-semibold); }
+.gen-form .gf-cal-nav { width: 44px; height: 44px; display: grid; place-items: center; color: var(--accent); }
+.gen-form .gf-cal-nav svg { width: 20px; height: 20px; }
+.gen-form .gf-cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); row-gap: 2px; text-align: center; }
+.gen-form .gf-cal-wd { font-size: var(--type-caption); font-weight: var(--w-semibold); color: var(--label-tertiary); height: 24px; line-height: 24px; }
+.gen-form .gf-day { height: 40px; width: 40px; margin: 0 auto; border-radius: 50%; font-size: var(--type-title3); color: var(--label-primary); }
+.gen-form .gf-day.today { color: var(--accent); font-weight: var(--w-semibold); }
+.gen-form .gf-day.sel { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); font-weight: var(--w-semibold); }
+.gen-form .gf-wheel { position: relative; display: flex; justify-content: center; align-items: center; gap: var(--space-2); height: 170px; }
+.gen-form .gf-wheel-band { position: absolute; left: 0; right: 0; top: 68px; height: 34px; border-radius: 8px; background: var(--fill-quiet); pointer-events: none; }
+.gen-form .gf-wheel-col { position: relative; height: 170px; width: 72px; overflow-y: auto; scroll-snap-type: y mandatory; scrollbar-width: none; padding: 68px 0; box-sizing: border-box; -webkit-mask-image: linear-gradient(to bottom, transparent, #000 30%, #000 70%, transparent); mask-image: linear-gradient(to bottom, transparent, #000 30%, #000 70%, transparent); }
+.gen-form .gf-wheel-col::-webkit-scrollbar { display: none; }
+.gen-form .gf-wheel-item { height: 34px; line-height: 34px; text-align: center; scroll-snap-align: center; font-size: 22px; color: var(--label-secondary); }
+.gen-form .gf-wheel-item.on { color: var(--label-primary); }
+.gen-form .gf-wheel-sep { position: relative; font-size: 22px; font-weight: var(--w-semibold); }
 .gen-form .gf-num::placeholder, .gen-form .gf-text::placeholder { color: var(--label-tertiary); }
 .gen-form .gf-unit { flex: none; color: var(--label-secondary); font-size: var(--type-subhead); min-width: 1.5em; }
 .gen-form .gf-big { display: flex; align-items: baseline; gap: var(--space-1); color: var(--label-primary); font-size: var(--type-title3); font-weight: var(--w-semibold); min-width: 40px; justify-content: flex-end; }

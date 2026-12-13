@@ -5,7 +5,7 @@
 /** 作り手の言葉 → 利用者の言葉（§13.4・CRITIQUE 土台-10） */
 export const REWORDS = [
   [/モデル(?!ル)/, '判定'], [/配置/, '入れ替え'], [/しきい値|閾値/, '感度'], [/タイル/, 'この画面'], [/命令/, '操作'],
-  [/本学習/, 'PCで仕上げる'], [/根拠/, '元の記録'], [/ドラッグ/, 'なぞる'], [/Wake on LAN/i, '（書かない。「電源を入れる」）'],
+  [/本学習/, 'PCで覚えさせる'], [/根拠/, '元の記録'], [/ドラッグ/, 'なぞる'], [/Wake on LAN/i, '（書かない。「電源を入れる」）'],
   [/(?<![\w])ID(?![\w])/, '（書かない）'], [/エラー/, '（何が起きたかを書く）'],
   [/ユーザー/, '（あなた・書かない）'], [/データ(?!を書き出す)/, '記録'],
 ];
@@ -45,6 +45,12 @@ export function lintDefinition(def) {
   const name = def?.meta?.name || '';
   // 名前は 6 字以内（ランチャーで切れない。§6.2・§13.3）
   if ([...name].length > 6) add('error', 'name', `アプリ名「${name}」は${[...name].length}字です。6字以内にしてください（ランチャーで切れます）`, 'meta.name');
+  // 権限の理由は「何のために・何を」の具体的な 1 文。無いと土台が「〇〇を使うためです」で埋めて同語反復になる（§5.1-2・§13.3、CRITIQUE-r2 U-11）
+  (def?.meta?.permissions || []).forEach((p, i) => {
+    const r = String(p?.reason || '').trim();
+    if (!r) add('error', 'permission-reason', `権限 ${p?.kind} に理由（reason）がありません。「〜するためです」の具体的な 1 文を書いてください`, `meta.permissions[${i}]`);
+    else if ([...r].length > 50) add('warn', 'permission-reason', `権限 ${p?.kind} の理由が${[...r].length}字です。50字以内に`, `meta.permissions[${i}]`);
+  });
   for (const { text, at } of visibleStrings(def)) {
     if (/^(on|off|true|false|[\w.:-]+)$/.test(text)) continue;   // 部品の名前・式
     for (const [re, to] of REWORDS) if (re.test(text)) { add('warn', 'words', `「${text}」に作り手の言葉「${text.match(re)[0]}」があります → ${to}`, at); break; }

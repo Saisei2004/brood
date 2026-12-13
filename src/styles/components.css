@@ -45,6 +45,14 @@
 /* ---- 画面の骨組み ---- */
 .screen { position: absolute; inset: 0; display: flex; flex-direction: column; background: var(--bg-base); overflow: hidden; }
 .screen.grouped { background: var(--bg-grouped); }
+/* スクロールの縁（状態バーの裏）: 中身が上へ流れたら地の色で隠す。ナビの段（z 50）の下・中身の上 */
+.screen::after { content: ""; position: absolute; inset: 0 0 auto 0; height: 66px; z-index: 45; pointer-events: none; opacity: 0; transition: opacity var(--dur-fade-fast); background: linear-gradient(to bottom, var(--bg-base) 0, var(--bg-base) 46px, color-mix(in srgb, var(--bg-base) 0%, transparent) 100%); }
+.screen.grouped::after { background: linear-gradient(to bottom, var(--bg-grouped) 0, var(--bg-grouped) 46px, color-mix(in srgb, var(--bg-grouped) 0%, transparent) 100%); }
+.screen.edge-on::after { opacity: 1; }
+.screen:is(.t02, .camera-screen, .t04, .p01-game, .t05)::after { display: none; }
+/* ナビの段がある画面は、状態バー＋ナビの段（98pt）の裏まで隠す（大見出しが段の下へ流れる時、文字が透けない） */
+.screen:has(> .navbar)::after { height: 116px; background: linear-gradient(to bottom, var(--bg-base) 0, var(--bg-base) 92px, color-mix(in srgb, var(--bg-base) 0%, transparent) 100%); }
+.screen.grouped:has(> .navbar)::after { background: linear-gradient(to bottom, var(--bg-grouped) 0, var(--bg-grouped) 92px, color-mix(in srgb, var(--bg-grouped) 0%, transparent) 100%); }
 .screen .scroll { position: relative; flex: 1; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; scrollbar-width: none; padding-bottom: calc(var(--safe-bottom) + var(--space-8)); }
 .screen .scroll::-webkit-scrollbar { display: none; }
 .screen.has-tabbar .scroll { padding-bottom: calc(var(--tabbar-h) + var(--space-8)); }
@@ -214,6 +222,9 @@
 .toast > span { min-width: 0; white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; line-height: 18px; padding: var(--space-2) 0; }
 .toast .t-act { flex: none; }
 .toast.show { transform: translate(-50%, 0); opacity: 1; }
+/* ランチャーの上: 下端（ホームの印の上）に出す。上の段とアイコンを隠さない */
+.toast.at-bottom { top: auto; bottom: var(--toast-bottom, 30px); transform: translate(-50%, 140%); box-shadow: 0 8px 28px rgba(0, 0, 0, 0.16); }
+.toast.at-bottom.show { transform: translate(-50%, 0); }
 .toast .icon { width: 20px; height: 20px; color: var(--state-success); }
 .toast .t-act { color: var(--accent); font-weight: var(--w-semibold); padding: 0 var(--space-3); min-height: 44px; }
 .toast:not(:has(.t-act)) { padding-right: var(--space-5); }
@@ -409,7 +420,7 @@
 .chart .legend { display: flex; gap: var(--space-5); font-size: var(--type-footnote); color: var(--label-secondary); margin-top: var(--space-3); }
 .chart .legend span { display: inline-flex; gap: var(--space-2); align-items: center; }
 .chart .legend svg { width: 18px; height: 10px; }
-.chart-empty { padding: var(--space-6) var(--gutter); color: var(--label-secondary); font-size: var(--type-callout); }
+.chart-empty { padding: var(--space-6) var(--gutter); }
 
 /* ---- カメラ映像と重ね描き（§4.4・T03）---- */
 .camera { position: absolute; inset: 0; background: #000; overflow: hidden; }
@@ -547,3 +558,77 @@
 .phone.mode-edit, .phone.mode-record { background: var(--bg-grouped); }
 .phone.mode-edit .app-window, .phone.mode-record .app-window { box-shadow: 0 0 0 0.5px var(--separator), 0 8px 30px rgba(0, 0, 0, 0.12); }
 .perm-gate .inset, .os-settings .inset { background: var(--surface-card-on-grouped); }
+
+/* 行の操作（毎日の 1 タップ。App Store の「入手」と同じ形: 淡い地のカプセルにアクセントの文字）*/
+.row .row-act { flex: none; margin-left: var(--space-3); min-height: 32px; padding: 0 14px; border-radius: var(--radius-full); background: var(--fill-quiet); color: var(--accent); font-size: var(--type-subhead); font-weight: var(--w-semibold); display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; position: relative; }
+.row .row-act::before { content: ""; position: absolute; inset: -6px -4px; }
+.row .row-act svg { width: 15px; height: 15px; }
+.row .row-act.done { color: var(--label-secondary); background: transparent; }
+
+/* 透けの強さ（CRITIQUE-r2 V-07・V-14）: 中以上の高さのシート・メニュー・確認は、後ろの塗りのボタンやアイコンが
+   色の玉としてにじまない濃さにする（iOS 26: 広げたシートは不透明、メニューは背後の文字が読めない程度）。
+   低いシート（.floating）と浮く操作のガラスは今のまま */
+.sheet:not(.floating) { background: var(--surface-raised); -webkit-backdrop-filter: none; backdrop-filter: none; }
+.menu.glass { background: color-mix(in srgb, var(--surface-raised) 96%, transparent); -webkit-backdrop-filter: blur(40px) saturate(1.2); backdrop-filter: blur(40px) saturate(1.2); color: var(--label-primary); }
+.menu .m-item { color: var(--label-primary); }
+.dialog.glass { background: color-mix(in srgb, var(--surface-raised) 97%, transparent); -webkit-backdrop-filter: blur(40px) saturate(1.2); backdrop-filter: blur(40px) saturate(1.2); color: var(--label-primary); }
+.dialog .d-msg { color: color-mix(in srgb, var(--label-primary) 82%, transparent); }
+.menu .m-item.destructive { color: var(--state-danger); }
+
+/* 下端のスクロールの縁（CRITIQUE-r2 V-08）: 浮くタブバーの周りと下の隙間に、中身がそのままの濃さで出ないよう地の色で隠す。
+   地図・カメラ・記録中・待受（t02・camera-screen・t04・t10・p01-game）は中身が全面なので付けない */
+.screen.has-tabbar:not(.t02, .camera-screen, .t04, .t10, .p01-game, .t05)::before { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: calc(var(--tabbar-h) + 20px); z-index: 44; pointer-events: none; background: linear-gradient(to bottom, color-mix(in srgb, var(--bg-base) 0%, transparent) 0, color-mix(in srgb, var(--bg-base) 88%, transparent) 46px, var(--bg-base) 100%); }
+.screen.grouped.has-tabbar:not(.t02, .camera-screen, .t04, .t10, .p01-game, .t05)::before { background: linear-gradient(to bottom, color-mix(in srgb, var(--bg-grouped) 0%, transparent) 0, color-mix(in srgb, var(--bg-grouped) 88%, transparent) 46px, var(--bg-grouped) 100%); }
+.camera-screen.has-tabbar .cam-bottom { bottom: calc(var(--tabbar-h) + var(--space-3)); }
+
+/* 和文の折り返し（CRITIQUE-r2 V-10）: 文節で折る（語尾の 1〜2 字だけが次の行に落ちない）。数字・英字の組は今のまま */
+.phone { word-break: auto-phrase; }
+.phone p, .phone .subtitle, .phone .section-f, .phone .d-msg, .phone .toast > span, .phone .banner, .phone .empty p, .phone .caption { text-wrap: pretty; }
+.toast.at-bottom { transition: transform var(--dur-spring-standard) var(--ease-spring-standard), opacity var(--dur-fade-fast), bottom var(--dur-spring-snappy) var(--ease-spring-snappy); }
+/* 地図の検索欄: オフラインの時は押せない印（CRITIQUE-r2 U-12） */
+.t02-field.offline { opacity: 0.75; }
+.t02-field.offline input::placeholder { color: var(--label-secondary); }
+.t02-field.offline .t02-mic { opacity: 0.35; }
+/* 通知の深いリンクで指した行（CRITIQUE-r2 U-20）: 色の面が少しの間だけ光って、元に戻る */
+.row.link-hl { animation: link-hl 2.4s ease-out 0.3s both; }
+@keyframes link-hl { 0%, 55% { background: color-mix(in srgb, var(--accent) 16%, var(--surface-raised)); } 100% { background: transparent; } }
+
+/* ---- CRITIQUE-r2 中の土台の直し ---- */
+/* V-30: 注意の帯の左の太い色線をやめる（記号の丸＋文字だけ） */
+.cam-cue { box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.14); }
+/* V-11・U-13: 下端の主ボタンの上のぼかしを短く（行・数字を半分だけ見せて切らない） */
+.bottom-bar::before { inset: -12px 0 0 0; background: linear-gradient(to bottom, color-mix(in srgb, var(--under) 0%, transparent) 0, var(--under) 12px, var(--under) 100%); -webkit-mask: linear-gradient(to bottom, transparent 0, #000 12px); mask: linear-gradient(to bottom, transparent 0, #000 12px); }
+/* V-35: シートの中身が流れたら、見出しの段の下の縁をぼかす（行が半分だけ切れて見えない） */
+.sheet .sheet-body.edge-on { -webkit-mask: linear-gradient(to bottom, transparent 0, #000 18px); mask: linear-gradient(to bottom, transparent 0, #000 18px); }
+.chart-empty { padding: var(--space-5) var(--gutter); gap: var(--space-2); }
+.chart-empty > .icon { width: 30px; height: 30px; margin-bottom: 0; }
+.chart-empty .e-title { font-size: var(--type-subhead); line-height: var(--lh-subhead); font-weight: var(--w-regular); color: var(--label-secondary); }
+/* V-25: 権限が切れた画面の「〇〇なしでできること」の行は、ライトでも地のあるカード */
+.pg-without .inset { background: var(--surface-card-on-grouped) !important; border-radius: var(--radius-l); overflow: hidden; }
+/* 共有（OS の共有シートの模擬。CRITIQUE-r2 U-27） */
+.sh-sheet { display: flex; flex-direction: column; gap: var(--space-5); padding: var(--space-2) 0 var(--space-4); }
+.sh-preview { display: flex; gap: var(--space-4); align-items: flex-start; margin: 0 var(--gutter); padding: var(--space-4); border-radius: var(--radius-l); background: var(--surface-card-on-grouped, var(--surface-card)); }
+.sh-doc { width: 40px; height: 40px; flex: none; border-radius: var(--radius-s); display: grid; place-items: center; background: var(--fill-quiet); color: var(--label-secondary); }
+.sh-doc .icon { width: 20px; height: 20px; }
+.sh-pv-main { display: flex; flex-direction: column; gap: 2px; font-size: var(--type-subhead); line-height: var(--lh-subhead); color: var(--label-primary); }
+.sh-targets { display: flex; justify-content: space-between; padding: 0 var(--gutter); }
+.sh-target { display: flex; flex-direction: column; align-items: center; gap: var(--space-2); width: 64px; }
+.sh-ic { width: 56px; height: 56px; border-radius: 14px; display: grid; place-items: center; color: #fff; }
+.sh-ic.dark { color: var(--label-primary); }
+.sh-ic .icon { width: 26px; height: 26px; }
+.sh-l { font-size: var(--type-caption); color: var(--label-primary); }
+.sh-acts { margin: 0 var(--gutter); }
+.sh-act .sh-act-ic { color: var(--label-primary); }
+.sh-act .sh-act-ic .icon { width: 20px; height: 20px; }
+/* 撮って読み取る画面の枠と案内（CRITIQUE-r2 U-19） */
+.cam-frame { position: absolute; left: 10%; right: 10%; top: 30%; aspect-ratio: 91 / 55; pointer-events: none; }
+.cam-frame i { position: absolute; width: 26px; height: 26px; border: 0 solid #fff; filter: drop-shadow(0 0 2px rgba(0, 0, 0, 0.5)); }
+.cam-frame i:nth-child(1) { left: 0; top: 0; border-left-width: 3px; border-top-width: 3px; border-top-left-radius: 8px; }
+.cam-frame i:nth-child(2) { right: 0; top: 0; border-right-width: 3px; border-top-width: 3px; border-top-right-radius: 8px; }
+.cam-frame i:nth-child(3) { left: 0; bottom: 0; border-left-width: 3px; border-bottom-width: 3px; border-bottom-left-radius: 8px; }
+.cam-frame i:nth-child(4) { right: 0; bottom: 0; border-right-width: 3px; border-bottom-width: 3px; border-bottom-right-radius: 8px; }
+.cam-hint { align-self: center; padding: var(--space-2) var(--space-4); border-radius: var(--radius-full); background: rgba(0, 0, 0, 0.55); color: #fff; font-size: var(--type-subhead); font-weight: var(--w-semibold); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
+.shutter.busy { opacity: 0.45; }
+/* 段階の印（CRITIQUE-r2 V-17）: 済んだ段はチェック（塗り）、今の段はアクセントの塗り、まだの段は線の丸 */
+.steps li:not(.done):not(.now) .n { background: transparent; box-shadow: inset 0 0 0 1.5px var(--separator); color: var(--label-tertiary); }
+.steps li.now .n { background: var(--accent); color: var(--on-accent); box-shadow: none; }

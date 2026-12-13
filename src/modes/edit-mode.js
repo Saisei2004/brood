@@ -16,12 +16,19 @@ export class EditMode {
     const { layers } = this.phone;
     const view = this.stage.view;
     if (!view) return;
+    // 記録中（T04・カメラの記録）は修正モードに入れない。停止・ロックが効かなくなるため（CRITIQUE-r2 U-15）
+    const scr = view.visibleScreenEl?.();
+    if (scr?.matches?.('.t04') || scr?.querySelector?.('.t04') || view.rt.nodes?.get?.('run')?.out?.state === 'recording') {
+      showToast(this.phone.layers.overlay, { text: '記録を終えてから直せます', iconName: 'info.circle' });
+      return;
+    }
     this.active = true;
     view.editMode = this;
     view.rt.frozen = true;
     this.touched = []; this.words = ''; this.changes = 0; this.beforeEl = null;
     this.frame = h('div', { class: 'edit-frame' });
-    const done = h('button', {}, '完了');
+    // 小アプリの「完了」と取り違えないよう、モードを抜ける言葉にする（CRITIQUE-r2 U-15）
+    const done = h('button', { 'aria-label': '修正を終える' }, '終える');
     pressable(done, () => this.exit());
     // 前と比べる: 押している間だけ、適用する前の画面を見せる（適用した後に出る）
     this.cmpBtn = h('button', { class: 'eb-cmp', 'aria-label': '押している間、前の画面を見せる', style: { display: 'none' } }, '前と比べる');
@@ -62,6 +69,11 @@ export class EditMode {
     this.touched.push({ el: part, item: part._item, n });
     this.drawMarks();
   }
+  /** 上の帯の 2 行目（案内・選んだ所・聞き返し）。null で初めの案内に戻す */
+  setHint(text) {
+    const small = this.bandText?.querySelector('small');
+    if (small) small.textContent = text || '直したい所を押しながら話してください';
+  }
   drawMarks() {
     const pr = this.phone.phone.getBoundingClientRect(), k = pr.width / 402;
     this.marks.replaceChildren();
@@ -69,9 +81,11 @@ export class EditMode {
       const r = t.el.getBoundingClientRect();
       const x = (r.left - pr.left) / k, y = (r.top - pr.top) / k, w = r.width / k, hh = r.height / k;
       this.marks.append(h('div', { class: 'part-outline', style: { left: `${x - 4}px`, top: `${y - 4}px`, width: `${w + 8}px`, height: `${hh + 8}px` } }));
-      const tag = h('div', { class: 'part-tag', style: { left: `${Math.max(12, Math.min(260, x))}px`, top: `${Math.max(120, y)}px` } }, this.touched.length > 1 ? h('b', {}, String(t.n)) : null, t.el.dataset.partLabel || '部品');
-      this.marks.append(tag);
+      // 部品の名前は中身の上に重ねず、上の帯の 2 行目に出す。2 つ以上触った時だけ、輪郭の角に番号の丸
+      if (this.touched.length > 1) this.marks.append(h('div', { class: 'part-tag', style: { left: `${x - 4}px`, top: `${y - 4}px` }, 'aria-hidden': 'true' }, h('b', {}, String(t.n))));
     }
+    const names = this.touched.map((t) => `${this.touched.length > 1 ? `${t.n} ` : ''}${t.el.dataset.partLabel || '部品'}`).join('・');
+    this.setHint(names ? `選んだ所: ${names}` : null);
   }
 
   /** 話している（台本の say）: 下に文字起こしを流す */
@@ -90,7 +104,7 @@ export class EditMode {
     const rt = this.stage.view.rt;
     const props = proposalsFrom(rt.def, this.touched, this.words, this.stage.view);
     this.transcriptEl?.remove(); this.transcriptEl = null;
-    if (!props.length) { showToast(this.phone.layers.overlay, { text: 'もう少し具体的に話してください', iconName: 'info.circle' }); this.words = ''; return; }
+    if (!props.length) { this.setHint('もう少し具体的に話してください'); this.words = ''; return; }
     const picks = props.map(() => true);
     const body = h('div', { class: 'proposal' });
     const listEl = h('div');

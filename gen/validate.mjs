@@ -29,8 +29,8 @@ let SQL = null;
 /** 画面部品の共通の実装（ブラウザだけで読むので、ファイルから名前を拾う） */
 const UI_IMPL = new Set(readdirSync(join(mockRoot, 'src', 'blocks', 'ui')).filter((f) => f.endsWith('.js'))
   .flatMap((f) => [...readFileSync(join(mockRoot, 'src', 'blocks', 'ui', f), 'utf8').matchAll(/registerBlock\('([a-z_.]+)'/g)].map((m) => m[1])));
-const ROOTS = new Set(['settings', 'perm', 'ui', 'today', 'now', 'app', 'row', 'ev', 'item', 'values', 'entry', 'data', 'base', 'true', 'false', 'null']);
-const RESERVED = new Set(['settings', 'perm', 'ui', 'today', 'now', 'app', 'row', 'ev', 'item', 'values', 'data', 'label']);
+const ROOTS = new Set(['settings', 'perm', 'ui', 'today', 'now', 'app', 'net', 'row', 'ev', 'item', 'values', 'entry', 'data', 'base', 'true', 'false', 'null']);
+const RESERVED = new Set(['settings', 'perm', 'ui', 'today', 'now', 'app', 'net', 'row', 'ev', 'item', 'values', 'data', 'label']);
 const EMOJI = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{1F000}-\u{1F2FF}]/u;
 
 /** 定義の中の ${…} と、規則の if・画面の when の式を集める */
@@ -141,6 +141,8 @@ export async function validate(text, { quiet = false } = {}) {
   const tables = new Set(Object.keys(def.data?.tables || {}));
   const settings = new Set(Object.keys(def.settings || {}));
   // 画面の参照
+  // 権限の理由は必須（無いと「〇〇を使うためです」の同語反復になる。CRITIQUE-r2 U-11）
+  (def.meta?.permissions || []).forEach((p, i) => { if (!String(p?.reason || '').trim()) err('rule', `meta.permissions[${i}]`, `権限 ${p?.kind} に理由（reason）がありません。「〜するためです」の具体的な 1 文を書く`); });
   if (def.meta?.entry && !screenIds.has(def.meta.entry)) err('loader', 'meta.entry', `入口の画面「${def.meta.entry}」がありません`);
   for (const [sid, sd] of Object.entries(screens)) {
     for (const t of sd.tabs || []) if (!screenIds.has(t.screen)) err('loader', `screens.${sid}.tabs`, `タブの画面「${t.screen}」がありません（あるもの: ${[...screenIds].join(', ')}）`);

@@ -21,12 +21,10 @@ export function dayLabel(ms, now) {
 /** 一言の助言（ルール）。時刻に応じた目安（朝 25%・昼 60%・夕 95% までの累積）と比べ、いちばん足りない/多い栄養を 1 つだけ言う */
 function adviceFor(tot, goal, now, count, past = false) {
   if (!count) return '';
-  const h = new Date(now).getHours();
-  const pace = past ? 1 : h < 10.5 ? 0.25 : h < 15 ? 0.6 : h < 21 ? 0.95 : 1;
   if (past) return tot.kcal > goal.kcal ? `目標を${comma(tot.kcal - goal.kcal)} kcal超えた日でした。` : `目標内の日でした（残り${comma(goal.kcal - tot.kcal)} kcal）。`;
-  if (tot.kcal > goal.kcal) return `目標を${comma(tot.kcal - goal.kcal)} kcal超えました。明日の朝で調整できます。`;
-  const ratio = { p: tot.p / (goal.p * pace), f: tot.f / (goal.f * pace) };
-  if (ratio.f > 1.3) return '脂質がやや多めです。次の食事は揚げ物を控えると整います。';
+  // 助言は残りの量の事実だけ（評価・食べ方の指図はしない。CRITIQUE-r2 U-31）
+  if (tot.kcal > goal.kcal) return `目標より${comma(tot.kcal - goal.kcal)} kcal多い日です。`;
+  if (tot.f > goal.f) return `脂質は目標の${comma(goal.f)} gに届きました。`;
   const leftP = Math.round(goal.p - tot.p);
   if (leftP > 0) return `たんぱく質はあと${leftP} gです。`;
   return `残りは${comma(goal.kcal - tot.kcal)} kcalです。`;

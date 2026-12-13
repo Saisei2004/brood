@@ -3,6 +3,7 @@
 import { registerBlock } from '../../core/registry.js';
 import { h } from '../../ui/dom.js';
 import { metric } from '../../ui/kit.js';
+import { splitUnit } from '../../app/context.js';
 
 registerBlock('ui.metric', {
   render(item, c) {
@@ -28,7 +29,19 @@ registerBlock('ui.metric', {
     }
     const box = h('div', { class: 'metric-wrap', style: { padding: '0 var(--gutter)' } });
     let last = null;
-    c.live(() => { const v = c.val(item.value); if (v !== last) { last = v; box.replaceChildren(metric({ label: c.val(item.label), value: v, unit: item.unit, size: item.prominence === 'hero' ? 'xl' : 'l', format: item.format || 'int' })); } });
+    // 見出しの（）の中は単位として数字の右に小さく出す（「平均睡眠（時間）」→ 平均睡眠 / 7.5 時間）。
+    // 値が無い・0 の時は大きな数字を出さない（記録が無いのに巨大な 0 を主役にしない。show_zero: true で出す）
+    c.live(() => {
+      const v = c.val(item.value);
+      if (v === last) return;
+      last = v;
+      const n = typeof v === 'string' && v.trim() !== '' && !Number.isNaN(Number(v)) ? Number(v) : v;
+      const empty = n == null || n === '' || (typeof n === 'number' && (Number.isNaN(n) || (n === 0 && !item.show_zero)));
+      box.hidden = empty;
+      if (empty) { box.replaceChildren(); return; }
+      const [lab, u0] = splitUnit(String(c.val(item.label) ?? ''));
+      box.replaceChildren(metric({ label: lab || null, value: n, unit: item.unit || u0 || undefined, size: item.prominence === 'hero' ? 'xl' : 'l', format: item.format || (typeof n === 'number' && !Number.isInteger(n) ? 'num1' : 'int') }));
+    });
     return box;
   },
 });

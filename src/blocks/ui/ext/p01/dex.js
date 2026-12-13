@@ -39,10 +39,12 @@ ownFor('ui.photo_grid', {
     const grid = h('div', { class: 'p01-dex-grid', role: 'list' });
     const mine = h('div', { class: 'p01-dex-mine' });
     const bioBox = h('div', { class: 'p01-dex-bio' }, bio);
-    el.append(h('div', { class: 'p01-dex-seg' }, top), head, bioBox, grid, mine);
+    const unknownBox = h('div');
+    let api_after = null;
+    el.append(h('div', { class: 'p01-dex-seg' }, top), head, bioBox, grid, unknownBox, mine);
     function draw() {
       const kinds = view === 'kinds';
-      head.style.display = bioBox.style.display = grid.style.display = kinds ? '' : 'none';
+      head.style.display = bioBox.style.display = grid.style.display = unknownBox.style.display = kinds ? '' : 'none';
       mine.style.display = kinds ? 'none' : '';
       if (!kinds) { if (!mine.firstChild) mine.append(creatureList({ source: 'creatures order by created_at desc', tap: 'go:creature', empty: '捕まえたノラリがここに並びます' }, c)); return; }
       const rows = (rt.db.select(item.source, rt.ctx(c.scope)) || []);
@@ -55,8 +57,17 @@ ownFor('ui.photo_grid', {
           h('i', { class: 'seen', style: { width: `${(nS / Math.max(1, rows.length)) * 100}%` } }), h('i', { class: 'got', style: { width: `${(nC / Math.max(1, rows.length)) * 100}%` } })),
       );
       grid.replaceChildren();
-      for (const r of rows) {
-        if (filter !== 'all' && r.biome !== filter) continue;
+      // 出会った子（捕まえた・見かけた）を先に大きく、まだの子は後ろの小さな番号だけの段に畳む（CRITIQUE-r2 V-37）
+      const vis = rows.filter((r) => filter === 'all' || r.biome === filter);
+      const known = vis.filter((r) => caught.has(r.no) || seen.has(r.no));
+      const unknown = vis.filter((r) => !caught.has(r.no) && !seen.has(r.no));
+      if (unknown.length) {
+        const small = h('div', { class: 'p01-dex-unknown', role: 'list', 'aria-label': `まだ出会っていない ${unknown.length} 種` },
+          h('div', { class: 'p01-dex-uh' }, `まだ出会っていない ${unknown.length} 種`),
+          h('div', { class: 'p01-dex-nums' }, ...unknown.map((r) => h('span', { class: 'num', role: 'listitem' }, pad(r.no)))));
+        api_after = small;
+      }
+      for (const r of known) {
         const got = caught.get(r.no), saw = seen.has(r.no);
         const state = got ? 'got' : saw ? 'seen' : 'none';
         const cell = h('button', { class: `p01-cell ${state}`, role: 'listitem', 'aria-label': state === 'none' ? `${r.no}番。まだ出会っていません` : `${r.no}番 ${r.name}。${got ? `${got.n}匹捕まえました` : '見かけただけです'}` },
@@ -70,7 +81,9 @@ ownFor('ui.photo_grid', {
         });
         grid.append(cell);
       }
-      if (!grid.childElementCount) grid.append(h('div', { class: 'p01-dex-empty' }, 'このすみかのノラリはいません'));
+      if (!vis.length) grid.append(h('div', { class: 'p01-dex-empty' }, 'このすみかのノラリはいません'));
+      unknownBox.replaceChildren(...(api_after ? [api_after] : []));
+      api_after = null;
     }
     draw();
     c.onData(draw);
@@ -196,7 +209,8 @@ function creatureList(item, c) {
   const draw = () => {
     const rows = rt.db.select(item.source, rt.ctx(c.scope)) || [];
     wrap.replaceChildren();
-    if (!rows.length) { wrap.append(h('div', { class: 'p01-empty-row' }, item.empty || 'まだありません')); return; }
+    // 空: 記号＋見出し＋次の操作（CRITIQUE-r2 U-29・V-12）
+    if (!rows.length) { wrap.append(emptyState({ iconName: 'pawprint', title: item.empty || '捕まえたノラリがここに並びます', body: '地図で近くのノラリを押すと捕まえられます', action: { label: '地図に戻る', onTap: () => c.exec('back') } })); return; }
     const box = h('div', { class: 'inset', role: 'list' });
     for (const r of rows) {
       const t = r.created_at ? new Date(r.created_at) : null;
@@ -237,16 +251,17 @@ function nearbyList(item, c) {
       const nm = known ? speciesRow(rt, s.no)?.name : '？？？';
       const near = d <= reach;
       // 主文は「どれが近いか」= 距離。遠い子は、捕まえられる所まで「あと何 m」（押した時の言葉と同じ数）
-      const title = near ? `${d}m` : `あと${d - reach}m`;
+      // 列は常に今の距離。届かない子は副の行に「あと何 m で捕まえられます」（CRITIQUE-r2 U-29）
+      const title = `${d}m`;
       const hint = h('span', { class: 'subtitle p01-row-hint' });
       const el = h('button', { class: `row media ${near ? 'near' : ''}`, role: 'listitem', 'aria-label': `${nm}、${dir}、${near ? `${d}メートル。捕まえられます` : `あと${d - reach}メートル`}` },
         h('span', { class: `lead thumb p01-thumb ${known ? '' : 'unknown'}` }, art(s.no, 56)),
         h('span', { class: 'main' }, h('span', { class: 'title num' }, title), h('span', { class: 'subtitle' }, `${dir}・${nm}`), hint),
         near ? h('span', { class: 'p01-near-tag' }, '捕まえる') : null);
       el.style.setProperty('--sep-left', '88px');
-      if (rt._p01hint === s.key) hint.textContent = '近づくと捕まえられます';
+      if (!near) hint.textContent = `あと${d - reach}mで捕まえられます`;
       pressable(el, () => {
-        if (!near) { rt._p01hint = s.key; hint.textContent = '近づくと捕まえられます'; setTimeout(() => { if (rt._p01hint === s.key) { rt._p01hint = null; lastKey = ''; } }, 4000); return; }
+        if (!near) { c.exec('haptic:warning'); return; }
         c.exec(item.tap, { row: { ...s, name: speciesRow(rt, s.no)?.name } });
       });
       box.append(el);

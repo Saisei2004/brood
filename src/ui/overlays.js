@@ -143,6 +143,8 @@ export function showToast(host, { text, iconName = 'checkmark.circle', action = 
     action ? pressable(h('button', { class: 't-act' }, action.label), () => { action.onTap?.(); hide(); }) : null);
   placeToast(host, el);
   host.append(el);
+  // 閉じかけのシート・消えかけの選択の帯がある時に測ると高すぎる／低すぎるので、動きが落ち着いた後にもう一度測る
+  setTimeout(() => { if (el.isConnected) placeToast(host, el); }, 380);
   const api = { hide, el };
   currentToast = api;
   requestAnimationFrame(() => el.classList.add('show'));
@@ -168,18 +170,29 @@ export function topRoom(phone) {
   }
   return { center: W - (Math.max(left, right) + 8) * 2, left, right };
 }
-/** ナビゲーションバーのボタン（.nav-side の中身・上に浮く丸いボタン）を避けて、トーストの位置と幅を決める。
- *  片側だけにボタンがあれば、空いている側へ寄せて広く使う。間が 200pt 未満なら、ボタンの段の下に出す。文は 2 行まで */
+/** トーストの置き場所（CRITIQUE-r2 V-01・U-09）: 下端。取り消しを親指の届く所に出し、上のナビ・案内・検索欄を隠さない
+ *  （iOS の写真・メールの「取り消す」と同じ）。下にある固定の操作（タブバー・下端のボタン・シャッター・浮くボタン・
+ *  開いたシートの下端のボタン）の上に出す。スクロールする中身（一覧の行）の上には重なってよい。文は 2 行まで */
 function placeToast(host, el) {
   const phone = host.closest('.phone');
   if (!phone) return;
-  // 修正中・録画中は小アプリごと帯の下に縮めてあるので、上の段のボタンとは重ならない
-  if (phone.classList.contains('mode-edit') || phone.classList.contains('mode-record')) { el.style.setProperty('--toast-max', '360px'); el.style.setProperty('--toast-top', '58px'); return; }
-  const W = 402, r = topRoom(phone);
-  const l = r.left ? r.left + 8 : 16, rr = r.right ? r.right + 8 : 16;
-  const room = W - l - rr;
-  if (room >= 200) {
-    el.style.setProperty('--toast-max', `${Math.min(360, room)}px`); el.style.setProperty('--toast-top', '58px');
-    el.style.left = `${l + room / 2}px`;
-  } else { el.style.setProperty('--toast-max', '360px'); el.style.setProperty('--toast-top', '108px'); el.style.left = ''; }
+  const W = 402, H = 874;
+  const pr = phone.getBoundingClientRect(), k = pr.width / W || 1;
+  let minTop = H - 30;   // ホームの印の上
+  const fixed = phone.querySelectorAll('.app-layer button, .app-layer .btn, .app-layer [role="tab"], .app-layer [data-toast-above], .overlay-layer .sheet button, .overlay-layer .sheet .btn, .launcher-layer .l-dock button');
+  for (const e of fixed) {
+    if (e.closest('.scroll, .push-under, .pop-leave, .sheet-body, .toast, [aria-hidden="true"], .t02-sheet-body')) continue;
+    const b = e.getBoundingClientRect(); if (!b.width || !b.height) continue;
+    const y0 = (b.top - pr.top) / k;
+    if (y0 > H * 0.55 && y0 < minTop) minTop = y0;
+  }
+  // 開いているシートの下端のボタン（保存など）の段
+  for (const f of phone.querySelectorAll('.sheet .sheet-foot')) {
+    const b = f.getBoundingClientRect(); if (!b.width || !b.height) continue;
+    const y0 = (b.top - pr.top) / k; if (y0 > H * 0.4 && y0 < minTop) minTop = y0;
+  }
+  el.classList.add('at-bottom');
+  el.style.setProperty('--toast-bottom', `${Math.round(H - minTop + 10)}px`);
+  el.style.setProperty('--toast-max', '360px');
+  el.style.left = '';
 }

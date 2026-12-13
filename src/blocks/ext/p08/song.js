@@ -26,7 +26,7 @@ claim('input.song_recognize', {
     const maxMs = dur(api.raw('max'), 15000), ext = dur(api.raw('extend_on_noisy'), 8000);
     let heard = { id: null, ms: 0 }, searchUntil = 0, pending = null, noisy = false, extended = false, hintUntil = 0, lastAutoId = null;
     let sig = new Map(), onlineSince = null;   // オフラインの間に聞こえた曲（音の特徴の代わり）と、つながった時刻
-    const offline = () => !!rt.ui?.p08_offline || sampleStream(api.replay('net'), rt.t)?.online === false;
+    const offline = () => !!rt.net?.offline || sampleStream(api.replay('net'), rt.t)?.online === false;
     const has = () => api.db.has('song_matches');
     const set = (k, v) => api.set(k, v);
     set('state', 'idle'); set('level', 0); set('elapsed', 0); set('limit', maxMs); set('auto', false); set('count', 0); set('found_auto', []);

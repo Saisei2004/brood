@@ -1,6 +1,8 @@
 // 画面部品: 一覧（§4.1）。source の簡易クエリを実行し、表の変更に追従する。
 // style: rows（既定）| cards（大きな行。始める画面のメニューなど）。空・エラー・ゴミ箱の状態を持つ。
 // row（スキーマの list_row）: title・subtitle・thumb（画像の URL か記号の名前）・snippet・trailing。
+//   action: {label, icon?, set: {列: 式（row は今の行）}, tap?: 動作, done?: 式, done_label?}。行の右の小さなボタン（毎日の 1 タップ）。
+//     set はその行を書き換える（「水やりした」→ last_watered: ${today}）。done が真なら「済み」で押せない。行を押すのとは別。
 //   trailing が真偽になる時は行の右端のスイッチ。切り替えると tap を scope {row, value} で実行する（行そのものは押せない）。
 //   snippet は tap の無い一覧では「開くと中が出る行」（押すと snippet を下に出す）。tap があれば 3 行目に出す。
 // group_by: 行の列名か式。値ごとに見出しを付けて分ける（出てきた順）。
@@ -64,6 +66,27 @@ function content(item, c, table, rows) {
       onTap: item.tap && !isSwitch ? () => c.act(item, { row: r }) : null,
       dataset: { rowId: r.id },
     };
+    if (rowSpec.action && !isSwitch && !item._trash) {
+      const a = rowSpec.action;
+      const done = a.done ? !!c.val(a.done.includes('${') ? a.done : `\${${a.done}}`, scope) : false;
+      const lab = done ? String(a.done_label || '済み') : String(c.val(a.label, scope) ?? '');
+      const b = h('button', { class: `row-act ${done ? 'done' : ''}`, type: 'button', 'aria-label': `${String(title ?? '')}、${lab}`, disabled: done || null }, a.icon && !done ? icon(String(a.icon)) : null, h('span', {}, lab));
+      if (!done) pressable(b, (e) => {
+        e?.stopPropagation?.();
+        if (a.set && table && c.rt.db.has(table)) {
+          const vals = c.val(a.set, scope) || {};
+          const cols = tableCols(c.rt, table);
+          const clean = Object.fromEntries(Object.entries(vals).filter(([k]) => k in cols));
+          c.rt.db.update(table, r.id, clean);
+        }
+        if (a.tap) c.exec(a.tap, { row: r });
+        c.rt.effect({ type: 'haptic', kind: 'success' });
+      });
+      b.addEventListener('click', (e) => e.stopPropagation());
+      b.addEventListener('pointerdown', (e) => e.stopPropagation());
+      out.trailing = b;
+      out.chevron = false;
+    }
     if (isSwitch) {
       out.chevron = false;
       out.trailing = toggle({ checked: trailing, label: String(title ?? ''), onChange: (v) => { if (item.tap) c.exec(item.tap, { row: r, value: v }); if (item.id) c.rt.uiEvent(item, 'change', { row: r }, { row: r.id, value: v }); } });
@@ -72,6 +95,9 @@ function content(item, c, table, rows) {
       if (item.tap && !isSwitch) out.subtitle = [out.subtitle, String(snippet)].filter(Boolean).join('\n');
       else out._snippet = String(snippet);
     }
+    // 通知の深いリンクで指した記録（CRITIQUE-r2 U-20）: その行を目立たせ、見える所へ
+    const hl = rt.ui._link_row;
+    if (hl && table && hl.table === table && String(hl.id) === String(r.id)) out._hl = true;
     if (item.group_by) out._group = r[item.group_by] !== undefined ? r[item.group_by] : c.val(/\$\{/.test(item.group_by) ? item.group_by : `\${${item.group_by}}`, scope);
     return out;
   });
@@ -88,6 +114,13 @@ function content(item, c, table, rows) {
       row.append(h('span', { class: 'chev' }, icon('chevron.down')));
       row.after(more);
       pressable(row, () => { const open = more.hidden; more.hidden = !open; row.setAttribute('aria-expanded', String(open)); row.classList.toggle('open', open); });
+    });
+    rs.forEach((r, i) => {
+      if (!r._hl) return;
+      const row = el.querySelectorAll('.row')[i];
+      if (!row) return;
+      row.classList.add('link-hl');
+      setTimeout(() => { if (row.isConnected) row.scrollIntoView({ block: 'center' }); }, 60);
     });
     return el;
   };

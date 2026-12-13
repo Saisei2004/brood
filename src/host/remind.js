@@ -2,8 +2,8 @@
 // iOS のリマインダーの作法: 左の丸で完了、行を押すと詳細、下の「新規リマインダー」。言葉で書くと時刻・繰り返し・場所・開く画面を埋める
 // （iOS のリマインダーが「毎日 9 時」を読み取るのと同じく、端末の中の決まりで読む。まとめて頼むの解釈は PC の AI）。
 import { h, icon, pressable } from '../ui/dom.js';
-import { emptyState } from '../ui/kit.js';
-import { openSheet, openMenu, showToast } from '../ui/overlays.js';
+import { emptyState, button } from '../ui/kit.js';
+import { openSheet, openMenu, showToast, openDialog } from '../ui/overlays.js';
 import { pushScreen, refreshScreens } from './screen.js';
 import { describeLink, makeLink } from './link.js';
 import { hmStr } from './host.js';
@@ -216,16 +216,33 @@ export function editReminder(host, orig, { words = '' } = {}) {
   }
   draw();
   const content = h('div', { class: 'h-rem-edit' }, h('div', { class: 'h-words' }, icon('text-quote'), wordsIn, mic), wordsNote, fields);
-  const save = h('button', { class: 'nav-btn text h-save' }, orig ? '完了' : '追加');
-  const sheet = openSheet(st.phone.layers.overlay, { title: orig ? '詳細' : '新規リマインダー', titleCenter: true, content, cancel: true, headExtra: save, detents: ['high'], detent: 'high', onClose: () => { host.hearFn = null; } });
-  sheet.el.dataset.accent = 'graphite';
-  pressable(save, () => {
-    if (!r.title.trim()) { wordsNote.textContent = 'タイトルを入れてください'; return; }
+  // 確定は下端の主ボタン（左上キャンセル＋下端の主ボタン。土台の入力シートと同じ型。CRITIQUE-r2 U-16）
+  let sheet = null;
+  const finish = () => {
     const made = reminderFrom({ ...r, link: r.link }, host);
     if (orig) { Object.assign(orig, { ...made, id: orig.id }); } else host.reminders.push(made);
     sheet.close(); host.changed(); refreshScreens();
-    showToast(st.phone.layers.overlay, { text: orig ? 'リマインダーを変更しました' : `${whenText(made, host.now())}に知らせます`, iconName: 'clock' });
-  });
+    const off = made.place && host.locationAlways === false;
+    showToast(st.phone.layers.overlay, { text: orig ? 'リマインダーを変更しました' : off ? '位置がオフのため、着いた時には鳴りません' : `${whenText(made, host.now())}に知らせます`, iconName: off ? 'map-pin-off' : 'clock' });
+  };
+  const save = button({ label: orig ? '完了' : '追加', variant: 'primary', block: true, onTap: () => {
+    if (!r.title.trim()) { wordsNote.textContent = 'タイトルを入れてください'; return; }
+    // 場所で鳴らすには、閉じている間も位置を使う許可が要る。初めての時だけ理由を 1 枚出してから OS に聞く（CRITIQUE-r2 U-21）
+    if (r.place && host.locationAlways == null) {
+      openDialog(st.phone.layers.overlay, { title: '位置情報を使います', message: `${r.place}に着いた時に知らせるため、アプリを閉じていても位置を使います。位置は端末の外に送りません。`, buttons: [
+        { label: '今はしない', onTap: () => { host.locationAlways = false; finish(); } },
+        { label: '続ける', role: 'primary', onTap: () => { host.locationAlways = true; finish(); } },
+      ] });
+      // 土台の画面の色（墨）で主ボタンを塗る
+      const dl = st.phone.layers.overlay.querySelector('.dialog-scrim:last-of-type');
+      if (dl) dl.dataset.accent = 'graphite';
+      return;
+    }
+    finish();
+  } });
+  save.dataset.save = '1';
+  sheet = openSheet(st.phone.layers.overlay, { title: orig ? '詳細' : '新規リマインダー', titleCenter: true, content, cancel: true, footer: save, detents: ['high'], detent: 'high', onClose: () => { host.hearFn = null; } });
+  sheet.el.dataset.accent = 'graphite';
   if (words) apply(words);
   return { sheet, listen };
 }

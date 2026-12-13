@@ -1,7 +1,7 @@
 // 画面の型（DESIGN-SYSTEM §3）。AI は型と部品を選ぶだけで、置き場所・余白・主操作の位置は型が決める。
 // 型の ID が画面定義に無い時は、画面の種類と部品から推す（inferTemplate）。
 import { h, icon, pressable, jpDate } from '../ui/dom.js';
-import { iconButton, button, statusPill, holdToConfirm, banner } from '../ui/kit.js';
+import { iconButton, button, statusPill, holdToConfirm, banner, shutterButton } from '../ui/kit.js';
 import { renderItem, makeCtx } from './context.js';
 import { inferLayout, defineLayoutRule } from './infer.js';
 import { getBlock } from '../core/registry.js';
@@ -84,7 +84,8 @@ function listTemplate(view, sd, c, o) {
   }
   // 主役（大見出し・大きな時計）で始まらない時は、上の帯の下から並べる（状態バーに重ねない）
   const firstType = (sd.body || []).find((b) => b.type !== 'ui.button' && b.type !== 'ui.button_row')?.type;
-  if (['ui.choice', 'ui.text', 'ui.metric', 'ui.list', 'ui.form', 'ui.gauge'].includes(firstType)) scroll.classList.add('pad-top');
+  // 大見出しがある時は、見出し自身が上の帯の下の余白を持つので足さない（足すと題名の上が 2 倍空く）
+  if (isDetail && ['ui.choice', 'ui.text', 'ui.metric', 'ui.list', 'ui.form', 'ui.gauge'].includes(firstType)) scroll.classList.add('pad-top');
   el.append(scroll, bar);
   if (bottom.length) { el.classList.add('has-bottom'); el.append(bottomBar(c, bottom)); }
   watchScroll(scroll, bar);
@@ -112,7 +113,8 @@ function focusTemplate(view, sd, c, o) {
   const hasBottom = (sd.body || []).some((b) => b.type === 'ui.button' || b.type === 'ui.button_row');
   const done = h('button', { class: 'nav-btn text glass' }, '完了');
   pressable(done, () => c.exec(closeAction(view)));
-  const bar = navbar(view, { title: screenTitle(view, sd, c, o), canBack: false, right: hasBottom ? [] : [done] });
+  // 題名は小見出しとして常に上の段に出す（大きな時計・輪が主役でも、何の画面か分かるように。CRITIQUE-r2 V-19）
+  const bar = navbar(view, { title: screenTitle(view, sd, c, o), canBack: false, right: hasBottom ? [] : [done], inline: true });
   const bottom = [];
   for (const item of sd.body || []) {
     if (item.type === 'ui.button' || item.type === 'ui.button_row') { bottom.push(item); continue; }
@@ -304,7 +306,8 @@ function mapTemplate(view, sd, c, o) {
 // 進行のレシピがあれば、状態の帯・一時停止・長押しで終了を土台が足す。
 function cameraTemplate(view, sd, c, o) {
   const rt = view.rt;
-  const el = h('div', { class: 'screen camera-screen', style: { background: '#000' } });
+  // タブの中に置かれたら、下端の操作をタブバーの上へ上げる（CRITIQUE-r2 V-06: 主ボタンがタブバーの下に隠れた）
+  const el = h('div', { class: `screen camera-screen ${o.inTabs ? 'has-tabbar' : ''}`, style: { background: '#000' } });
   el._onMedia = true;
   const body = sd.body || [];
   const top = h('div', { class: 'cam-top' });
@@ -317,6 +320,9 @@ function cameraTemplate(view, sd, c, o) {
   const app = rt.def.meta?.id;
   const sp = [...rt.nodes.values()].find((n) => n.cfg.type === 'recipe.set_progress');
   const state = () => sp?.out.state;
+  let autoGuide = false;
+  // 小アプリ独自のカメラ・ボタン（食事記録など）があれば、そちらがシャッターを持つので土台は出さない
+  const ownCam = ['ui.camera_view', 'ui.button'].some((t) => getBlock(t, app) !== getBlock(t));
   for (const item of body) {
     const t = item.type;
     if (t === 'ui.camera_view') { const e = renderItem(cc, { ...item, _guide: !!sp }); if (e) el.append(e); continue; }
@@ -326,9 +332,24 @@ function cameraTemplate(view, sd, c, o) {
     if (t === 'ui.text') { const e = renderItem(cc, { ...item, _cam: true }); if (e) bottom.prepend(e); continue; }
     if (t === 'ui.banner') { const e = renderItem(cc, { ...item, _cam: true }); if (e) top.append(e); continue; }
     if (t === 'ui.choice') { const e = renderItem(cc, { ...item, _cam: true }); if (e) modes.append(e); continue; }
+    // 撮って読み取る画面（進行のレシピなし）の主ボタンは、下端中央のシャッターにする（動詞は「撮る」。CRITIQUE-r2 U-19）
+    if (t === 'ui.button' && item.role === 'primary' && !sp && !center.firstChild && !ownCam && /^(run|call):/.test(String([item.tap].flat()[0] ?? ''))) {
+      const sh = shutterButton({ onTap: () => cc.act(item) });
+      sh.setAttribute('aria-label', String(cc.val(item.label) || '撮る'));
+      if (item.when) cc.live(() => { const on = cc.test(item.when); sh.classList.toggle('busy', !on); sh.disabled = !on; });
+      center.append(sh);
+      autoGuide = true;
+      continue;
+    }
     if (t === 'ui.button' || t === 'ui.button_row') { const e = renderItem(cc, { ...item, _cam: true }); if (e) bottom.append(e); continue; }
     if (t === 'ui.timer') { const e = renderItem(cc, { ...item, _cam: true }); if (e) el.append(e); continue; }
     const e = renderItem(cc, item); if (e) top.append(e);
+  }
+  // 撮る物の枠と案内（定義に案内の文が無い時は土台が出す）。名刺・書類のような物を想定して横長の枠
+  if (autoGuide) {
+    const hint = sd.hint ? String(c.val(sd.hint)) : '撮りたい物を枠に入れてください';
+    if (!body.some((b) => b.type === 'ui.text' && !b.when)) { const hn = h('div', { class: 'cam-hint' }, hint); bottom.prepend(hn); const busy = body.find((b) => b.type === 'ui.text' && b.when); if (busy) c.live(() => { hn.style.display = c.test(busy.when) ? 'none' : ''; }); }
+    el.append(h('div', { class: 'cam-frame', 'aria-hidden': 'true' }, h('i'), h('i'), h('i'), h('i')));
   }
   // モードの段とシャッターの段は、中身がある時だけ置く（下の帯は暗幕つきの全幅になる）
   const hasShutter = !!(left.firstChild || center.firstChild || right.firstChild);

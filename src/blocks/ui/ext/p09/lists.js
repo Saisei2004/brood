@@ -9,7 +9,8 @@ import { labelCard } from './days.js';
 
 const comma = (n) => (n == null ? '—' : Math.round(n).toLocaleString('ja-JP'));
 const md = (ms) => { const d = new Date(ms); return `${d.getMonth() + 1}/${d.getDate()}`; };
-const NOTE = '栄養の値は見本の表（架空の値）から出しています';
+// 模擬の断り（見本・架空の値）は画面に出さない（CRITIQUE-r2 U-14。模擬の印は撮影の枠で示す）
+const NOTE = '';
 // 判定の正しさは率（%）で出さない（§5.14）。10 回試した時の数で言う
 const tenOf = (p) => `10回中${Math.round((p ?? 0) * 10)}回正しい`;
 
@@ -185,7 +186,7 @@ function found(item, c) {
       inset.append(el);
       if (open === f.code) { const q = qtyRow(f, c); inset.append(q); requestAnimationFrame(() => q.scrollIntoView({ block: 'nearest', behavior: 'smooth' })); }
     }
-    box.replaceChildren(again || '', section(inset, { header, footer: NOTE }));
+    box.replaceChildren(again || '', section(inset, { header, footer: NOTE || null }));
   };
   apply(); c.live(apply);
   return box;
@@ -209,7 +210,7 @@ function mealItems(item, c) {
   const slotBox = h('div', { class: 'p09-slotpick' });
   const head = h('div', { class: 'p09-detail-head' });
   const rowsBox = h('div', { class: 'inset', role: 'list' });
-  box.append(slotBox, head, section(rowsBox, { footer: NOTE }));
+  box.append(slotBox, head, section(rowsBox, { footer: NOTE || null }));
   if (row0.slot) slotBox.append(segment(SLOTS.map((x) => x[1]), { value: SLOTS.find((x) => x[0] === row0.slot)?.[1], a11y: '食事の区分', onChange: (_, i) => c.exec('call:meal.move_slot', { row: row0, slot: SLOTS[i][0] }) }));
   const open = new Set();
   let shape = '', vals = '';
@@ -291,25 +292,25 @@ function topFoods(item, c) {
   return box;
 }
 
-// ---------- まとめ: 判定を育てる画面への入口（主なタブには置かない）----------
+// ---------- まとめ: 料理の見分けを良くする画面への入口（主なタブには置かない）----------
 function grow(item, c) {
   const box = h('div');
   const apply = () => {
     const m = c.rt.nodes.get('dish')?.out.model;
     const ask = c.rt.db.all("SELECT * FROM data_requests WHERE status = 'open' ORDER BY created_at DESC LIMIT 1", [], 'data_requests')[0];
     const sub = [m ? tenOf(m.top1) : null, ask ? `${ask.name}の写真を集めています` : null].filter(Boolean).join('・');
-    box.replaceChildren(section(h('div', { class: 'inset', role: 'list' }, listRow({ title: item.title || '判定を育てる', subtitle: sub, lead: { icon: 'desktopcomputer' }, onTap: () => c.act(item) })), { footer: '自分の写真をPCで仕上げて、料理の判定を正しくします' }));
+    box.replaceChildren(section(h('div', { class: 'inset', role: 'list' }, listRow({ title: item.title || '料理の見分けを良くする', subtitle: sub, lead: { icon: 'desktopcomputer' }, onTap: () => c.act(item) })), { footer: '自分の写真をPCで仕上げて、料理の判定を正しくします' }));
   };
   apply(); c.onData(apply);
   return box;
 }
 
-// ---------- 判定を育てる: 追加撮影の依頼・これまでの判定 ----------
+// ---------- 料理の見分けを良くする: 追加撮影の依頼・これまでの判定 ----------
 function requests(item, c) {
   const box = h('div');
   const apply = () => {
     const rows = c.rt.db.all("SELECT * FROM data_requests WHERE status = 'open' ORDER BY created_at DESC", [], 'data_requests');
-    if (!rows.length) { box.replaceChildren(section(h('div', { class: 'inset' }, h('div', { class: 'p09-none' }, 'PCで仕上げると、間違いが多かった料理がここに並びます')), { header: 'もう少し撮ってほしい料理' })); return; }
+    if (!rows.length) { box.replaceChildren(section(h('div', { class: 'inset' }, h('div', { class: 'p09-none' }, 'PCで覚えさせると、間違いが多かった料理がここに並びます')), { header: 'もう少し撮ってほしい料理' })); return; }
     const inset = h('div', { class: 'inset', role: 'list' });
     for (const r of rows) {
       const left = Math.max(0, r.need - r.got);

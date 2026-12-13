@@ -10,6 +10,8 @@ registerBlock('recipe.crud_list', {
     const row = { title: api.raw('title') || '${name}' };
     if (api.raw('subtitle')) row.subtitle = api.raw('subtitle');
     if (api.raw('thumb')) row.thumb = api.raw('thumb');
+    // 行の操作（毎日くり返す 1 タップ。「水やりした」「−1」「覚えた」）: {label, icon?, set: {列: 式}, done?: 式}
+    if (api.raw('row_action')) row.action = api.raw('row_action');
     const children = api.raw('children');
     // fields（[{bind, label, kind, options, min, max, step, default, optional}]）があれば、編集の欄と詳細の並びはその順と名前で出す
     const fields = Array.isArray(api.raw('fields')) ? api.raw('fields') : null;

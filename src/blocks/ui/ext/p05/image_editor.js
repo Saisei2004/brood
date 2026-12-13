@@ -219,7 +219,7 @@ class Editor {
       row.append(b);
     }
     (this.slots?.tools || this.root).replaceChildren(row);
-    requestAnimationFrame(() => this.toolBtns[this.u.tool]?.scrollIntoView?.({ inline: 'nearest', block: 'nearest' }));
+    requestAnimationFrame(() => this.toolBtns[this.u.tool]?.scrollIntoView?.({ inline: 'center', block: 'nearest' }));
   }
   selectTool(key) {
     if (this.u.tool === key) return;

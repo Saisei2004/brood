@@ -112,7 +112,8 @@ registerBlock('ui.card', {
       const ev = rt.db.all('SELECT rule, COUNT(*) AS n FROM form_events WHERE set_id = ? GROUP BY rule', [row.id]).filter((e) => e.rule !== 'depth');
       const notes = ev.map((e) => `${RULE_PART[e.rule] || 'フォーム'} ${e.n}回`).join('・');
       const facts = list([
-        { title: '深さ', value: tries ? `${tries}回中${deep}回が十分` : '—' },
+        // 回数と食い違って見えないよう、浅くて数えなかった回は分けて書く（CRITIQUE-r2 U-30）
+        { title: '深さ', value: !tries ? '—' : row.partial ? `十分 ${deep}回・浅い ${row.partial}回（数えていません）` : `${deep}回とも十分` },
         { title: '指摘', value: notes || 'なし' },
       ]);
       box.replaceChildren(h('div', { class: 'hero p04-hero' }, h('div', { class: 'h-kicker' }, kicker), h('div', { class: 'h-title' }, ex?.name ?? ''), num, note), facts, auto);

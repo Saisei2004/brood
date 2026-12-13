@@ -102,13 +102,16 @@ export function openCommand(host, { listen = true, text = '' } = {}) {
   }
 
   function rowEl(r, i) {
-    const yn = r.info ? h('span', { class: 'c-info', 'aria-hidden': 'true' }, icon('info')) : h('div', { class: 'pr-yn' },
-      pressable(h('button', { class: `yes ${r.yes ? 'on' : ''}`, 'aria-label': `${i + 1}を行う`, 'aria-pressed': String(r.yes) }, icon('checkmark')), () => { r.yes = true; draw(); }),
-      pressable(h('button', { class: `no ${!r.yes ? 'on' : ''}`, 'aria-label': `${i + 1}を行わない`, 'aria-pressed': String(!r.yes) }, icon('xmark')), () => { r.yes = false; draw(); }));
-    return h('div', { class: `pr-item c-row ${r.info ? 'info' : ''} ${!r.info && !r.yes ? 'off' : ''}`, role: 'listitem', dataset: { op: r.op } },
-      h('div', { class: 'c-icons' }, ...(r.icons || [])),
+    // 選ぶ／外すは行の左の丸いチェック 1 つ（塗りの丸を行ごとに並べて主ボタンと競わせない）。
+    // 関わるアプリの記号は右に横に重ねた小さな束（iOS のショートカットの作法）。CRITIQUE-r2 V-20
+    const check = r.info ? h('span', { class: 'c-info', 'aria-hidden': 'true' }, icon('info'))
+      : pressable(h('button', { class: `c-check ${r.yes ? 'on' : ''}`, role: 'checkbox', 'aria-checked': String(r.yes), 'aria-label': `${i + 1}を${r.yes ? '行わない' : '行う'}` }, r.yes ? icon('checkmark') : null), () => { r.yes = !r.yes; draw(); });
+    const row = h('div', { class: `pr-item c-row ${r.info ? 'info' : ''} ${!r.info && !r.yes ? 'off' : ''}`, role: 'listitem', dataset: { op: r.op } },
+      check,
       h('div', { class: 'pr-text' }, r.text, r.sub ? h('small', {}, r.sub) : null, r.preview || null),
-      yn);
+      h('div', { class: 'c-icons' }, ...(r.icons || [])));
+    if (!r.info) pressable(row, () => { r.yes = !r.yes; draw(); });
+    return row;
   }
 
   function apply() {
@@ -118,8 +121,8 @@ export function openCommand(host, { listen = true, text = '' } = {}) {
     sheet.close();
     st.launcher.redraw(); host.changed(); refreshScreens();
     const tt = showToast(st.phone.layers.overlay, { text: `${done.length}件を行いました`, iconName: 'checkmark.circle', ms: 30000, action: { label: '元に戻す', onTap: () => { host.restore(snap); st.note('まとめて頼む: 元に戻しました'); } } });
-    // ランチャーの上では検索欄と作るボタンの段を隠さない（段の下に出す）
-    if (!st.view) { tt.el.style.setProperty('--toast-top', '128px'); tt.el.style.left = ''; tt.el.classList.add('h-solid'); }
+    // ランチャーの上では下端に出る（overlays.js の placeToast）。地は不透明にしてアイコンの名前と混ざらないように
+    if (!st.view) tt.el.classList.add('h-solid');
   }
 
   if (text) run(text);

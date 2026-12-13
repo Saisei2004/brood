@@ -28,7 +28,7 @@ export class RecordMode {
     }));
     this.band = h('div', { class: 'rec-band', role: 'status' }, h('span', { class: 'rb-l' }, h('i'), '録画中', timeEl), sensors, stop);
     this.phone.layers.mode.append(this.band);
-    this.phone.statusbar.style.visibility = 'hidden';
+    // 状態バーは隠さない（時刻・電池は見せる。録画中の印は下の帯の赤い点と文字だけ。CRITIQUE-r2 V-23）
     this.timeEl = timeEl;
     this.touchFn = (e) => { if (this.on.touch) this.streams.touch.samples.push({ t: this.now(), kind: e.type === 'pointerdown' ? 'down' : 'up', x: Math.round(e.offsetX), y: Math.round(e.offsetY) }); };
     this.phone.layers.app.addEventListener('pointerdown', this.touchFn, true);
@@ -82,7 +82,7 @@ export class RecordMode {
     const mb = (json.length / 1048576).toFixed(json.length > 1048576 ? 1 : 2);
     const counts = rec.labels.filter((l) => l.kind === 'rep_end').length;
     const body = h('div', { class: 'about' },
-      h('p', { class: 'para', style: { padding: '0' } }, `${fmt(rec.duration_ms)}の録画です。数えた声${counts}回、指摘${rec.labels.filter((l) => l.kind === 'bad_form').length}回を正解として付けました。`),
+      h('p', { class: 'para', style: { padding: '0' } }, `${fmt(rec.duration_ms)}の録画です。数えた声${counts}回、指摘${rec.labels.filter((l) => l.kind === 'bad_form').length}回を答えとして残しました。`),
       h('div', { class: 'kv-line' }, h('span', {}, 'PCに送る量'), h('b', { class: 'num' }, `${mb} MB`)),
       h('div', { class: 'btn-stack', style: { marginTop: 'var(--space-6)' } },
         button({ label: '保存してPCに送る', variant: 'primary', block: true, onTap: async () => { sheet.close(); await this.save(rec); } }),

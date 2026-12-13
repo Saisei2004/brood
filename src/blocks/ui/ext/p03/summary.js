@@ -139,10 +139,20 @@ function rpeRow(value, onChange) {
   const btns = [];
   for (let i = 1; i <= 10; i++) {
     const b = h('button', { class: 'p03-rpe-b', role: 'radio', 'aria-checked': String(value === i), 'aria-label': `${i}` }, String(i));
-    pressable(b, () => { value = value === i ? null : i; btns.forEach((x, j) => x.setAttribute('aria-checked', String(value === j + 1))); onChange(value); });
+    pressable(b, () => { value = value === i ? null : i; sync(); onChange(value); });
     btns.push(b); box.append(b);
   }
-  return h('div', { class: 'p03-card p03-rpe-card' }, box, h('div', { class: 'p03-rpe-ends', 'aria-hidden': 'true' }, h('span', {}, '楽'), h('span', {}, '限界')));
+  // 目盛り 10 の土台のスライダーの見た目（小さな箱を 10 個並べない。CRITIQUE-r2 V-34）。押した所に丸、左から塗り
+  const WORD = ['', 'とても楽', '楽', '楽', 'ややきつい', 'ややきつい', 'きつい', 'きつい', 'とてもきつい', 'とてもきつい', '限界'];
+  const val = h('span', { class: 'p03-rpe-val num' });
+  function sync() {
+    btns.forEach((x, j) => x.setAttribute('aria-checked', String(value === j + 1)));
+    box.style.setProperty('--v', value ? String((value - 1) / 9) : '0');
+    box.classList.toggle('set', !!value);
+    val.textContent = value ? `${value}・${WORD[value]}` : '未入力';
+  }
+  sync();
+  return h('div', { class: 'p03-card p03-rpe-card' }, h('div', { class: 'p03-rpe-head' }, val), box, h('div', { class: 'p03-rpe-ends', 'aria-hidden': 'true' }, h('span', {}, '楽'), h('span', {}, '限界')));
 }
 
 registerBlock('ui._p03_summary', {

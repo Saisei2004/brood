@@ -9,7 +9,7 @@ import { h, icon, pressable, clear, svg } from '../../../../ui/dom.js';
 import { button, section, statusPill, banner, segment, textField, linearProgress } from '../../../../ui/kit.js';
 import { mountNotices } from './common.js';
 
-const STEPS = [{ label: '名前を決める' }, { label: '普段の音を30秒' }, { label: '鳴らして録る' }, { label: '似た別の音（任意）' }, { label: 'すぐ使う（簡易版）' }, { label: 'PCで仕上げる' }];
+const STEPS = [{ label: '名前を決める' }, { label: '普段の音を30秒' }, { label: '鳴らして録る' }, { label: '似た別の音（任意）' }, { label: 'すぐ使う（簡易版）' }, { label: 'PCで覚えさせる' }];
 const BG_MS = 30000;
 // 鳴らす段の模擬の予定（段の始まりからの ms）。3 回目のあとに家族の話し声が入る
 const CHIMES = [4000, 10000, 16500, 25000, 31000, 37500, 43000, 49000];
@@ -156,8 +156,8 @@ defineTemplate('T08', (view, sd, c, o) => {
   function step4() {
     const cs = custom();
     main.append(banner({ text: `すぐ使えるようにしました（簡易版）。${st.name}を${cs?.shots ?? 0}回${st.negs ? `、似た別の音を${st.negs}回` : ''}覚えました`, tone: 'positive' }));
-    main.append(h('p', { class: 'p08-t-note' }, '簡易版は、録った音との近さで聞き分けます。PCで仕上げると、似た音との取り違えが減ります。仕上げたあと、録った音で確かめてから入れ替えます。'));
-    bottom.append(button({ label: 'PCで仕上げる', variant: 'primary', block: true, onTap: () => { rt.db.update('custom_sounds', st.sid, { status: 'training' }); go(5); } }),
+    main.append(h('p', { class: 'p08-t-note' }, '簡易版は、録った音との近さで聞き分けます。PCで覚えさせると、似た音との取り違えが減ります。仕上げたあと、録った音で確かめてから入れ替えます。'));
+    bottom.append(button({ label: 'PCで覚えさせる', variant: 'primary', block: true, onTap: () => { rt.db.update('custom_sounds', st.sid, { status: 'training' }); go(5); } }),
       button({ label: 'このまま使う', variant: 'tertiary', block: true, onTap: () => done(false) }));
   }
 

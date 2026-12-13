@@ -40,7 +40,7 @@ export function clock(sec) {
   const h = Math.floor(sec / 3600), m = Math.floor(sec / 60) % 60, s = sec % 60;
   return h ? `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}` : `${m}:${String(s).padStart(2, '0')}`;
 }
-export const SPORT = { run: 'ラン', walk: 'ウォーク', ride: 'ライド' };
+export const SPORT = { run: 'ラン', walk: 'ウォーク', ride: '自転車' };
 /** 「土曜日の朝のラン」 */
 export function autoTitle(ms, sport) {
   const d = new Date(ms), h = d.getHours();

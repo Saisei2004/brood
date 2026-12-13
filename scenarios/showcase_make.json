@@ -1,7 +1,7 @@
 {
   "about": "作るところの通し（動画用・本物の生成の再生）: ランチャー →「作る」→ 話して頼む → 作成中（理解）→ AI の質問 2 つにチップで答える → 組み立て・検査・配置 → できた（新しい印）→ 開いて 1 件記録する。再生する記録は fixtures/gen/showcase.json（PC の POST /api/make が gemini-3.8-flash で実際に作った時の記録。質問・答え・定義・時間がそのまま入っている）",
   "hide": [
-    "meal_log_wip"
+    "budget_wip"
   ],
   "make": {
     "fixture": "showcase"

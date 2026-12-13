@@ -55,7 +55,9 @@ claim('ui.camera_view', {
       g.append(svg('rect', { x, y, width: w, height: hh, rx: 12, fill: 'none', stroke: col, 'stroke-width': 2.5, 'stroke-dasharray': r.level === 'scan' ? '6 5' : null }));
       // 番号と料理名の札（枠の左上）。枠の幅より長い名前は「…」で切る（番号は残す）。先に置いた札と重なるなら枠の内側の下へ
       const maxW = w - 12;
-      let label = r.label ? `${r.n} ${r.label}` : String(r.n);
+      const width0 = (t) => 14 + [...t].reduce((a, ch) => a + (/[ -~]/.test(ch) ? 8 : 14), 0);
+      // 札は番号だけ（名前は下のシートの一覧に任せる。「1 ほうれ…」と切らない。CRITIQUE-r2 V-36）。名前が枠に収まる短さなら添える
+      let label = r.label && width0(`${r.n} ${r.label}`) <= maxW ? `${r.n} ${r.label}` : String(r.n);
       const width = (t) => 14 + [...t].reduce((a, ch) => a + (/[ -~]/.test(ch) ? 8 : 14), 0);
       while (width(label) > maxW && [...label].length > 3) label = `${[...label].slice(0, -2).join('')}…`;
       const tw = Math.min(maxW, width(label));
@@ -222,7 +224,7 @@ function pcButton(item, c, base) {
     const n = c.rt.nodes.get('learn')?.out.pending ?? 0;
     const busy = ['sending', 'training', 'deploying'].includes(st);
     const k = `${busy}|${n > 0}`; if (k === key) return; key = k;
-    if (busy) box.replaceChildren(button({ label: '仕上げています', variant: 'primary', block: true, state: 'disabled', disabledReason: 'PCで仕上げ終わるまでお待ちください' }));
+    if (busy) box.replaceChildren(button({ label: '覚えさせています', variant: 'primary', block: true, state: 'disabled', disabledReason: 'PCで覚えさせ終わるまでお待ちください' }));
     else if (!n) box.replaceChildren(button({ label: item.label, iconName: item.icon, variant: 'primary', block: true, state: 'disabled', disabledReason: '送る写真がまだありません。料理を撮るとたまります' }));
     else box.replaceChildren(base(item, c));
   });

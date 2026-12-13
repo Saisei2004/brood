@@ -1,41 +1,115 @@
 {
-  "about": "10 家電操作の通し: 家（T06）→ 押して送信中 → 失敗して戻る → 長押しで照明の詳細 → 場面（おやすみ）と取り消し → 応答なし → 部屋の切り替え",
+  "about": "10 家電操作の通し: 家（T06）→ テレビを押して送信中 → 届かず元に戻る → 長押しで照明の詳細 → 場面（おやすみ）と取り消し → 応答なし → 部屋の切り替え",
   "steps": [
-    {"tap": "launcher.icon:home_control"},
-    {"wait": 1200},
-    {"shot": "01-home"},
-    {"tap": "css:.t6-tile[data-key=liv_light]", "note": "押す = 最もよく使う 1 動作（消す）。届くまで送信中"},
-    {"wait": 250},
-    {"shot": "02-sending"},
-    {"wait": 1400},
-    {"tap": "css:.t6-tile[data-key=liv_tv]", "note": "ハブが応答しない → 元に戻って理由を出す"},
-    {"wait": 1900},
-    {"shot": "03-failed"},
-    {"wait": 3500},
-    {"longPress": "css:.t6-tile[data-key=liv_light]", "note": "長押し = 詳細シート"},
-    {"wait": 900},
-    {"drag": "css:.p10-vslider", "dy": -120, "ms": 700},
-    {"wait": 400},
-    {"shot": "04-light-detail"},
-    {"wait": 1500},
-    {"tap": "button:閉じる"},
-    {"wait": 600},
-    {"tap": "css:.t6-scene:nth-child(2)", "note": "場面は確認なしで実行し、5 秒の取り消し"},
-    {"wait": 700},
-    {"shot": "05-scene-undo"},
-    {"tap": "button:取り消す"},
-    {"wait": 2500},
-    {"tap": "css:.t6-tile[data-key=ent_light]", "note": "応答なし: 押すと原因の候補と再試行"},
-    {"wait": 900},
-    {"shot": "06-unreachable"},
-    {"tap": "button:再試行"},
-    {"wait": 600},
-    {"shot": "07-retrying"},
-    {"wait": 2600},
-    {"tap": "button:閉じる"},
-    {"wait": 600},
-    {"tap": "button:寝室", "note": "部屋の segment"},
-    {"wait": 700},
-    {"shot": "08-bedroom"}
+    {
+      "tap": "launcher.icon:home_control"
+    },
+    {
+      "wait": 1200
+    },
+    {
+      "shot": "01-home"
+    },
+    {
+      "tap": "css:.t6-tile[data-key=liv_tv]",
+      "note": "押す = 最もよく使う 1 動作。届くまで送信中"
+    },
+    {
+      "wait": 250
+    },
+    {
+      "shot": "02-sending"
+    },
+    {
+      "wait": 1900,
+      "note": "ハブが応答しない → 押したテレビのタイルが元に戻り、その中で理由を出す"
+    },
+    {
+      "shot": "03-failed"
+    },
+    {
+      "wait": 3500
+    },
+    {
+      "longPress": "css:.t6-tile[data-key=liv_light]",
+      "note": "長押し = 詳細シート"
+    },
+    {
+      "wait": 900
+    },
+    {
+      "drag": "css:.p10-vslider",
+      "dy": -120,
+      "ms": 700
+    },
+    {
+      "wait": 400
+    },
+    {
+      "shot": "04-light-detail"
+    },
+    {
+      "wait": 1500
+    },
+    {
+      "tap": "button:閉じる"
+    },
+    {
+      "wait": 600
+    },
+    {
+      "tap": "css:.t6-scene:nth-child(2)",
+      "note": "場面は確認なしで実行し、5 秒の取り消し"
+    },
+    {
+      "wait": 700
+    },
+    {
+      "shot": "05-scene-undo"
+    },
+    {
+      "tap": "button:取り消す"
+    },
+    {
+      "wait": 2500
+    },
+    {
+      "tap": "css:.t6-tile[data-key=ent_light]",
+      "note": "応答なし: 押すと原因の候補と再試行"
+    },
+    {
+      "wait": 900
+    },
+    {
+      "shot": "06-unreachable"
+    },
+    {
+      "tap": "button:再試行"
+    },
+    {
+      "wait": 600
+    },
+    {
+      "shot": "07-retrying"
+    },
+    {
+      "wait": 2600
+    },
+    {
+      "tap": "button:閉じる"
+    },
+    {
+      "wait": 600
+    },
+    {
+      "tap": "button:寝室",
+      "note": "部屋の segment"
+    },
+    {
+      "wait": 700
+    },
+    {
+      "shot": "08-bedroom"
+    }
   ]
 }

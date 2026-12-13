@@ -41,6 +41,7 @@ export class Runtime extends Emitter {
     this.timers = [];
     this.nav = { stack: [], sheet: null, tab: null };
     this.ui = {};                       // 画面部品の状態（ui.<id>.value など）
+    this.net = { offline: false, since: null };   // 電波の状態（舞台のオフラインの帯）。式では net.offline・net.since。変わると 'net' の出来事
     this.log = [];                      // 出来事の記録（試験・解説パネル用）
     this.effects = [];                  // speak / sound / haptic / toast などの記録
     this.warnings = [];
@@ -256,11 +257,19 @@ export class Runtime extends Emitter {
       case 'settings': return this.settings;
       case 'perm': return this.perm;
       case 'ui': return this.ui;
+      case 'net': return this.net;
       case 'today': return startOfDay(this.now());
       case 'now': return this.now();
       case 'app': return { t: this.t, name: this.def.meta?.name };
       default: return undefined;
     }
+  }
+
+  /** 電波の状態を変える（舞台・録画の net）。部品は rt.net を読むか rt.on('net') で知る */
+  setNet(offline, since = null) {
+    const was = this.net.offline;
+    this.net = { offline: !!offline, since: offline ? since : null };
+    if (was !== this.net.offline) this.emitLocal('net', this.net);
   }
 
   ctx(scope) {

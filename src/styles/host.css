@@ -167,8 +167,6 @@
 .c-mini.dark i { background: #48484A; }
 .c-mini.dark i:first-child { background: #F2F2F7; }
 .c-note { margin-top: var(--space-2); }
-.cmd-sheet .sheet-foot .btn.primary { background: #4A5059; color: #fff; }
-.phone[data-theme="dark"] .cmd-sheet .sheet-foot .btn.primary { background: #B8BEC7; color: #000; }
 /* まとめて頼むの下端: 主ボタンは幅いっぱい、言い直すは中央の文字ボタン（§4.6 のシートの作法に合わせる） */
 .cmd-sheet .c-foot { display: flex; flex-direction: column; align-items: center; gap: var(--space-2); }
 .cmd-sheet .c-foot .btn.primary { width: 100%; }
@@ -176,3 +174,18 @@
 /* ランチャーの上のトースト: アイコンの色が透けて文字が濁らないよう、ほぼ不透明に */
 .toast.h-solid { background: rgba(250, 250, 252, 0.97); backdrop-filter: none; -webkit-backdrop-filter: none; }
 .phone[data-theme="dark"] .toast.h-solid { background: rgba(38, 38, 42, 0.97); }
+
+/* 土台の画面（墨色）の主ボタンとスイッチ（CRITIQUE-r2 V-05）: 墨の塗りは「押せない灰色」に見えるので、
+   主ボタンはランチャーの「＋作る」と同じ文字色の塗り（ライトは黒地に白、ダークは白地に黒）、スイッチのオンは iOS の緑 */
+[data-accent="graphite"] .btn.primary, [data-accent="graphite"] .dialog .d-btns .btn.primary { background: var(--label-primary); color: var(--bg-base); }
+[data-accent="graphite"] .toggle[aria-checked="true"] { background: #34C759; }
+.phone[data-theme="dark"] [data-accent="graphite"] .toggle[aria-checked="true"], .phone[data-theme="dark"][data-accent="graphite"] .toggle[aria-checked="true"] { background: #30D158; }
+/* まとめて頼むの案の行（CRITIQUE-r2 V-20）: 左に丸いチェック、右に記号の束 */
+.c-row { align-items: center !important; gap: var(--space-4); }
+.c-row .c-check { width: 24px; height: 24px; flex: none; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--label-tertiary); display: grid; place-items: center; color: var(--bg-base); }
+.c-row .c-check.on { background: var(--label-primary); box-shadow: none; }
+.c-row .c-check .icon { width: 14px; height: 14px; --icon-stroke: 2.5; }
+.c-icons { flex-direction: row !important; gap: 0 !important; width: auto !important; padding-top: 0 !important; }
+.c-icons > * + * { margin-left: -8px; }
+.c-icons .app-icon { box-shadow: 0 0 0 2px var(--surface-raised); }
+.h-note .hn-src { display: block; margin-top: 2px; font-size: var(--type-footnote); line-height: var(--lh-footnote); color: var(--label-secondary); }

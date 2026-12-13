@@ -39,14 +39,13 @@ function showNotice(view, e) {
   function hide() { clearTimeout(t); el.classList.remove('show'); scrim.classList.remove('show'); setTimeout(() => { el.remove(); scrim.remove(); }, 400); }
 }
 
-/** 舞台のオフラインの帯（view.offline）を、部品から読める rt.ui.p08_offline に写す（土台は部品へ電波の状態を渡さないため） */
+/** 電波の状態は土台の rt.net（view.setOffline が入れる）。古い呼び名 rt.ui.p08_offline も同じ値にしておく */
 function bridgeOffline(view) {
   const rt = view.rt;
-  rt.ui.p08_offline = !!view.offline;
-  const orig = view.setOffline?.bind(view);
-  if (!orig || view._p08Offline) return;
+  rt.ui.p08_offline = !!rt.net?.offline;
+  if (view._p08Offline) return;
   view._p08Offline = true;
-  view.setOffline = (time) => { orig(time); rt.ui.p08_offline = !!time; };
+  rt.on('net', (n) => { rt.ui.p08_offline = n.offline; });
 }
 
 /** 照合待ち・見つからなかった行の小さな絵（ジャケットの代わり。音の特徴だけの印） */

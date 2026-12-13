@@ -193,7 +193,22 @@ defineTemplate('T01', (view, sd, c, o) => {
     const rows = runQuery(c, logList?.source || 'sound_events order by started_at desc limit 30') || [];
     if (!rows.length) { logBox.append(section(emptyState({ iconName: 'ear', title: logList?.empty || '聞き分けた音がここに並びます', body: '見守り中に知らせた音と、知らせるほどではなかった音が残ります' }), { header: logList?.title || '記録' })); return; }
     const box = h('div', { class: 'inset', role: 'list' });
-    for (const r of rows) box.append(soundRow(view, c, r, { onTap: (e, rowEl) => soundMenu(view, c, r, e, rowEl) }));
+    const hl = rt.ui._link_row;
+    for (const r of rows) {
+      let el = soundRow(view, c, r, { onTap: (e, rowEl) => soundMenu(view, c, r, e, rowEl) });
+      // 通知から開いた時は、その出来事の行を目立たせて見える所へ（CRITIQUE-r2 U-20）
+      if (hl?.table === 'sound_events' && String(hl.id) === String(r.id)) {
+        (el.classList.contains('row') ? el : el.querySelector('.row') || el).classList.add('link-hl');
+        // 直後の描き直し（記録を足した通知）でも目立たせ続ける。少ししたら外す
+        if (!hl._t) hl._t = setTimeout(() => { if (rt.ui._link_row === hl) rt.ui._link_row = null; }, 3000);
+        if (hl._scrolled) { box.append(el); continue; }
+        hl._scrolled = true;
+        el.dataset.linkRow = '1';
+        const toView = () => { const cur = logBox.querySelector('.link-hl') || el; const sc = cur.closest('.scroll'); if (cur !== el) { el = cur; } if (!sc) return; const r = el.getBoundingClientRect(), sr = sc.getBoundingClientRect(); sc.scrollTo({ top: sc.scrollTop + (r.top - sr.top) - sr.height * 0.4, behavior: 'smooth' }); };
+        setTimeout(toView, 450);
+      }
+      box.append(el);
+    }
     logBox.append(section(box, { header: logList?.title || '記録', footer: '「かもしれない音」は、知らせるほど確かではなかった音です。押すと「この音を覚えさせる」。' }));
   }
 

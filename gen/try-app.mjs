@@ -25,9 +25,17 @@ export async function startServer() {
 /** 見本の入力（欄の名前の言葉から選ぶ。無ければ「見本」） */
 function sampleText(label) {
   const L = String(label || '');
-  const table = [[/薬|くすり/, 'ビタミンD'], [/植物|鉢|名前/, 'パキラ'], [/本|書名|題/, '夜と霧'], [/単語|英語|word/i, 'abundant'], [/意味|訳/, '豊富な'], [/人|メンバー|参加/, '佐藤'], [/品|在庫|物/, 'トイレットペーパー'], [/会社|社名/, '山田製作所'], [/メモ|感想|ひとこと|備考/, '前より読みやすい'], [/場所|置き場/, '台所の棚'], [/店/, '駅前のカフェ'], [/科目|教科|内容/, '数学']];
+  const table = [[/薬|くすり/, 'ビタミンD'], [/植物|鉢/, 'パキラ'], [/著者|作者/, 'V・E・フランクル'], [/本|書名|題/, '夜と霧'], [/単語|英語|word/i, 'abundant'], [/意味|訳/, '豊富な'], [/例文/, 'an abundant harvest'], [/払った人|立て替え|立替|人|メンバー|参加/, '佐藤'], [/用途|内容|何に|項目/, '夕食（居酒屋）'], [/品|在庫|物/, 'トイレットペーパー'], [/会社|社名/, '山田製作所'], [/感想/, '苦しみの意味を考え直した'], [/メモ|ひとこと|備考/, '日当たりの良い窓辺'], [/場所|置き場/, '台所の棚'], [/店/, '駅前のカフェ'], [/科目|教科/, '数学'], [/ゴミ|種類|分別/, '燃えるゴミ'], [/名前|氏名/, '山田 花子']];
   for (const [re, v] of table) if (re.test(L)) return v;
   return '見本';
+}
+
+/** 見本の数（欄の名前・単位から、頼みに合った値を選ぶ。どれも 3 では画面が嘘に見える） */
+function sampleNumber(label) {
+  const L = String(label || '');
+  const table = [[/円|金額|額/, '12400'], [/km|距離/, '5.2'], [/分|時間（分）/, '28'], [/cm|身長/, '118.4'], [/kg|体重/, '21.6'], [/間隔|日ごと|日）/, '3'], [/個|本|数|残り/, '2'], [/人/, '4'], [/回/, '10'], [/時間/, '7.5']];
+  for (const [re, v] of table) if (re.test(L)) return v;
+  return '3';
 }
 
 export async function tryApp(page, { port, def, name, out, theme = 'light' }) {
@@ -54,7 +62,7 @@ export async function tryApp(page, { port, def, name, out, theme = 'light' }) {
       const vis = (el) => el && el.offsetParent !== null && !el.closest('[aria-hidden="true"]') && !el.closest('.tabbar');
       const btns = [...root.querySelectorAll('button')].filter(vis);
       const body = btns.filter((b) => b.classList.contains('btn') && !b.closest('.nav, .navbar, .nav-bar'));
-      const el = btns.filter((b) => b.classList.contains('primary')).pop() || btns.find((b) => /追加/.test(b.getAttribute('aria-label') || b.textContent)) || body[0];
+      const el = btns.filter((b) => b.classList.contains('primary') || b.classList.contains('shutter')).pop() || btns.find((b) => /追加/.test(b.getAttribute('aria-label') || b.textContent)) || body[0];
       if (!el) return null;
       el.dataset.tryTarget = '1';
       return el.getAttribute('aria-label') || el.textContent.trim();
@@ -93,7 +101,7 @@ export async function tryApp(page, { port, def, name, out, theme = 'light' }) {
         const texts = page.locator('.gen-form input.gf-text, .gen-form textarea.gf-text');
         for (let i = 0; i < await texts.count(); i++) { const el = texts.nth(i); const lab = await el.getAttribute('aria-label'); if (!(await el.inputValue())) await el.fill(sampleText(lab)); }
         const nums = page.locator('.gen-form input.gf-num');
-        for (let i = 0; i < await nums.count(); i++) { const el = nums.nth(i); if (!(await el.inputValue())) await el.fill('3'); }
+        for (let i = 0; i < await nums.count(); i++) { const el = nums.nth(i); const lab = await el.getAttribute('aria-label'); if (!(await el.inputValue())) await el.fill(sampleNumber(lab)); }
         await shot('form');
         await page.evaluate(() => window.__stage.director.play([{ tap: 'button:保存' }, { wait: 900 }]));
         result.steps.push('保存');

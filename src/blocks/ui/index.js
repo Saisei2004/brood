@@ -6,6 +6,7 @@ import './ui.metric.js';
 import './ui.gauge.js';
 import './ui.timer.js';
 import './ui.text.js';
+import './ui.share.js';
 import './ui.banner.js';
 import './ui.card.js';
 import './ui.chart.js';

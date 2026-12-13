@@ -281,7 +281,7 @@ defineTemplate('T02', (view, sd, c, o) => {
     if (sd.title) bar.append(h('div', { class: 't02-title glass' }, String(c.val(sd.title) ?? '')));
     el.append(bar);
   }
-  const heroBox = h('div', { class: 't02-hero-wrap' });
+  const heroBox = h('div', { class: 't02-hero-wrap', 'data-toast-below': '' });
   for (const it of heroes) heroBox.append(place(it, heroPanel(it)));
   for (const it of banners) topBox.append(place(it, floatBanner(it)));
   el.append(heroBox, topBox);
@@ -554,6 +554,13 @@ defineTemplate('T02', (view, sd, c, o) => {
       const q = target?.out.query;
       if (document.activeElement !== input && typeof q === 'string' && input.value !== q) input.value = q;
       row.classList.toggle('open', searchOpen || !!input.value);
+      // オフライン: 検索はクラウドが要るので、その場所に「オフラインでは使えません」（§5.13、CRITIQUE-r2 U-12）。保存した場所などは使える
+      const off = !!rt.net?.offline;
+      if (off !== field.classList.contains('offline')) {
+        field.classList.toggle('offline', off); input.disabled = off;
+        input.placeholder = off ? '検索はオフラインでは使えません' : c.val(it.placeholder) || '検索';
+        if (mic) mic.disabled = off;
+      }
     });
     return wrap;
   }
@@ -613,8 +620,8 @@ defineTemplate('T02', (view, sd, c, o) => {
       h('span', { class: 'c-top' }, h('span', { class: 'c-title num' }, title ?? ''), trailing ? h('span', { class: 'c-note' }, trailing) : null),
       sub ? h('span', { class: 'c-sub num' }, sub) : null, badges.filter(Boolean).length ? chain : null);
     const el2 = h(tap ? 'div' : 'div', { class: `row t02-cmp ${r.selected ? 'on' : ''}`, role: 'listitem', 'aria-selected': tap ? String(!!r.selected) : null, 'aria-label': [title, sub, trailing].filter(Boolean).join('、') }, main);
-    // 選んでいる候補の中にも「出発」（押せる所を候補のすぐ横に）
-    if (r.selected && go && (go.when == null || c.test(go.when))) {
+    // 「出発」は下端の 1 つだけ（同じ画面に塗りの主ボタンを 2 つ置かない。CRITIQUE-r2 V-33・U-26）。行は選ぶだけ
+    if (false && r.selected && go && (go.when == null || c.test(go.when))) {
       const b = h('button', { class: 't02-cmp-go', 'aria-label': `${title}の道で${c.val(go.label) || '出発'}` }, String(c.val(go.label) || '出発'));
       b.addEventListener('pointerdown', (e) => e.stopPropagation());
       pressable(b, () => c.act(go));

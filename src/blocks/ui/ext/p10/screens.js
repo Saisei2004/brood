@@ -117,8 +117,18 @@ function openNew(c, nid, edit = null) {
   };
   const kinds = [['time', '時刻'], ['arrive', '帰宅'], ['temp', '温湿度']];
   const kindSeg = segment(kinds.map((k) => k[1]), { value: kinds.find((k) => k[0] === st.kind)?.[1] || '時刻', a11y: 'きっかけ', onChange: (_, i) => { st.kind = kinds[i][0]; drawTrig(); } });
-  const actChips = chips(ACTS.map((a) => a.label), { selected: st.act ? [st.act.label] : [], onChange: (sel) => { st.act = ACTS.find((a) => a.label === sel[0]) || null; refresh(); } });
-  actChips.classList.add('p10-actchips');
+  // すること: チップを流して並べず、「場面」「機器」の 2 つの一覧に分け、選んだ行に印（CRITIQUE-r2 U-32）
+  const actChips = h('div', { class: 'p10-actlist' });
+  const drawActs = () => {
+    const grp = (title, list) => list.length ? h('div', { class: 'p10-actgrp' }, h('div', { class: 'p10-acth' }, title), h('div', { class: 'inset', role: 'radiogroup', 'aria-label': title }, ...list.map((a) => {
+      const on = st.act?.label === a.label;
+      const r = h('button', { class: 'row', role: 'radio', 'aria-checked': String(on) }, h('span', { class: 'main' }, h('span', { class: 'title' }, a.label)), on ? h('span', { class: 'p10-act-on' }, icon('checkmark')) : null);
+      pressable(r, () => { st.act = on ? null : a; drawActs(); refresh(); });
+      return r;
+    }))) : null;
+    actChips.replaceChildren(...[grp('場面', ACTS.filter((a) => a.action?.scene)), grp('機器', ACTS.filter((a) => !a.action?.scene))].filter(Boolean));
+  };
+  drawActs();
   const nameField = textField({ label: '名前', value: st.name, placeholder: '空なら自動で付けます', onChange: (v) => { st.name = v.trim(); } });
   body.append(field('きっかけ', kindSeg), trigBox, field('すること', actChips), nameField);
   // 直す時だけ、一番下に削除（削除の後のトーストで取り消せる）

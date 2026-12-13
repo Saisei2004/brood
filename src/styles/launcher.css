@@ -173,3 +173,22 @@
 .make-input::placeholder { color: var(--label-tertiary); }
 .fail-words { color: var(--label-secondary); margin-top: var(--space-3); }
 .fail-foot { display: flex; flex-direction: column; gap: var(--space-3); }
+
+/* 録画の帯（CRITIQUE-r2 V-23）: 状態バーを赤で塗りつぶさず、その下に地の色の帯。赤は点・「録画中」・止めるボタンだけ */
+.rec-band { top: 52px; left: 10px; right: 10px; height: 50px; border-radius: var(--radius-full); align-items: center; padding: 0 var(--space-2) 0 var(--space-5); background: var(--surface-raised); color: var(--label-primary); box-shadow: 0 0 0 0.5px var(--separator), 0 6px 20px rgba(0, 0, 0, 0.12); }
+.rec-band .rb-l { color: var(--state-recording); }
+.rec-band .rb-l .num { color: var(--label-primary); }
+.rec-band .rb-l i { background: var(--state-recording); }
+.rec-band .rec-sensors { background: var(--fill-quiet); }
+.rec-band .rec-sensors button { color: var(--label-primary); }
+.rec-band .rb-stop { background: var(--state-recording); }
+/* 修正中の外枠（V-24）: 点線をやめ、中立の実線 1 本 */
+.edit-frame { box-shadow: inset 0 0 0 3px var(--mode-edit); }
+.edit-frame::after { display: none; }
+/* 触った部品の札（V-22）: 部品の名前は上の帯に出す。輪郭の角に番号だけ（2 つ以上の時） */
+.part-tag { padding: 0; width: 22px; height: 22px; justify-content: center; transform: translate(-30%, -60%); margin: 0; }
+.part-tag b { background: transparent; color: inherit; }
+/* 修正・録画中は外側が地の色なので、写真の画面でも状態バーは通常の文字色 */
+.phone.mode-record .statusbar.on-media, .phone.mode-edit .statusbar.on-media { color: var(--label-primary); }
+/* 修正中は小アプリの上の段（キャンセル／完了など）を薄くして、押せないことを見せる（CRITIQUE-r2 U-15） */
+.phone.mode-edit .app-layer .navbar .nav-btn, .phone.mode-edit .app-layer .navbar button { opacity: 0.35; }

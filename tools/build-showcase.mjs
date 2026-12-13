@@ -70,11 +70,73 @@ for (const a of APPS) {
   apps.push({ ...a, name: def.meta.name, accent: def.meta.accent, defFile: defPath.slice(factory.length + 1).replace(/\\/g, '/'), byKind, nTypes: types.size, tpl, nScreens: Object.values(tpl).reduce((x, y) => x + y, 0), size, tests: (def.tests || []).length, video });
 }
 poster('showcase_make', 9.5);
+poster('showcase_host', 3.2);
+
+// 生成（GEN-EVAL）: 12 件の結果。割り勘は r5-split（proc.settle）に差し替える
+const genRun = (run) => { const p = join(root, 'out', 'gen', 'eval', run, 'results.json'); return existsSync(p) ? JSON.parse(readFileSync(p, 'utf8')) : null; };
+const g4 = genRun('r4-flash'), g5 = genRun('r5-split');
+const gen = g4 ? { summary: g4.summary, rows: g4.rows.map((r) => ({ ...r, run: 'r4-flash' })) } : null;
+if (gen && g5) { const s5 = g5.rows.find((r) => r.id === 'split'); const i = gen.rows.findIndex((r) => r.id === 'split'); if (s5 && i >= 0) gen.rows[i] = { ...s5, run: 'r5-split', redo: true }; }
+const genImg = (run, f) => {
+  const src = join(root, 'out', 'gen', 'eval', run, 'shots', f), dst = join(outDir, 'img', `gen-${run}-${f.replace(/\.png$/, '')}.webp`);
+  if (!existsSync(src)) return null;
+  if (newer(src, dst)) spawnSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', src, '-vf', 'scale=300:-1:flags=lanczos', '-c:v', 'libwebp', '-quality', '84', dst]);
+  return `img/gen-${run}-${f.replace(/\.png$/, '')}.webp`;
+};
+// 土台の見どころの写真
+const HOST_SHOTS = [['01-inbox', '通知はアプリごとにまとまる'], ['02-deeplink', '押すとその出来事の行へ'], ['03-remind-parsed', '言葉でリマインダー'], ['04-plan', 'まとめて頼むは確かめてから'], ['06-fired', '時刻に鳴る'], ['07-journal', '帯から書く画面へ']];
+for (const [s] of HOST_SHOTS) { thumb(`showcase_host-light-${s}`); thumb(`showcase_host-dark-${s}`); }
 poster('highlights', 1.6);
 const vinfo = (n) => { const p = join(root, 'out', 'video', `${n}.json`); return existsSync(p) ? JSON.parse(readFileSync(p, 'utf8')) : null; };
 
 writeFileSync(join(outDir, 'index.html'), page());
 console.log(JSON.stringify(apps.map((a) => ({ id: a.id, parts: a.nTypes, screens: a.nScreens, size: a.size, tests: a.tests, video: a.video?.seconds })), null, 0));
+
+// ---------- 生成・土台の段 ----------
+function genSection() {
+  if (!gen) return '';
+  const rows = gen.rows;
+  // 数は 12 件を一度に回した r4 の値（割り勘の作り直しは別に書く）
+  const sm = gen.summary;
+  const n = sm.n, ok = sm.pass, worked = rows.filter((r) => r.tried?.ok).length, first = sm.first;
+  const avg = (k) => (k === 'seconds' ? sm.avg_seconds : sm.avg_jpy);
+  const cards = rows.map((r) => {
+    const pick = (k) => (r.tried?.shots || []).find((f) => f.endsWith(`-light-${k}.png`));
+    const sh = [pick('after') || pick('home'), pick('form') || pick('action') || pick('tab2')].filter(Boolean);
+    const imgs = sh.map((f) => { const src = genImg(r.run, f); return src ? `<img loading="lazy" width="150" height="315" src="${src}" alt="${esc(r.name)}の画面">` : ''; }).join('');
+    return `<li class="gcase"><div class="gimgs">${imgs}</div><div class="gtext"><h3>${esc(r.name)}</h3><p class="ask">「${esc(r.text)}」</p><p class="gmeta">${r.seconds.toFixed(1)} 秒・${r.jpy.toFixed(1)} 円・${r.tried?.ok ? '開いて主な操作が動いた' : '動かない所あり'}${r.redo ? '・割り勘の部品で作り直し' : ''}</p></div></li>`;
+  }).join('');
+  return `
+  <section class="gen" id="gen" aria-labelledby="gen-h">
+    <div class="wrap">
+      <h2 id="gen-h">生成</h2>
+      <p class="lead2">頼みの文から PC の AI（${esc(gen.summary.model)}）がアプリ定義を書き、検査を通ったものを開いて、主な操作を自動で試しました。12 件の頼みは、どれも見本に無い物です。数字は 12 件を一度に回した時の値です。割り勘だけは、割り勘の部品を足した後に作り直した物（${(() => { const r = rows.find((x) => x.redo); return r ? `${r.seconds.toFixed(1)} 秒・${r.jpy.toFixed(1)} 円` : ''; })()}）を載せています。</p>
+      <dl class="counts">
+        <div><dt>検査に通った</dt><dd>${ok}/${n}</dd></div>
+        <div><dt>開いて動いた</dt><dd>${worked}/${n}</dd></div>
+        <div><dt>1 回で通った</dt><dd>${first}/${n}</dd></div>
+        <div><dt>1 件の時間</dt><dd>${avg('seconds').toFixed(1)}<small> 秒</small></dd></div>
+        <div><dt>1 件の費用</dt><dd>${avg('jpy').toFixed(1)}<small> 円</small></dd></div>
+      </dl>
+      <ul class="gcases">${cards}</ul>
+    </div>
+  </section>`;
+}
+function hostSection() {
+  const hv = vinfo('showcase_host');
+  const shots = HOST_SHOTS.map(([s, cap]) => `<figure class="hshot"><a class="shot" href="../shots/core/showcase_host-light-${s}.png" data-light="../shots/core/showcase_host-light-${s}.png" data-dark="../shots/core/showcase_host-dark-${s}.png"><img loading="lazy" width="428" height="900" src="img/showcase_host-light-${s}.webp" data-light="img/showcase_host-light-${s}.webp" data-dark="img/showcase_host-dark-${s}.webp" alt="${esc(cap)}"></a><figcaption>${esc(cap)}</figcaption></figure>`).join('');
+  return `
+  <section class="host" id="host" aria-labelledby="host-h">
+    <div class="wrap grid">
+      <div>
+        <h2 id="host-h">土台</h2>
+        <p class="lead2">小アプリの外側は土台が受け持ちます。通知はアプリごとに束ねて、押すとその出来事の行を開いて光らせます。リマインダーは言葉で頼めば時刻と開く画面が埋まり、「まとめて頼む」は話した頼みを人の言葉の一覧にして、確かめてから行います。${hv ? `動画 ${dur(hv.seconds)}・音なし` : ''}</p>
+        <div class="hshots">${shots}</div>
+      </div>
+      <div>${hv ? videoEl('showcase_host', '土台の動画') : '<p class="none">動画はまだありません</p>'}</div>
+    </div>
+  </section>`;
+}
 
 // ---------- 道具 ----------
 function walk(o, fn) { if (!o || typeof o !== 'object') return; if (!Array.isArray(o)) fn(o); for (const v of Object.values(o)) walk(v, fn); }
@@ -174,12 +236,29 @@ code { font-family: var(--mono); font-size: 0.86em; }
 .intro { padding-top: 72px; padding-bottom: 40px; }
 .intro h1 { font-size: 48px; line-height: 1.12; letter-spacing: -0.01em; margin: 0; font-weight: 700; }
 .intro .lead { font-size: 21px; line-height: 1.5; color: var(--text-2); margin: 18px 0 0; max-width: 40em; }
-.intro .counts { display: flex; gap: 40px; margin: 36px 0 0; padding: 0; }
-.intro .counts div { display: flex; flex-direction: column; }
-.intro .counts dt { font-size: 13px; color: var(--text-2); order: 2; }
-.intro .counts dd { margin: 0; font-size: 32px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.intro .counts, .gen .counts { display: flex; gap: 40px; margin: 36px 0 0; padding: 0; }
+.intro .counts div, .gen .counts div { display: flex; flex-direction: column; }
+.intro .counts dt, .gen .counts dt { font-size: 13px; color: var(--text-2); order: 2; }
+.intro .counts dd, .gen .counts dd { margin: 0; font-size: 32px; font-weight: 600; font-variant-numeric: tabular-nums; }
 
 .films { background: var(--bg-alt); padding: 56px 0 64px; }
+.gen, .host { padding: 64px 0; border-top: 1px solid var(--line, rgba(0,0,0,.08)); }
+.host { background: var(--bg-alt); }
+.gen h2, .host h2 { font-size: 28px; margin: 0; }
+.lead2 { color: var(--text-2); font-size: 15px; max-width: 46em; margin: 8px 0 24px; }
+.gcases { list-style: none; padding: 0; margin: 28px 0 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 28px 32px; }
+.gcase { display: grid; grid-template-columns: auto 1fr; gap: 16px; align-items: start; }
+.gimgs { display: flex; gap: 6px; }
+.gimgs img { width: 92px; height: auto; border-radius: 12px; display: block; }
+.gtext h3 { font-size: 17px; margin: 0 0 4px; }
+.gtext .ask { margin: 0 0 6px; font-size: 14px; }
+.gtext .gmeta { margin: 0; font-size: 13px; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.host .grid { display: grid; grid-template-columns: 1.4fr 1fr; gap: 48px; align-items: start; }
+.hshots { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+.hshot { margin: 0; }
+.hshot img { width: 100%; height: auto; display: block; }
+.hshot figcaption { font-size: 13px; color: var(--text-2); margin-top: 6px; }
+.counts small { font-size: 14px; font-weight: 500; }
 .films .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 48px; }
 .films h2 { font-size: 28px; margin: 0; }
 .films p { color: var(--text-2); margin: 6px 0 20px; font-size: 15px; }
@@ -241,7 +320,7 @@ footer p { margin: 4px 0; }
 <header class="bar">
   <div class="wrap">
     <span class="title">app-factory</span>
-    <nav aria-label="小アプリ"><ol>${apps.map((a) => `<li><a href="#${a.id}">${esc(a.name)}</a></li>`).join('')}</ol></nav>
+    <nav aria-label="小アプリ"><ol>${apps.map((a) => `<li><a href="#${a.id}">${esc(a.name)}</a></li>`).join('')}<li><a href="#gen">生成</a></li><li><a href="#host">土台</a></li></ol></nav>
     <div class="seg" role="group" aria-label="画面写真の見た目"><button type="button" data-theme="light" aria-pressed="true">ライト</button><button type="button" data-theme="dark" aria-pressed="false">ダーク</button></div>
   </div>
 </header>
@@ -265,7 +344,7 @@ footer p { margin: 4px 0; }
       </div>
       <div>
         <h2>10 本の総集編</h2>
-        <p>作るところと、各アプリの見どころを約 20 秒ずつ。${hl ? `${dur(hl.seconds)}・音なし` : ''}</p>
+        <p>作るところ、各アプリの見どころ、土台を約 20 秒ずつ。${hl ? `${dur(hl.seconds)}・音なし` : ''}</p>
         ${videoEl('highlights', '10 本の総集編')}
       </div>
     </div>
@@ -273,6 +352,8 @@ footer p { margin: 4px 0; }
   <div class="wrap">
 ${apps.map(appSection).join('\n')}
   </div>
+${genSection()}
+${hostSection()}
 </main>
 <footer>
   <div class="wrap">

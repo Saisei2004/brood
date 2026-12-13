@@ -5,6 +5,7 @@
 //   {longPress: "<対象>", ms?: 700}  長押し
 //   {drag: "<対象>", dx?: 0, dy?: -300, ms?: 500}  ドラッグ（軌跡が残る）
 //   {touch: "<対象>"}               修正モードで部品に触れる
+//   {type: "<対象>", text: "…", enter?: true, ms?: 70}  文字の欄を押して 1 字ずつ打つ（enter で確定＝Enter と送信）
 //   {say: "スタート"}               話す（字幕。小アプリの声の入力・修正モード・録画モードへ渡る）
 //   {wait: 800}                     実時間で待つ（模擬の時計も進む）
 //   {advanceSim: 5000}              模擬の時計だけ早送り（画面は 30fps 相当で追従）
@@ -14,6 +15,7 @@
 //   {mode: "edit"|"record"|"none"} {home: true} {theme: "dark"} {speed: 2}
 //   {perm: "ask"|"granted"|"denied"}（権限の初めの状態。ask＝初めて開いた時）  {offline: "7:12"|false}（オフラインの帯）
 //   台本の頭に {"perm": "ask", "offline": "7:12"} と書いても同じ（"steps" と並べる）
+//   台本の頭の {"rec": "walk_evening"} か {"rec": {"<アプリid>": "<録画名>"}} で使う録画を選ぶ（URL の rec が優先）
 // <対象> の書き方:
 //   "launcher.icon:<アプリid>"  "launcher.make"  "text:<見えている文字>"  "tab:<画面id>"
 //   "part:<部品の札>"（例 "part:ボタン: 自由モード"）  "menu:<項目名>"  "css:<セレクタ>"  "button:<ボタンの文字>"
@@ -50,6 +52,7 @@ export class Director {
     if (s.longPress) await this.longPress(this.find(s.longPress), s.ms || 700);
     if (s.touch) await this.touch(this.find(s.touch));
     if (s.drag) await this.drag(this.find(s.drag), s.dx || 0, s.dy || 0, s.ms || 500);
+    if (s.type && s.text != null) await this.typeText(this.find(s.type), String(s.text), s);
     if (s.say) await this.say(s.say, s);
     if (s.advanceSim) await st.fastForward(s.advanceSim);
     if (s.until) await this.until(s.until, s.timeout || 20000);
@@ -90,7 +93,11 @@ export class Director {
     else if (kind === 'part') el = pick(root.querySelectorAll(`[data-part-label="${arg}"]`));
     else if (kind === 'menu') el = pick([...root.querySelectorAll('.menu .m-item')].filter((e) => e.textContent.trim() === arg));
     else if (kind === 'css') el = pick(root.querySelectorAll(arg));
-    else if (kind === 'button') el = pick([...root.querySelectorAll('button, .btn, .row, .hold')].filter((e) => e.textContent.trim() === arg || e.getAttribute('aria-label') === arg));
+    else if (kind === 'button') {
+      // 同じ文字のボタンが中身とタブバーにある時は中身を選ぶ（タブは "tab:<画面id>" で押す）
+      const m = [...root.querySelectorAll('button, .btn, .row, .hold')].filter((e) => e.textContent.trim() === arg || e.getAttribute('aria-label') === arg);
+      el = pick(m.filter((e) => !e.closest('.tabbar'))) || pick(m);
+    }
     else if (kind === 'text') {
       const all = [...root.querySelectorAll('button, .row, .menu-card, .chip, .tab, .l-app, [role=listitem], .btn')];
       el = pick(all.filter((e) => e.textContent.includes(arg)).sort((a, b) => a.textContent.length - b.textContent.length).reverse());
@@ -119,7 +126,7 @@ export class Director {
   }
 
   async tap(el) {
-    el.scrollIntoView?.({ block: 'nearest' });
+    this.reveal(el);
     const p = this.point(el);
     const f = this.finger(p);
     requestAnimationFrame(() => f.classList.add('down'));
@@ -130,6 +137,43 @@ export class Director {
     f.classList.remove('down'); f.classList.add('up');
     setTimeout(() => f.remove(), 450);
     await this.sleep(260);
+  }
+
+  /** 文字の欄に 1 字ずつ打つ。欄でなければ中の input・textarea・contenteditable を探す */
+  async typeText(el, text, s = {}) {
+    const field = el.matches('input, textarea, [contenteditable="true"]') ? el : el.querySelector('input, textarea, [contenteditable="true"]');
+    if (!field) throw new Error('文字の欄がありません');
+    await this.tap(field);
+    field.focus();
+    const ce = field.isContentEditable;
+    for (const ch of [...text]) {
+      if (ce) field.textContent += ch; else field.value += ch;
+      field.dispatchEvent(new InputEvent('input', { bubbles: true, data: ch, inputType: 'insertText' }));
+      await this.sleep(s.ms ?? 70);
+    }
+    field.dispatchEvent(new Event('change', { bubbles: true }));
+    if (s.enter) {
+      field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', bubbles: true }));
+      field.dispatchEvent(new KeyboardEvent('keyup', { key: 'Enter', code: 'Enter', bubbles: true }));
+      field.form?.requestSubmit?.();
+    }
+    await this.sleep(200);
+  }
+
+  /** 押す前に見える所へ寄せる。下のタブバー・下端のボタンの裏に入らないようにもう少し上げる */
+  reveal(el) {
+    el.scrollIntoView?.({ block: 'nearest' });
+    const phone = this.stage.phone.phone;
+    let sc = el.parentElement;
+    while (sc && sc !== phone && !(sc.scrollHeight > sc.clientHeight + 1 && /(auto|scroll)/.test(getComputedStyle(sc).overflowY))) sc = sc.parentElement;
+    if (!sc || sc === phone) return;
+    const r = el.getBoundingClientRect();
+    let limit = Infinity;
+    for (const b of phone.querySelectorAll('.app-layer .tabbar, .app-layer .bottom-bar')) {
+      const br = b.getBoundingClientRect();
+      if (br.height && !b.contains(el) && br.top < limit && br.left < r.right && br.right > r.left) limit = br.top;
+    }
+    if (r.bottom > limit - 8) sc.scrollTop += r.bottom - limit + 16;
   }
 
   async longPress(el, ms) {

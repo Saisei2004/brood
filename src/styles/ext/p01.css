@@ -292,3 +292,8 @@
 /* 持ち物のまゆ */
 .p01-cbar { display: block; height: 5px; margin-top: var(--space-2); border-radius: 3px; background: var(--fill-quiet); overflow: hidden; width: 100%; }
 .p01-cbar i { display: block; height: 100%; border-radius: 3px; background: var(--accent); }
+/* まだ出会っていない子は番号だけの小さな段（CRITIQUE-r2 V-37） */
+.p01-dex-unknown { margin: var(--space-6) var(--gutter) 0; }
+.p01-dex-uh { font-size: var(--type-footnote); color: var(--label-secondary); margin-bottom: var(--space-2); }
+.p01-dex-nums { display: flex; flex-wrap: wrap; gap: 6px; }
+.p01-dex-nums span { min-width: 34px; padding: 3px 0; text-align: center; border-radius: var(--radius-s); background: var(--fill-quiet); color: var(--label-tertiary); font-size: var(--type-caption); font-variant-numeric: tabular-nums; }

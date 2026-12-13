@@ -194,3 +194,14 @@
 /* 台本・読み上げで送られた時に、下端の保存の枠・タブバーの裏に隠れない */
 .p03-rpe-card, .p03-note-card, .p03-sec-laps .p03-card, .p03-charts { scroll-margin-bottom: 170px; }
 .p03-filter .chip { scroll-margin-bottom: 320px; }
+/* 体感のきつさ: 目盛り 10 のスライダー（CRITIQUE-r2 V-34）。10 の押せる区画は見えない帯の上に並べ、丸と塗りで値を見せる */
+.p03-rpe-head { font-size: var(--type-headline); font-weight: var(--w-semibold); margin-bottom: var(--space-3); }
+.p03-rpe { position: relative; display: flex; gap: 0; height: 36px; align-items: center; --v: 0; }
+.p03-rpe::before { content: ""; position: absolute; left: 5%; right: 5%; top: 50%; height: 6px; margin-top: -3px; border-radius: 3px; background: var(--fill-quiet-2, var(--fill-quiet)); }
+.p03-rpe::after { content: ""; position: absolute; left: 5%; top: 50%; height: 6px; margin-top: -3px; border-radius: 3px; width: calc(90% * var(--v)); background: var(--accent); opacity: 0; }
+.p03-rpe.set::after { opacity: 1; }
+.p03-rpe-b { position: relative; z-index: 1; flex: 1; height: 36px; background: transparent !important; color: transparent !important; font-size: 0; border-radius: 0; }
+.p03-rpe-b::before { content: ""; position: absolute; left: 50%; top: 50%; width: 2px; height: 10px; margin: -5px 0 0 -1px; border-radius: 1px; background: var(--label-tertiary); }
+.p03-rpe-b[aria-checked="true"]::before { width: 24px; height: 24px; margin: -12px 0 0 -12px; border-radius: 50%; background: #fff; box-shadow: 0 0.5px 4px rgba(0, 0, 0, 0.24), 0 0 0 0.5px rgba(0, 0, 0, 0.06); }
+.p03-rpe-b:first-child::before, .p03-rpe-b:last-child::before { opacity: 0; }
+.p03-rpe-b[aria-checked="true"]:first-child::before, .p03-rpe-b[aria-checked="true"]:last-child::before { opacity: 1; }

@@ -42,7 +42,8 @@ export function cameraView(o) {
     lastKey = key;
     while (overlay.firstChild) overlay.firstChild.remove();
     if (guide) overlay.append(guideFrame(guide));
-    if (!kp) return;
+    // 準備中（枠の案内が出ている間）は骨格を描かない。体に合っていない線を見せない（CRITIQUE-r2 V-29）
+    if (!kp || guide) return;
     const P = (p) => ({ x: (o.mirror ? 1 - p.x : p.x) * W, y: p.y * H });
     // 奥の側（確信度の低い側）は細く薄く
     const sides = ['r', 'l'].map((s) => ({ s, c: avgC(kp, s) })).sort((a, b) => a.c - b.c);

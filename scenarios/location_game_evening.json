@@ -1,56 +1,169 @@
 {
-  "about": "01 位置ゲームの毎日（設計書 場面 C）: 使い始めて2週間の夕方。開くと閉じていた間に歩いた距離（歩数計）→ 2km のまゆがかえる → 持ち物のまゆ → みちしるべまで歩いて回す → 待ち時間 → 1 匹のページで進化・つよくする。撮影は --url rec=/fixtures/rec/location_game/walk_evening.json",
+  "about": "01 位置ゲームの毎日（設計書 場面 C）: 使い始めて2週間の夕方。開くと閉じていた間に歩いた距離（歩数計）→ 2km のまゆがかえる → 持ち物のまゆ → みちしるべまで歩いて回す → 待ち時間 → 1 匹のページで進化・つよくする",
+  "rec": "walk_evening",
   "clock": "18:50",
   "steps": [
-    {"tap": "launcher.icon:location_game", "note": "開くと、閉じていた間に歩いた距離を帯で知らせる（歩数計の履歴。乗り物の間は除く）"},
-    {"wait": 1500},
-    {"shot": "01-back"},
-    {"until": "screen == hatch", "timeout": 9000, "note": "その距離で 2km のまゆが満ちた。地図が落ち着いてから、かえる画面へ"},
-    {"wait": 900},
-    {"shot": "02-hatch-shake"},
-    {"wait": 2200},
-    {"shot": "03-hatched"},
-    {"tap": "button:完了"},
-    {"wait": 900},
-    {"tap": "button:持ち物", "note": "持ち物: ほしつぶ・今日歩いた距離（閉じていた間を含む）・温めているまゆの残り"},
-    {"wait": 900},
-    {"shot": "04-menu"},
-    {"tap": "css:.sheet-scrim"},
-    {"wait": 500},
-    {"advanceSim": 190000, "note": "歩いて、店の前のみちしるべの 40m 以内に入る"},
-    {"wait": 1200},
-    {"shot": "05-map-stop"},
-    {"tap": "css:.p01-stop.reach", "note": "みちしるべ: 円盤を横にはじいて回す（「回す」ボタンでも）"},
-    {"wait": 900},
-    {"shot": "06-stop"},
-    {"drag": "css:.p01-disc", "dx": 200, "dy": 0, "ms": 180},
-    {"wait": 1800},
-    {"shot": "07-stop-got"},
-    {"tap": "css:.sheet-scrim"},
-    {"wait": 500},
-    {"advanceSim": 70000},
-    {"tap": "css:.p01-stop.cool", "note": "回したばかりの所は灰色。5 分たつまで待ち時間を出す"},
-    {"wait": 900},
-    {"shot": "08-stop-wait"},
-    {"tap": "css:.sheet-scrim"},
-    {"wait": 500},
-    {"tap": "button:ノラリ帳"},
-    {"wait": 800},
-    {"tap": "text:捕まえた子"},
-    {"wait": 600},
-    {"tap": "css:.p01-dex-mine .row[aria-label^='コケマル、つよさ212']", "note": "1 匹のページ: つよさと上限、育てる（つよくする・進化）"},
-    {"wait": 900},
-    {"shot": "09-mine"},
-    {"tap": "text:コケヤマに進化", "note": "進化はかけら 25。5 秒は「取り消す」で戻せる"},
-    {"wait": 1000},
-    {"shot": "10-evolved"},
-    {"wait": 5200},
-    {"tap": "text:つよくする"},
-    {"wait": 400},
-    {"tap": "text:つよくする"},
-    {"wait": 400},
-    {"tap": "text:つよくする"},
-    {"wait": 500},
-    {"shot": "11-grown"}
+    {
+      "tap": "launcher.icon:location_game",
+      "note": "開くと、閉じていた間に歩いた距離を帯で知らせる（歩数計の履歴。乗り物の間は除く）"
+    },
+    {
+      "wait": 1500
+    },
+    {
+      "shot": "01-back"
+    },
+    {
+      "until": "screen == hatch",
+      "timeout": 9000,
+      "note": "その距離で 2km のまゆが満ちた。地図が落ち着いてから、かえる画面へ"
+    },
+    {
+      "wait": 900
+    },
+    {
+      "shot": "02-hatch-shake"
+    },
+    {
+      "wait": 2200
+    },
+    {
+      "shot": "03-hatched"
+    },
+    {
+      "tap": "button:完了"
+    },
+    {
+      "wait": 900
+    },
+    {
+      "tap": "button:持ち物",
+      "note": "持ち物: ほしつぶ・今日歩いた距離（閉じていた間を含む）・温めているまゆの残り"
+    },
+    {
+      "wait": 900
+    },
+    {
+      "shot": "04-menu"
+    },
+    {
+      "tap": "css:.sheet-scrim"
+    },
+    {
+      "wait": 500
+    },
+    {
+      "advanceSim": 190000,
+      "note": "歩いて、店の前のみちしるべの 40m 以内に入る"
+    },
+    {
+      "wait": 1200
+    },
+    {
+      "shot": "05-map-stop"
+    },
+    {
+      "tap": "css:.p01-stop.reach",
+      "note": "みちしるべ: 円盤を横にはじいて回す（「回す」ボタンでも）"
+    },
+    {
+      "wait": 900
+    },
+    {
+      "shot": "06-stop"
+    },
+    {
+      "drag": "css:.p01-disc",
+      "dx": 200,
+      "dy": 0,
+      "ms": 180
+    },
+    {
+      "wait": 1800
+    },
+    {
+      "shot": "07-stop-got"
+    },
+    {
+      "tap": "css:.sheet-scrim"
+    },
+    {
+      "wait": 500
+    },
+    {
+      "advanceSim": 70000
+    },
+    {
+      "tap": "css:.p01-stop.cool",
+      "note": "回したばかりの所は灰色。5 分たつまで待ち時間を出す"
+    },
+    {
+      "wait": 900
+    },
+    {
+      "shot": "08-stop-wait"
+    },
+    {
+      "tap": "css:.sheet-scrim"
+    },
+    {
+      "wait": 500
+    },
+    {
+      "tap": "button:ノラリ帳"
+    },
+    {
+      "wait": 800
+    },
+    {
+      "tap": "text:捕まえた子"
+    },
+    {
+      "wait": 600
+    },
+    {
+      "tap": "css:.p01-dex-mine .row[aria-label^='コケマル、つよさ212']",
+      "note": "1 匹のページ: つよさと上限、育てる（つよくする・進化）"
+    },
+    {
+      "wait": 900
+    },
+    {
+      "shot": "09-mine"
+    },
+    {
+      "tap": "text:コケヤマに進化",
+      "note": "進化はかけら 25。5 秒は「取り消す」で戻せる"
+    },
+    {
+      "wait": 1000
+    },
+    {
+      "shot": "10-evolved"
+    },
+    {
+      "wait": 5200
+    },
+    {
+      "tap": "text:つよくする"
+    },
+    {
+      "wait": 400
+    },
+    {
+      "tap": "text:つよくする"
+    },
+    {
+      "wait": 400
+    },
+    {
+      "tap": "text:つよくする"
+    },
+    {
+      "wait": 500
+    },
+    {
+      "shot": "11-grown"
+    }
   ]
 }

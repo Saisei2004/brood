@@ -8,7 +8,7 @@ import { pushScreen } from './screen.js';
 import { whenStr, hmStr } from './host.js';
 import { openReminders, activeToday } from './remind.js';
 
-const KIND_LABEL = { pc: 'PCのAI', make: '作成', remind: 'リマインダー' };
+const KIND_LABEL = { pc: 'PCから', make: '作成', remind: 'リマインダー' };
 
 export function openInbox(host) {
   const st = host.stage;
@@ -111,8 +111,10 @@ export function openInbox(host) {
       'aria-label': `${n.read ? '' : '未読、'}${label}${kind && label !== kind ? `、${kind}` : ''}、${host.textOf(n)}、${whenStr(n.t, now)}${o.stackCount ? `、ほか${o.stackCount}件` : ''}` },
     host.iconFor(n, 38),
     h('span', { class: 'hn-main' },
-      h('span', { class: 'hn-head' }, h('b', {}, label), kind && label !== kind ? h('span', { class: 'hn-kind' }, kind) : null, h('span', { class: 'hn-time' }, whenStr(n.t, now)), n.read ? null : h('i', { class: 'hn-dot', 'aria-hidden': 'true' })),
+      // 1 行目はアプリ名と時刻だけ。出どころ（PCから・作成・リマインダー）は本文の下の副文へ（CRITIQUE-r2）
+      h('span', { class: 'hn-head' }, h('b', {}, label), h('span', { class: 'hn-time' }, whenStr(n.t, now)), n.read ? null : h('i', { class: 'hn-dot', 'aria-hidden': 'true' })),
       h('span', { class: `hn-text ${host.textOf(n) !== n.text ? 'hidden' : ''}` }, host.textOf(n)),
+      kind && label !== kind ? h('span', { class: 'hn-src' }, kind) : null,
       o.stackCount ? h('span', { class: 'hn-more' }, `ほか${o.stackCount}件${o.stackUnread > 0 ? `（未読${o.stackUnread}）` : ''}`) : null));
     const later = h('button', { class: 'h-act', 'aria-label': 'あとで' }, icon('clock'), h('span', {}, 'あとで'));
     const del = h('button', { class: 'h-act', 'aria-label': '消去' }, icon('xmark'), h('span', {}, '消去'));
@@ -188,7 +190,7 @@ export function openInbox(host) {
         n.read ? { label: '未読にする', icon: 'circle', onTap: () => host.markRead([n.id], false) } : { label: '既読にする', icon: 'check', onTap: () => host.markRead([n.id]) },
         ...laterItems([n.id]).map((it) => ({ ...it, label: `あとで: ${it.label}` })),
         'sep',
-        n.app !== 'host' && n.app !== 'meal_log_wip' ? { label: `${host.appName(n.app)}の通知の設定`, icon: 'bell', onTap: () => host.openSettings(n.app) } : null,
+        n.app !== 'host' && n.app !== 'budget_wip' ? { label: `${host.appName(n.app)}の通知の設定`, icon: 'bell', onTap: () => host.openSettings(n.app) } : null,
         { label: '消去', icon: 'trash', destructive: true, onTap: () => remove([n.id]) },
       ].filter(Boolean),
     });

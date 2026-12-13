@@ -66,7 +66,7 @@ claim('recipe.capture_ask', {
       o.slot_label = SLOT_LABEL[o.slot];
       o.request = req || db.all("SELECT * FROM data_requests WHERE status = 'open' ORDER BY created_at DESC LIMIT 1", [], 'data_requests')[0] || null;
       o.scene = req ? sceneFor(req.food) : o.slot === 'lunch' ? 'karaage' : 'asa';
-      o.request_text = o.request && sceneFor(o.request.food) === o.scene ? `判定を育てるために、${o.request.name}の写真をあと${Math.max(0, o.request.need - o.request.got)}枚集めています` : '';
+      o.request_text = o.request && sceneFor(o.request.food) === o.scene ? `料理の見分けを良くするために、${o.request.name}の写真をあと${Math.max(0, o.request.need - o.request.got)}枚集めています` : '';
       Object.assign(o, { state: 'aiming', regions: [], items: [], stage: -1, stage_label: '', used_cloud: false, quality: 'wait' });
       tOpen = api.now();
       api.exec('go:shoot');

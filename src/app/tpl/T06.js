@@ -49,7 +49,9 @@ defineTemplate('T06', (view, sd, c, o) => {
     ? iconButton(t.icon, { a11y: t.label, onTap: () => c.act(t) })
     : pressable(h('button', { class: 'nav-btn text glass' }, t.label), () => c.act(t))));
   const bar = navbar(view, { title, canBack: o.canBack, right });
-  scroll.append(h('h1', { class: 'large-title' }, title));
+  // 大見出しの下の 1 行（定義の subtitle。式も可）。一覧の型（T01）と同じ形。無ければ出さない（日付の行を自前で持つアプリがある）
+  const sub = sd.subtitle ? String(c.val(sd.subtitle) ?? '') : null;
+  scroll.append(h('h1', { class: 'large-title' }, title, sub ? h('span', { class: 'sub' }, sub) : null));
   const bottom = [];
   let grid = null;
   for (const item of sd.body || []) {
@@ -297,6 +299,10 @@ const CSS = `
   background: var(--surface-card-on-grouped); color: var(--label-primary); font-size: var(--type-subhead); font-weight: var(--w-semibold); white-space: nowrap; }
 .t6-scene .icon { width: 18px; height: 18px; color: var(--accent); }
 .t6-scene.ran { background: var(--accent-container); }
+/* 場面は記号つきの大きめのタイル 2 列（部屋の絞り込みのピルと形で分ける。純正のホームの「場面」。CRITIQUE-r2 V-40） */
+.t6 .t6-scenes { display: grid; grid-template-columns: repeat(2, 1fr); gap: var(--space-3); overflow: visible; -webkit-mask-image: none !important; mask-image: none !important; }
+.t6 .t6-scene { height: 56px; border-radius: var(--radius-l); padding: 0 var(--space-4); gap: var(--space-3); justify-content: flex-start; font-size: var(--type-callout); }
+.t6 .t6-scene .icon { width: 30px; height: 30px; padding: 6px; border-radius: 50%; background: var(--accent-container); box-sizing: border-box; flex: none; }
 .t6-section { margin: 0 0 var(--space-5); }
 .t6-group { margin: 0 0 var(--space-2); }
 .t6-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); padding: 0 var(--gutter); grid-auto-flow: dense; }

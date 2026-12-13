@@ -3,7 +3,7 @@
   "steps": [
     {"tap": "launcher.icon:location_game"},
     {"wait": 900},
-    {"tap": "button:ノラリ帳", "note": "まだ出会っていないノラリは番号と「？」だけ。押しても開かない"},
+    {"tap": "button:ノラリ帳", "note": "出会った子が先に並び、まだの子は下の番号だけの段に畳まれる"},
     {"wait": 800},
     {"shot": "01-dex-empty"},
     {"tap": "text:みず", "note": "すみかで絞る"},

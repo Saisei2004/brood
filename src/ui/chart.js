@@ -2,7 +2,7 @@
 // 規則: 軸の線は描かず目盛り線だけ（0.5pt 実線）。棒の角は上だけ radius.xs。棒の間は棒の幅の 40%。
 //       最新（または選んだ）値だけ濃く、他はアクセントの 40%。目標は破線＋右端に「目標 N」。系列は色＋線の種類で区別。
 import { h, svg, fmtNumber } from './dom.js';
-import { progressRing } from './kit.js';
+import { progressRing, emptyState } from './kit.js';
 
 const SERIES = ['var(--series-1)', 'var(--series-2)', 'var(--series-3)', 'var(--series-4)', 'var(--series-5)', 'var(--series-6)'];
 const DASH = [null, '6 4', '2 3', '10 3 2 3'];
@@ -17,8 +17,13 @@ export function chart(o) {
   const wrap = h('figure', { class: 'chart', style: { margin: '0' } });
   if (title || summary) wrap.append(h('div', { class: 'c-head' }, title ? h('div', { class: 'c-title' }, title) : h('span'), summary ? h('div', { class: 'c-sum' }, summary.value, h('small', {}, summary.unit || '')) : null));
   if (kind === 'ring') { wrap.append(progressRing({ rings: data.map((d) => ({ value: d.y })), size: height, stroke: 14 })); return wrap; }
-  if (kind !== 'sparkline' && data.filter((d) => d.y != null || d.ys || d.hi != null).length < 2) {
-    wrap.append(h('div', { class: 'chart-empty' }, o.emptyText || '記録が2回分たまるとグラフが出ます'));
+  // 値が全部 0（または無い）なら、目盛りと格子だけの空のグラフを描かない
+  const anyVal = data.some((d) => (d.y != null && Number(d.y) !== 0) || (d.ys && d.ys.some((v) => v)) || (d.hi != null && d.hi !== 0));
+  if (kind !== 'sparkline' && (data.filter((d) => d.y != null || d.ys || d.hi != null).length < 2 || !anyVal)) {
+    // 空の状態は土台の 1 形（記号＋見出し）にそろえる（CRITIQUE-r2 V-12）
+    const em = emptyState({ iconName: 'chart.bar', title: o.emptyText || '記録が2回分たまるとグラフが出ます' });
+    em.classList.add('chart-empty');
+    wrap.append(em);
     return wrap;
   }
   const spark = kind === 'sparkline';
@@ -28,7 +33,9 @@ export function chart(o) {
   if (goal != null) vals.push(goal);
   let lo = yMin ?? (kind === 'line' || kind === 'point' || kind === 'range' ? Math.min(...vals) : 0), hi = Math.max(...vals);
   if (lo === hi) { hi = lo + 1; }
-  const nice = niceScale(lo, hi, 4); lo = nice.min; hi = nice.max;
+  // 整数の数え方（回数・件数）なら目盛りも整数だけ（0.25 刻みを丸めて 1,1,1,0,0 と重ならないように）
+  const intAxis = (format === 'int' || format === 'kcal') && vals.every((v) => Number.isInteger(Number(v)));
+  const nice = niceScale(lo, hi, 4, intAxis); lo = nice.min; hi = nice.max;
   const Y = (v) => padT + ih - ((v - lo) / (hi - lo)) * ih;
   const n = data.length;
   const s = svg('svg', { viewBox: `0 0 ${W} ${H}`, height: H, role: 'img', 'aria-label': o.a11y || describe(o, data, unit) });
@@ -107,14 +114,17 @@ function legendKey(k, kind) {
   else { s.append(svg('line', { x1: 0, x2: 18, y1: 5, y2: 5, stroke: SERIES[k], 'stroke-width': 2.5, 'stroke-dasharray': DASH[k] || null })); s.append(marker(k, 9, 5, SERIES[k], 3)); }
   return s;
 }
-function niceScale(min, max, count) {
+function niceScale(min, max, count, intOnly = false) {
   const span = max - min;
   const raw = span / count;
   const mag = 10 ** Math.floor(Math.log10(raw));
-  const stepN = [1, 2, 2.5, 5, 10].map((m) => m * mag).find((st) => st >= raw) || mag * 10;
+  let stepN = [1, 2, 2.5, 5, 10].map((m) => m * mag).find((st) => st >= raw) || mag * 10;
+  if (intOnly) stepN = Math.max(1, Math.ceil(stepN));
   const lo = Math.floor(min / stepN) * stepN, hi = Math.ceil(max / stepN) * stepN;
   const ticks = []; for (let v = lo; v <= hi + 1e-9; v += stepN) ticks.push(Math.round(v * 1000) / 1000);
-  return { min: lo, max: hi, ticks };
+  const fmt = (t) => (intOnly ? String(Math.round(t)) : String(t));
+  const uniq = ticks.filter((t, i) => i === 0 || fmt(t) !== fmt(ticks[i - 1]));
+  return { min: lo, max: hi, ticks: uniq };
 }
 function describe(o, data, unit) {
   const ys = data.map((d) => d.y).filter((v) => v != null);

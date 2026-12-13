@@ -11,7 +11,7 @@
     { "id": "home_control", "definition": "/spec/apps/10-home_control.yaml", "status": "ready" },
     { "id": "meal_log", "definition": "/spec/apps/09-meal_log.yaml", "status": "ready", "new": true },
     { "id": "photo_editor", "definition": "/spec/apps/05-photo_editor.yaml", "status": "ready" },
-    { "id": "meal_log_wip", "name": "食事記録", "icon": "fork.knife", "accent": "green", "status": "building", "stage": 2,
+    { "id": "budget_wip", "name": "家計簿", "icon": "wallet", "accent": "orange", "status": "building", "stage": 2,
       "question": { "text": "通知は要りますか？", "choices": ["昼と夜だけ", "要らない"] } }
   ]
 }

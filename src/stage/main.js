@@ -113,10 +113,14 @@ class Stage {
       if (script.clock && !q.get('clock')) setClock(script.clock);
       if (script.perm && !q.get('perm')) this.permMode = script.perm;
       if (script.offline && !q.get('offline')) this.offline = script.offline;
+      // rec: 録画名（"walk_evening"）か { アプリid: 録画名 }。URL の rec が優先
+      if (script.rec && !q.get('rec')) this.scriptRec = script.rec;
       // hide: ランチャーに並べない小アプリ（「作る」で同じ物を作る場面など）。make: 「作る」の模擬でできる物 { app, name?, question? }
       if (script.hide) { for (const id of script.hide) { const i = this.apps.findIndex((a) => a.id === id); if (i >= 0) this.apps.splice(i, 1); } this.launcher.redraw(); }
       if (script.make) this.makeConfig = script.make;
-      if (script.command) this.commandMode = script.command;   // まとめて頼むの解釈: replay（録った物）| live | auto
+      if (script.command) this.commandMode = script.command;
+      // 初めて開いた場面: 見本の記録の表を空にして開く（"fresh": {"sound_id": ["song_matches"]}。設定の表は残す）
+      if (script.fresh) this.scriptFresh = script.fresh;   // まとめて頼むの解釈: replay（録った物）| live | auto
       this.ensureHost();
       this.director.play(script.steps || script);
     }
@@ -130,8 +134,10 @@ class Stage {
     if (!a.def) { this.launcher && showToast(this.phone.layers.overlay, { text: `${a.name}は並びの見本です（定義は未収録）`, iconName: 'info.circle' }); return; }
     this.closeApp(true);
     const def = JSON.parse(JSON.stringify(a.def));
+    for (const t of this.scriptFresh?.[def.meta.id] || []) if (def.data?.seed) delete def.data.seed[t];
     let replay = null;
-    const recName = q.get('rec') || a.replay || firstRecording(def);
+    const sr = typeof this.scriptRec === 'string' ? this.scriptRec : this.scriptRec?.[def.meta.id];
+    const recName = q.get('rec') || sr || a.replay || firstRecording(def);
     if (!this.recIndex) this.recIndex = await fetch('/fixtures/rec/index.json').then((r) => r.json()).catch(() => ({}));
     if (recName && (recName.startsWith('/') || this.recIndex[def.meta.id]?.includes(recName))) {
       const url = recName.startsWith('/') ? recName : `/fixtures/rec/${def.meta.id}/${recName}.json`;

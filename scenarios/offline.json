@@ -1,18 +1,51 @@
 {
-  "about": "土台: オフラインの帯（§5.13「オフライン・〇〇時点の内容です」）。画面の上、ナビのボタンの間に 1 つ。台本の頭の offline で出し、途中で {offline: false} で消す",
+  "about": "土台: オフライン（§5.13）。帯は画面の上、ボタンの段に 1 つ（一覧は「〇〇時点の内容です」、聞く・撮る画面は「照合はつながってから」）。使えない機能はその場所に印。台本の頭の offline で出し、途中で {offline: false} で消す",
   "offline": "7:12",
   "steps": [
-    {"wait": 900},
-    {"tap": "launcher.icon:journal"},
-    {"wait": 1000},
-    {"shot": "01-offline-list"},
-    {"home": true},
-    {"wait": 700},
-    {"tap": "launcher.icon:maps"},
-    {"wait": 1400},
-    {"shot": "02-offline-map"},
-    {"offline": false, "note": "つながったら帯は消える"},
-    {"wait": 600},
-    {"shot": "03-online"}
+    {
+      "wait": 900
+    },
+    {
+      "tap": "launcher.icon:journal",
+      "note": "一覧（ひび帳の記録の並び）: 帯は上のボタンの段に 1 つ。読む・書くはそのまま使える"
+    },
+    {
+      "wait": 1000
+    },
+    {
+      "tap": "button:Face IDで開く"
+    },
+    {
+      "wait": 1200
+    },
+    {
+      "shot": "01-offline-list"
+    },
+    {
+      "home": true
+    },
+    {
+      "wait": 700
+    },
+    {
+      "tap": "launcher.icon:maps",
+      "note": "地図: 検索の欄に「オフラインでは使えません」。保存した場所・表示中の地図は使える"
+    },
+    {
+      "wait": 1400
+    },
+    {
+      "shot": "02-offline-map"
+    },
+    {
+      "offline": false,
+      "note": "つながったら帯は消える"
+    },
+    {
+      "wait": 600
+    },
+    {
+      "shot": "03-online"
+    }
   ]
 }

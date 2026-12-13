@@ -115,7 +115,8 @@ claim('ctrl.background', {
     const rt = api.runtime;
     const maxMs = 12 * 3600e3;
     api.set('on', false); api.set('status', '止めています'); api.set('summary', null); api.set('paused', null); api.set('saving', false);
-    const notify = (text) => rt.effect({ type: 'notify', text, title: rt.def.meta.name, interruption: 'time_sensitive', silent: false });
+    // 見守りの一時停止・再開・電池は普通の知らせ（集中モードを越える「時間指定」は選んだ音だけ。CRITIQUE-r2 U-17）
+    const notify = (text) => rt.effect({ type: 'notify', text, title: rt.def.meta.name, interruption: 'active', silent: true });
     const statusText = () => {
       if (api.out.paused) return PAUSE_TEXT[api.out.paused] || '一時停止しています';
       const alert = nodeOfType(rt, 'proc.filter');

@@ -215,3 +215,15 @@
 /* ---- 履歴の絞り込み ---- */
 .p07-filter { padding: 0 var(--gutter) var(--space-2); overflow-x: auto; flex-wrap: nowrap; scrollbar-width: none; }
 .p07-filter::-webkit-scrollbar { display: none; }
+.p07-verdict .q { flex: 1 0 100%; }
+.p07-verdict .yn { display: flex; gap: var(--space-2); flex: 1 0 100%; }
+.p07-verdict .yn > * { flex: 1; justify-content: center; }
+/* V-26: 見ている時の印は四隅の角だけ（写真を檻で囲わない） */
+.p07-box { box-shadow: none; --c: #fff; --l: 14px; --w: 2.5px;
+  background:
+    linear-gradient(var(--c), var(--c)) top left / var(--l) var(--w) no-repeat, linear-gradient(var(--c), var(--c)) top left / var(--w) var(--l) no-repeat,
+    linear-gradient(var(--c), var(--c)) top right / var(--l) var(--w) no-repeat, linear-gradient(var(--c), var(--c)) top right / var(--w) var(--l) no-repeat,
+    linear-gradient(var(--c), var(--c)) bottom left / var(--l) var(--w) no-repeat, linear-gradient(var(--c), var(--c)) bottom left / var(--w) var(--l) no-repeat,
+    linear-gradient(var(--c), var(--c)) bottom right / var(--l) var(--w) no-repeat, linear-gradient(var(--c), var(--c)) bottom right / var(--w) var(--l) no-repeat;
+  filter: drop-shadow(0 0 1.5px rgba(0, 0, 0, 0.6)); border-radius: 0; }
+.p07-box.code { box-shadow: none; --c: var(--overlay-good); }

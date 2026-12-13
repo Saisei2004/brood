@@ -68,7 +68,7 @@ export class Host {
       this.pendingSeed.splice(this.pendingSeed.indexOf(s), 1);
       // 初めに積む物は、届いた時刻のまま（夜の場面で開くと昼の通知はもう既読）
       const read = initial && now - s.due > 3 * 3600000;
-      this.push({ app: s.app, kind: s.kind || 'app', text: s.text, link: s.link, t: s.due, read, seed: s.id }, { quiet: initial });
+      this.push({ app: s.app, kind: s.kind || 'app', text: s.text, link: s.link, t: s.due, read, seed: s.id, record: s.record }, { quiet: initial });
     }
     for (const r of this.reminders) {
       if (!r.on || r.done || r.place || r.next == null || r.next > now) continue;
@@ -107,7 +107,7 @@ export class Host {
   /** 通知を積む。小アプリの効果 notify・模擬の通知・リマインダーが通る */
   push(n, { quiet = false } = {}) {
     const app = n.app;
-    if (app !== 'host' && app !== 'meal_log_wip' && n.kind !== 'remind' && !this.pref(app).on) {
+    if (app !== 'host' && app !== 'budget_wip' && n.kind !== 'remind' && !this.pref(app).on) {
       this.stage.note?.(`通知: ${this.appName(app)}の通知は設定でオフのため届けません（${n.text}）`);
       return null;
     }
@@ -174,7 +174,7 @@ export class Host {
     if (topScreen()?.kind === 'inbox') { refreshScreens(); return; }
     const host = this.stage.phone.layers.overlay;
     host.querySelector('.h-banner')?.remove();
-    const label = n.kind === 'pc' ? `${this.appName(n.app)}・PCのAI` : n.kind === 'remind' ? (n.app === 'host' ? 'リマインダー' : `${this.appName(n.app)}・リマインダー`) : this.appName(n.app);
+    const label = n.kind === 'pc' ? `${this.appName(n.app)}・PCから` : n.kind === 'remind' ? (n.app === 'host' ? 'リマインダー' : `${this.appName(n.app)}・リマインダー`) : this.appName(n.app);
     const el = h('button', { class: 'h-banner', 'aria-label': `${label}、${this.textOf(n)}` },
       this.iconFor(n, 38),
       h('span', { class: 'hb-main' }, h('span', { class: 'hb-head' }, h('b', {}, label), h('span', { class: 'hb-time' }, '今')), h('span', { class: `hb-text ${this.textOf(n) !== n.text ? 'hidden' : ''}` }, this.textOf(n))));
@@ -189,10 +189,11 @@ export class Host {
   // ---------- 深いリンクで開く ----------
   async openItem(n) {
     n.read = true; this.changed();
-    await this.open(n.link);
+    await this.open(n.link, n);
   }
 
-  async open(link) {
+  /** n: 押した通知。n.record（{table, values}）があれば、その出来事を記録として開いた先に出す */
+  async open(link, n = null) {
     const p = parseLink(link);
     if (!p) return;
     const st = this.stage;
@@ -217,6 +218,15 @@ export class Host {
     if (st.app?.id !== a.id || !st.view) {
       const tile = st.launcher.tileFor(a.id)?.querySelector('.app-icon');
       await st.openApp(a, st.view ? null : tile);
+    }
+    // 通知の出来事（CRITIQUE-r2 U-20）: 小アプリの記録に無ければ足し、その行を目立たせる
+    const rec = n?.record;
+    if (rec && st.view.rt.db.has(rec.table)) {
+      const rt = st.view.rt;
+      // 同じ出来事が既にあれば（同じ id）それを、無ければ足す
+      let row = rec.values.id ? rt.db.get(rec.table, rec.values.id) : null;
+      if (!row) row = rt.db.insert(rec.table, rec.values);
+      if (row) rt.ui._link_row = { table: rec.table, id: row.id };
     }
     const ok = followLink(st.view.rt, p, (m) => st.note(m, 'warn'));
     st.note(`通知から開きました: ${describeLink(p, st.allApps)}（${link}）`);

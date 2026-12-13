@@ -30,6 +30,7 @@ import './ctrl.background.js';
 import './proc.ask_ai.js';
 import './data.write.js';
 import './proc.aggregate.js';
+import './proc.settle.js';
 import './input.timer.js';
 import './output.notify.js';
 import './recipe.set_progress.js';

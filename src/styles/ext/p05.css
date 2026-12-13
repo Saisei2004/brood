@@ -251,3 +251,6 @@
 .p05-jthumb canvas { width: 100%; height: 100%; display: block; }
 .p05-journal .section { margin: 0; }
 .p05-journal .section-h, .p05-journal .section-f { padding-left: var(--gutter); padding-right: var(--gutter); }
+/* 道具の列（CRITIQUE-r2 V-31・U-28）: 項目の境目に止め、両端は文字が切れて見えないようぼかす */
+.p05-tools { scroll-snap-type: x proximity; -webkit-mask: linear-gradient(to right, transparent 0, #000 20px, #000 calc(100% - 20px), transparent 100%); mask: linear-gradient(to right, transparent 0, #000 20px, #000 calc(100% - 20px), transparent 100%); }
+.p05-tools > * { scroll-snap-align: center; }

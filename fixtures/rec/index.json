@@ -5,7 +5,8 @@
  "home_control": [
   "bedroom_cooling",
   "scene_undo",
-  "taps"
+  "taps",
+  "voice"
  ],
  "journal": [
   "search_queries",
@@ -13,6 +14,7 @@
  ],
  "location_game": [
   "bus_ride",
+  "walk_evening",
   "walk_gps_jump",
   "walk_morning"
  ],
@@ -28,7 +30,9 @@
  "photo_editor": [
   "export_keep",
   "night_no_sky",
+  "reedit_step",
   "sky_blue",
+  "text_curve",
   "undo_toggle"
  ],
  "pose_fitness": [
@@ -39,7 +43,8 @@
  "sound_id": [
   "daytime_noise",
   "demo_day",
-  "night_monitor"
+  "night_monitor",
+  "subway"
  ],
  "visual_lens": [
   "desk_live",

@@ -3,6 +3,12 @@ import { queryTable } from '../../core/db.js';
 import { relDay, fmtNumber } from '../../ui/dom.js';
 
 export function runQuery(c, source, extra) {
+  // 部品の出口（"settle.transfers" / "${settle.transfers}"）: 表ではなく、その並びをそのまま使う
+  const m = /^\s*(?:\$\{\s*)?([a-z_][a-z0-9_]*)\.([a-z_][a-z0-9_.]*)\s*\}?\s*$/i.exec(String(source ?? ''));
+  if (m && !c.rt.db.has(m[1]) && c.rt.nodes?.has?.(m[1])) {
+    const v = c.rt.ref(`${m[1]}.${m[2]}`);
+    return Array.isArray(v) ? v : v == null ? [] : null;
+  }
   try { return c.rt.db.select(source, c.rt.ctx(extra ? { ...c.scope, ...extra } : c.scope)); }
   catch (e) { c.rt.warnOnce(String(e.message)); return null; }
 }

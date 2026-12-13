@@ -52,13 +52,19 @@ screens:
 9. 文言（§13）: ボタンは動詞 1 つ 8 字以内。タブ 4 字以内。感嘆符・絵文字・「〜しましょう」・「データ」「エラー」「ユーザー」は使わない。空の一覧は empty に「〇〇がここに並びます」。過去の一覧のタブは「履歴」。
 10. 権限は使う物だけ。カメラは camera、写真を選ぶだけなら要らない。通知は optional: true。
 11. AI に聞く（proc.ask_ai）のは、文字・写真から意味を取り出す時だけ。計算・集計・並べ替えには使わない。
-13. 計算で出せる値（睡眠時間＝起床−就寝、ペース＝時間÷距離、一人あたり＝合計÷人数、次の水やり日＝前回＋間隔）は入力欄にしない。表に入れず、表示の式（`"${round(…)}"`）か proc.aggregate で出す。
-14. いちばん多い操作は 1 タップで済ませる（毎日「飲んだ」を押すだけの物なら、フォームを開かず data.write で 1 行足すボタンにする）。入力欄は本当に毎回変わる物だけ。日時の欄は既定が今なので、毎回入れさせない（optional: true か省く）。
+13. 計算で出せる値（睡眠時間＝起床−就寝、ペース＝時間÷距離、一人あたり＝合計÷人数、次の水やり日＝前回＋間隔）は、手で入れる欄にしない。保存する必要があればフォームの欄を `kind: computed` にし、default に同じフォームの他の欄の式を書く（`{bind: hours, label: 睡眠時間（時間）, kind: computed, default: "${round((wake_at - bed_at) / 3600000, 1)}"}`。他の欄は素の列名で書く。土台が入力のたびに計算して読むだけで見せる）。表示だけなら一覧の row の式か proc.aggregate で出す。
+14. いちばん多い操作は 1 タップで済ませる。毎日「飲んだ」を押すだけの物なら、フォームを開かず data.write（values と run）で 1 行足すボタンにする。台帳の行ごとにくり返す操作（水やりした・1 つ使った・覚えた）は、行の右の小さなボタン `row_action`（recipe.crud_list）か ui.list の `row.action` にする: `{label: 水やりした, set: {last_watered: "${today}"}, done: "last_watered >= today"}`（set はその行を書き換える。row は今の行。done が真の間は「済み」）。入力欄は本当に毎回変わる物だけ。日時の欄は既定が今なので、毎回入れさせない（optional: true か省く）。
 15. 決まった時刻は設定に置く（`settings.remind_at: {type: time, default: "08:00"}`、規則は `{at: "${settings.remind_at}"}`）。
 16. 大きな数字（ui.metric・ui.gauge）は、何の数字か分かる label と単位を付ける。目標がある量は ui.gauge（target）で見せる。使わない数字は出さない。
 17. カメラで撮って AI に読ませた後のシートで保存したら、一覧へ戻す（ui.form の submit を `write:<表>` にし、規則 `{when: data.<表>.insert, do: back}` を足す）。撮った絵（`${cam.still}`）は入力欄にしない。
 18. settings は表ではない。一覧の source や集計の source に settings を書かない（曜日ごとの決まりなど固定の値を並べるなら、表に入れて crud_list か ui.list で見せる）。
 19. YAML は字下げを 2 つずつそろえる。長い式・文は "…" で囲む。部品や画面部品の短い物は 1 行の {…} で書くと崩れにくい。
+20. 割り勘・立替の精算は proc.settle を使う（一人あたりを ÷ で出すだけにしない）。頼んだ人が本当に知りたいのは「誰が誰にいくら払えば終わるか」なので、精算の画面には必ずその一覧を出す。形はこのまま使う:
+   - 設定: `members: {type: text, default: "あなた・Aさん・Bさん・Cさん", label: 参加者（・で区切る）}`
+   - 部品: `settle: {type: proc.settle, source: <立替の表>, payer: <払った人の列>, amount: <金額の列>, members: "${settings.members}"}`
+   - 精算の画面: `{type: ui.metric, label: 一人あたり（円）, value: "${settle.per_person}", prominence: hero}`、`{type: ui.list, title: 精算, source: settle.transfers, row: {title: "${row.text}"}, empty: 立替を記録すると、誰が誰にいくら払うかがここに並びます}`、`{type: ui.text, text: "${settle.remainder}", when: "settle.remainder != null"}`
+   - 立替の入力: 払った人は参加者から選ぶ `{bind: payer, label: 払った人, options: "${settings.members}"}`。settle.count は人数（件数ではない）
+21. 頼みの核心（「前の晩に知らせて」「飲み忘れないように」「水やりを忘れないように」）は既定でオンにし、ホームの先頭に出す。知らせる設定は `default: true`、ホームの最初の部品は「次にすること」（例 ui.metric の label: 明日のゴミ、value: 燃えるゴミ／ui.text「次の水やりは 12月15日（火）」）。警告は時刻が来る前に出さない（夜の薬は夜の時刻を過ぎてから）。
 12. 部品目録に無いこと（外のサービスとの連携、地図、ほかのアプリの操作、ネットからの取得）を頼まれたら、できる範囲（手で入れる・記録する）で作り、description に書かない。
 
 # 足りない情報

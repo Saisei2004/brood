@@ -222,3 +222,8 @@
 .p10-autoring i { position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(var(--on-accent) var(--p10-p, 0%), transparent 0); -webkit-mask: radial-gradient(circle, transparent 6px, #000 6.5px); mask: radial-gradient(circle, transparent 6px, #000 6.5px); animation: p10-fill 1.5s linear forwards; }
 @property --p10-p { syntax: '<percentage>'; inherits: false; initial-value: 0%; }
 @keyframes p10-fill { to { --p10-p: 100%; } }
+/* 自動の「すること」（CRITIQUE-r2 U-32）: 場面と機器の 2 つの一覧 */
+.p10-actlist { display: flex; flex-direction: column; gap: var(--space-4); }
+.p10-acth { font-size: var(--type-footnote); color: var(--label-secondary); padding: 0 var(--space-4) var(--space-2); }
+.p10-act-on { color: var(--accent); }
+.p10-act-on .icon { width: 18px; height: 18px; --icon-stroke: 2.5; }

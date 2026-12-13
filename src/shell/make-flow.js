@@ -57,7 +57,7 @@ export class MakeFlow {
     const st = this.stage;
     this.sheet?.close();
     this.state = 'building';
-    const a = { id: `making_${Date.now().toString(36)}`, name: '作成中', icon: 'square.dashed', accent: 'gray', status: 'building', stage: 0, new: false, words: this.words };
+    const a = { id: `making_${Date.now().toString(36)}`, name: '作成中', icon: 'hammer', accent: 'blue', status: 'building', stage: 0, new: false, words: this.words };
     a.onAnswer = (v) => this.answered(v);
     this.app = a;
     st.apps.push(a);

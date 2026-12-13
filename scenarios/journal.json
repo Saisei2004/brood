@@ -1,56 +1,159 @@
 {
   "about": "06 ひび帳の主な流れ: 開く（ロック）→ 記録の並び → 書く（場所・天気・気分・声・写真・問いかけ）→ 完了 → 読む → 探す",
+  "clock": "21:00",
   "steps": [
-    {"tap": "launcher.icon:journal"},
-    {"wait": 900},
-    {"note": "日記なので、開くときに本人か確かめる（模擬の Face ID）"},
-    {"shot": "01-lock"},
-    {"tap": "button:Face IDで開く"},
-    {"wait": 1700},
-    {"note": "上に今週の帯（印は記録のある日）、1年前の今日、今週のまとめ、下に日ごとの記録。見本の記録は「見本」と出る"},
-    {"shot": "02-timeline"},
-    {"tap": "button:書く"},
-    {"wait": 1800},
-    {"note": "新しい記録には、今の場所と天気が自動で付く"},
-    {"shot": "03-editor-new"},
-    {"tap": "button:気分"},
-    {"wait": 500},
-    {"shot": "04-mood"},
-    {"tap": "button:よい"},
-    {"wait": 500},
-    {"tap": "button:声"},
-    {"wait": 500},
-    {"say": "今日は朝から部屋の大掃除の続きをした"},
-    {"say": "本棚の奥から去年の手帳が出てきた"},
-    {"note": "話した言葉は、句点を付けて本文に入っていく"},
-    {"shot": "05-voice"},
-    {"say": "読み返したら少し恥ずかしかった"},
-    {"tap": "button:止める"},
-    {"wait": 700},
-    {"tap": "button:写真"},
-    {"wait": 600},
-    {"tap": "css:.p06-roll-c"},
-    {"wait": 300},
-    {"shot": "06-photo-pick"},
-    {"tap": "button:1枚を追加"},
-    {"wait": 800},
-    {"tap": "button:問いかけ"},
-    {"wait": 1600},
-    {"note": "問いかけは端末内で推定。使うかどうかは書き手が決める"},
-    {"shot": "07-editor-filled"},
-    {"tap": "button:完了"},
-    {"wait": 1000},
-    {"shot": "08-timeline-new"},
-    {"tap": "text:今日は朝から部屋の大掃除"},
-    {"wait": 900},
-    {"shot": "09-entry"},
-    {"tap": "button:戻る"},
-    {"wait": 500},
-    {"tap": "tab:search"},
-    {"wait": 500},
-    {"tap": "button:こもれび"},
-    {"wait": 600},
-    {"note": "ひらがなで打っても、カタカナや漢字の店名に当たる。一致した所を強調"},
-    {"shot": "10-search"}
+    {
+      "tap": "launcher.icon:journal"
+    },
+    {
+      "wait": 900
+    },
+    {
+      "note": "日記なので、開くときに本人か確かめる（模擬の Face ID）"
+    },
+    {
+      "shot": "01-lock"
+    },
+    {
+      "tap": "button:Face IDで開く"
+    },
+    {
+      "wait": 1700
+    },
+    {
+      "note": "上に今週の帯（印は記録のある日）、1年前の今日、今週のまとめ、下に日ごとの記録。見本の記録は「見本」と出る"
+    },
+    {
+      "shot": "02-timeline"
+    },
+    {
+      "tap": "button:書く"
+    },
+    {
+      "wait": 1800
+    },
+    {
+      "note": "新しい記録には、今の場所と天気が自動で付く"
+    },
+    {
+      "shot": "03-editor-new"
+    },
+    {
+      "tap": "button:気分"
+    },
+    {
+      "wait": 500
+    },
+    {
+      "shot": "04-mood"
+    },
+    {
+      "tap": "button:よい"
+    },
+    {
+      "wait": 500
+    },
+    {
+      "tap": "button:声"
+    },
+    {
+      "wait": 500
+    },
+    {
+      "say": "今日は朝から部屋の大掃除の続きをした"
+    },
+    {
+      "say": "本棚の奥から去年の手帳が出てきた"
+    },
+    {
+      "note": "話した言葉は、句点を付けて本文に入っていく"
+    },
+    {
+      "shot": "05-voice"
+    },
+    {
+      "say": "読み返したら少し恥ずかしかった"
+    },
+    {
+      "tap": "button:止める"
+    },
+    {
+      "wait": 700
+    },
+    {
+      "tap": "button:写真"
+    },
+    {
+      "wait": 600
+    },
+    {
+      "tap": "css:.p06-roll-c"
+    },
+    {
+      "wait": 300
+    },
+    {
+      "shot": "06-photo-pick"
+    },
+    {
+      "tap": "button:1枚を追加"
+    },
+    {
+      "wait": 800
+    },
+    {
+      "tap": "button:問いかけ"
+    },
+    {
+      "wait": 1600
+    },
+    {
+      "note": "問いかけは端末内で推定。使うかどうかは書き手が決める"
+    },
+    {
+      "shot": "07-editor-filled"
+    },
+    {
+      "tap": "button:完了"
+    },
+    {
+      "wait": 1000
+    },
+    {
+      "shot": "08-timeline-new"
+    },
+    {
+      "tap": "text:今日は朝から部屋の大掃除"
+    },
+    {
+      "wait": 900
+    },
+    {
+      "shot": "09-entry"
+    },
+    {
+      "tap": "button:戻る"
+    },
+    {
+      "wait": 500
+    },
+    {
+      "tap": "tab:search"
+    },
+    {
+      "wait": 500
+    },
+    {
+      "tap": "button:こもれび"
+    },
+    {
+      "wait": 600
+    },
+    {
+      "note": "ひらがなで打っても、カタカナや漢字の店名に当たる。一致した所を強調"
+    },
+    {
+      "shot": "10-search"
+    }
   ]
 }

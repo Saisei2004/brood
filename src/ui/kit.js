@@ -58,7 +58,23 @@ export function list(rows, { variant = 'inset', header, footer, media = false } 
   for (const r of rows) box.append(listRow(r, { media }));
   return section(box, { header, footer });
 }
+/** 文の中の機械の日付（2026-12-13・2026-12-13T07:40）を画面の書き方（12月13日（日）・12月13日 7:40）に直す（§13.4）。
+ *  AI が作る定義は「次回: ${next_date}」のように列をそのまま入れるので、表示の所で直す（式や問い合わせの値は変えない） */
+const WD = ['日', '月', '火', '水', '木', '金', '土'];
+export function humanDates(v) {
+  if (typeof v !== 'string' || !/\d{4}-\d{2}-\d{2}/.test(v)) return v;
+  return v.replace(/\b(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?\b/g, (m, y, mo, d, hh, mm) => {
+    const dt = new Date(Number(y), Number(mo) - 1, Number(d));
+    if (Number.isNaN(dt.getTime())) return m;
+    const yr = Number(y) !== 2026 && Number(y) !== new Date().getFullYear() ? `${y}年` : '';
+    const day = `${yr}${Number(mo)}月${Number(d)}日`;
+    return hh != null ? `${day} ${Number(hh)}:${mm}` : `${day}（${WD[dt.getDay()]}）`;
+  });
+}
 export function listRow(r, { media = false } = {}) {
+  if (typeof r.title === 'string') r = { ...r, title: humanDates(r.title) };
+  if (typeof r.subtitle === 'string') r = { ...r, subtitle: humanDates(r.subtitle) };
+  if (typeof r.value === 'string') r = { ...r, value: humanDates(r.value) };
   const el = h(r.onTap ? 'button' : 'div', { class: `row ${media || r.media ? 'media' : ''} ${r.action ? 'action' : ''} ${r.destructive ? 'destructive' : ''}`, role: 'listitem', 'aria-label': r.a11y || [r.title, r.subtitle, r.value].filter(Boolean).join('、') });
   if (r.lead?.icon) el.append(h('span', { class: `lead ${r.lead.big ? 'big' : 'sym'}` }, icon(r.lead.icon)));
   else if (r.lead?.thumb) el.append(h('span', { class: 'lead thumb' }, r.lead.thumb));

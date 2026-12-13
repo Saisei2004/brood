@@ -385,3 +385,16 @@
 .p06-r-links .section-h { padding-left: var(--gutter); }
 .p06-seg.hit { box-shadow: inset 2px 0 0 var(--accent); border-radius: 0 var(--radius-s) var(--radius-s) 0; }
 .p06-seg.hit .p06-seg-x { font-weight: var(--w-semibold); }
+
+/* ---- CRITIQUE-r2 V-39: 書く画面の下に灰色のカードを積まない。候補・声・問いかけは本文に従う軽い段（区切り線＋文字）にする ---- */
+.p06-sug { background: transparent; border-radius: 0; padding: var(--space-2) 0 0; border-top: 0.5px solid var(--separator); }
+.p06-ed-au { background: transparent; border-radius: 0; padding: var(--space-3) 0; border-top: 0.5px solid var(--separator); border-bottom: 0.5px solid var(--separator); }
+.screen:has(.p06-ed) .p06-ai { background: transparent; box-shadow: none; padding-left: 0; padding-right: 0; border-top: 0.5px solid var(--separator); border-radius: 0; }
+/* 右上の「完了」の下に「保存済み」が潜らないよう、日付の段の右を空ける */
+.p06-ed-row { flex-wrap: wrap; }
+.p06-ed-row .p06-ed-saved { flex-basis: 100%; order: 2; margin-top: -6px; }
+/* CRITIQUE-r2 V-38: 「書く」が一覧の文に重なっていた。iOS 26 の検索タブの位置（タブバーの右の独立した丸）に出し、タブバーを縮める */
+.phone:has(.p06-cal) .tabbar { right: 91px; }
+.screen.has-tabbar:has(.p06-cal) > .bottom-bar { bottom: 21px; right: 21px; z-index: 61; }
+.screen:has(.p06-cal) > .bottom-bar .btn { width: 62px; height: 62px; min-height: 62px; padding: 0; justify-content: center; font-size: 0; gap: 0; }
+.screen:has(.p06-cal) > .bottom-bar .btn .icon { width: 24px; height: 24px; }
