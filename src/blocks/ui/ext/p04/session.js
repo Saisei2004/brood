@@ -64,9 +64,12 @@ defineTemplate('T03', (view, sd, c, o) => {
 
   // 準備の案内（下）。2m 先から読める大きさ
   const gTitle = h('div', { class: 'p04-guide-t' }), gSub = h('div', { class: 'p04-guide-s' });
+  // 置き方（種目の最初のセット）。種目が変わる時は「次は〇〇」と、置き直す時間（8 秒）を出す
+  const gNext = h('div', { class: 'p04-guide-k' }), gPlaceT = h('span', {});
+  const gPlace = h('div', { class: 'p04-guide-p' }, icon('iphone'), gPlaceT);
   const askMic = h('button', { class: 'p04-askmic' }, icon('mic'), h('span', {}, '声で操作する'));
   pressable(askMic, () => view.perms?.request('microphone'));
-  const guide = h('div', { class: 'p04-guide', role: 'status', 'aria-live': 'polite' }, gTitle, gSub, askMic);
+  const guide = h('div', { class: 'p04-guide', role: 'status', 'aria-live': 'polite' }, gNext, gPlace, gTitle, gSub, askMic);
   top.append(guide);
   if (quick) bottom.append(quick);
 
@@ -116,10 +119,21 @@ defineTemplate('T03', (view, sd, c, o) => {
     // 準備の案内
     const inFrame = frame?.out.in_frame === true;
     const ready = st === 'ready';
-    setText(gTitle, ready ? (inFrame ? 'そのまま。まもなく始まります' : '全身が映ると自動で始まります') : '');
-    setText(gSub, ready ? (mic() ? '「スタート」と言っても始まります' : rt.perm.microphone === false ? 'マイクがオフのため、声では操作できません' : '') : '');
+    const placing = ready ? Number(out.placing_left) || 0 : 0;
+    const place = ready && out.set_no === 1 ? out.ex?.spec?.placement || '' : '';
+    setText(gNext, ready && out.set_no === 1 && out.item_no > 1 ? `次は${out.label}` : '');
+    setText(gPlaceT, place);
+    show(gNext, !!gNext._t); show(gPlace, !!place);
+    if (placing) {
+      setText(gTitle, `置き直す時間　あと${placing}秒`);
+      setText(gSub, mic() ? '置けたら「スタート」と言ってください' : '');
+    } else {
+      setText(gTitle, ready ? (inFrame ? 'そのまま。まもなく始まります' : '全身が映ると自動で始まります') : '');
+      setText(gSub, ready ? (mic() ? '「スタート」と言っても始まります' : rt.perm.microphone === false ? 'マイクがオフのため、声では操作できません' : '') : '');
+    }
+    guide.classList.toggle('placing', !!placing);
     show(guide, ready); show(gSub, ready && !!gSub._t); show(askMic, ready && rt.perm.microphone === undefined);
-    guide.classList.toggle('good', ready && inFrame);
+    guide.classList.toggle('good', ready && inFrame && !placing);
     el.classList.toggle('is-ready', ready);
 
     const rt2 = paused ? pauseText(out.pause_reason) : '';

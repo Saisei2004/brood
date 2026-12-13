@@ -1,0 +1,157 @@
+{
+ "format": "dodai-gen/1",
+ "id": "fe64b6d4",
+ "at": "2026-12-13T16:52:07.665Z",
+ "request": "家の日用品の在庫を管理したい。残りが少なくなったら分かるようにしたい",
+ "plan": {
+  "name": "日用品ストッ",
+  "summary": "日用品の残量を記録し、買い時を一覧で把握する"
+ },
+ "questions": [
+  {
+   "text": "残量の記録方法はどうしますか？",
+   "choices": [
+    "個数で数える",
+    "あり／少／なし"
+   ]
+  }
+ ],
+ "answers": [
+  "個数で数える"
+ ],
+ "models": {
+  "build": "gemini-3.8-flash",
+  "understand": "gemini-3.8-flash"
+ },
+ "thinking": "low",
+ "prompt": {
+  "hash": "f6f2ba50f4",
+  "bytes": 33024,
+  "file": "out/gen/prompts/f6f2ba50f4.md"
+ },
+ "calls": [
+  {
+   "phase": "understand",
+   "model": "gemini-3.8-flash",
+   "usage": {
+    "prompt": 260,
+    "output": 93,
+    "thinking": 0,
+    "cached": 0
+   },
+   "ms": 2275
+  },
+  {
+   "phase": "build",
+   "model": "gemini-3.8-flash",
+   "usage": {
+    "prompt": 9907,
+    "output": 445,
+    "thinking": 0,
+    "cached": 0
+   },
+   "ms": 4283
+  }
+ ],
+ "tokens": {
+  "prompt": 10167,
+  "output": 538,
+  "thinking": 0
+ },
+ "usd": 0.0096,
+ "jpy": 1.49,
+ "seconds": 7,
+ "repairs": 0,
+ "ok": true,
+ "checks": [
+  {
+   "ok": true,
+   "errors": [],
+   "size": {
+    "raw": 1.4,
+    "gz": 0.8
+   }
+  }
+ ],
+ "size": {
+  "raw": 1.4,
+  "gz": 0.8
+ },
+ "result": {
+  "ok": true,
+  "app": {
+   "id": "household_stock",
+   "name": "日用品在庫",
+   "icon": "shippingbox",
+   "accent": "teal",
+   "about": "日用品の残数を記録し、買い足す時期を一覧で確認します"
+  },
+  "reason": null,
+  "detail": null
+ },
+ "yaml": "spec: dodai/1\nmeta:\n  id: household_stock\n  name: 日用品在庫\n  version: 1\n  icon: shippingbox\n  accent: teal\n  description: 日用品の残数を記録し、買い足す時期を一覧で確認します\n  entry: home\n\ndata:\n  tables:\n    items:\n      name: text\n      category: enum(cleaning|kitchen|bath|sanitary|other)\n      quantity: int =1\n      threshold: int =1\n      note: text?\n\nnodes:\n  stock:\n    type: recipe.crud_list\n    table: items\n    title: \"${name}\"\n    subtitle: \"残: ${quantity}個 (補充目安: ${threshold}個)\"\n    group_by: \"${quantity <= threshold ? '買い足し' : '在庫あり'}\"\n    order: quantity asc, created_at desc\n    fields:\n      - {bind: name, label: 品名}\n      - {bind: category, label: 分類, options: [{value: cleaning, label: 掃除}, {value: kitchen, label: 台所}, {value: bath, label: 風呂}, {value: sanitary, label: 衛生}, {value: other, label: ほか}]}\n      - {bind: quantity, label: 現在の個数（個）, kind: stepper, min: 0, max: 99, default: 1}\n      - {bind: threshold, label: 補充の目安（個）, kind: stepper, min: 1, max: 20, default: 1}\n      - {bind: note, label: 置き場所やメモ, kind: multiline, optional: true}\n    empty: 日用品がここに並びます\n\nscreens:\n  home:\n    type: tabs\n    tabs:\n      - {screen: stock.list, label: 在庫, icon: shippingbox}\n      - {screen: settings, label: 設定, icon: gearshape}\n",
+ "events": [
+  {
+   "t": 0,
+   "type": "stage",
+   "stage": 0,
+   "label": "理解"
+  },
+  {
+   "t": 2275,
+   "type": "plan",
+   "name": "日用品ストッ",
+   "summary": "日用品の残量を記録し、買い時を一覧で把握する"
+  },
+  {
+   "t": 2275,
+   "type": "questions",
+   "questions": [
+    {
+     "text": "残量の記録方法はどうしますか？",
+     "choices": [
+      "個数で数える",
+      "あり／少／なし"
+     ]
+    }
+   ]
+  },
+  {
+   "t": 2275,
+   "type": "answers",
+   "answers": [
+    "個数で数える"
+   ]
+  },
+  {
+   "t": 2275,
+   "type": "stage",
+   "stage": 1,
+   "label": "組み立て"
+  },
+  {
+   "t": 6560,
+   "type": "stage",
+   "stage": 2,
+   "label": "検査"
+  },
+  {
+   "t": 6970,
+   "type": "stage",
+   "stage": 3,
+   "label": "配置"
+  },
+  {
+   "t": 6970,
+   "type": "done",
+   "app": {
+    "id": "household_stock",
+    "name": "日用品在庫",
+    "icon": "shippingbox",
+    "accent": "teal",
+    "about": "日用品の残数を記録し、買い足す時期を一覧で確認します"
+   },
+   "yaml": "spec: dodai/1\nmeta:\n  id: household_stock\n  name: 日用品在庫\n  version: 1\n  icon: shippingbox\n  accent: teal\n  description: 日用品の残数を記録し、買い足す時期を一覧で確認します\n  entry: home\n\ndata:\n  tables:\n    items:\n      name: text\n      category: enum(cleaning|kitchen|bath|sanitary|other)\n      quantity: int =1\n      threshold: int =1\n      note: text?\n\nnodes:\n  stock:\n    type: recipe.crud_list\n    table: items\n    title: \"${name}\"\n    subtitle: \"残: ${quantity}個 (補充目安: ${threshold}個)\"\n    group_by: \"${quantity <= threshold ? '買い足し' : '在庫あり'}\"\n    order: quantity asc, created_at desc\n    fields:\n      - {bind: name, label: 品名}\n      - {bind: category, label: 分類, options: [{value: cleaning, label: 掃除}, {value: kitchen, label: 台所}, {value: bath, label: 風呂}, {value: sanitary, label: 衛生}, {value: other, label: ほか}]}\n      - {bind: quantity, label: 現在の個数（個）, kind: stepper, min: 0, max: 99, default: 1}\n      - {bind: threshold, label: 補充の目安（個）, kind: stepper, min: 1, max: 20, default: 1}\n      - {bind: note, label: 置き場所やメモ, kind: multiline, optional: true}\n    empty: 日用品がここに並びます\n\nscreens:\n  home:\n    type: tabs\n    tabs:\n      - {screen: stock.list, label: 在庫, icon: shippingbox}\n      - {screen: settings, label: 設定, icon: gearshape}\n"
+  }
+ ]
+}

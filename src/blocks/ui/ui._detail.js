@@ -4,6 +4,16 @@ import { h } from '../../ui/dom.js';
 import { list } from '../../ui/kit.js';
 import { tableCols, showValue, childSummary, estimateMinutes } from './_shared.js';
 
+/** fields の 1 つの値を人に見せる形に（選択肢は表示名、単位を付ける、日付は相対） */
+function fieldValue(c, table, f, v) {
+  const opt = Array.isArray(f.options) ? f.options.find((o) => (typeof o === 'object' ? String(o.value ?? o.label) : String(o)) === String(v)) : null;
+  if (opt && typeof opt === 'object') return String(opt.label ?? opt.value);
+  if (typeof v === 'boolean' || ((f.kind === 'toggle') && (v === 0 || v === 1))) return v ? 'はい' : 'いいえ';
+  const s = showValue(c.rt, table, f.bind, v);
+  const u = c.unit(f.bind);
+  return u && typeof v === 'number' ? `${s}${u}` : s;
+}
+
 const HIDE = new Set(['id', 'created_at', 'updated_at', 'deleted_at', 'spec', 'slug', 'name', 'title']);
 registerBlock('ui._detail', {
   render(item, c) {
@@ -15,7 +25,8 @@ registerBlock('ui._detail', {
       const title = String(c.val(item.title, { ...row, row }) ?? row.name ?? '');
       const sum = childSummary(rt, table, row);
       const sub = [sum?.count ? `${sum.count}種目` : null, sum ? `約${estimateMinutes(sum.kids)}分` : null].filter(Boolean).join('・');
-      const rows = Object.keys(tableCols(rt, table)).filter((k) => !HIDE.has(k) && row[k] != null).map((k) => ({ title: c.label(k), value: k === 'kind' ? (row[k] === 'hold' ? '保持' : '回数') : k === 'status' ? ({ active: '使用中', trial: '試用', retired: '休止' }[row[k]] || row[k]) : showValue(rt, table, k, row[k]) }));
+      const fl = Array.isArray(item.fields) ? item.fields.filter((f) => f?.bind && f.bind !== 'name' && f.bind !== 'title') : null;
+      const rows = fl ? fl.filter((f) => row[f.bind] != null && row[f.bind] !== '').map((f) => ({ title: c.label(f.bind), value: fieldValue(c, table, f, row[f.bind]) })) : Object.keys(tableCols(rt, table)).filter((k) => !HIDE.has(k) && row[k] != null).map((k) => ({ title: c.label(k), value: k === 'kind' ? (row[k] === 'hold' ? '保持' : '回数') : k === 'status' ? ({ active: '使用中', trial: '試用', retired: '休止' }[row[k]] || row[k]) : showValue(rt, table, k, row[k]) }));
       box.replaceChildren(h('div', { class: 'detail-head', style: { paddingTop: 'calc(var(--safe-top) + 56px)' } }, h('div', { class: 'dh-title' }, title), sub ? h('div', { class: 'dh-sub' }, sub) : null),
         rows.length ? list(rows) : '');
       // 始められる物なら主ボタン

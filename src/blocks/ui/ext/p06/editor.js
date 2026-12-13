@@ -4,7 +4,7 @@ import { claim } from '../../../ext/p06/claim.js';
 import { h, icon, pressable, rc, photoImg, sheet, fmtDur, ensureLock, attachmentsOf, T, A, J } from './common.js';
 import { button } from '../../../../ui/kit.js';
 import { showToast } from '../../../../ui/overlays.js';
-import { ensureDraft, finalize, getEntry, jDate, hm, dayKey, keyToMs, timeFields, WEATHER, MOODS, moodOf, nearbyPlaces, HOME, geocode, isEmptyEntry, extractTags } from '../../../ext/p06/journal.js';
+import { ensureDraft, finalize, getEntry, jDate, hm, dayKey, keyToMs, timeFields, WEATHER, MOODS, moodOf, nearbyPlaces, HOME, geocode, isEmptyEntry, extractTags, entryTitle, aiTitle, tagCandidates, placeWords } from '../../../ext/p06/journal.js';
 
 claim('ui.text_editor', {
   render(item, c) {
@@ -23,10 +23,21 @@ claim('ui.text_editor', {
     // この書く画面がまだ積まれているか（戻った後の出来事には反応しない）
     const alive = () => !box._mounted || rt.nav.stack.some((e) => e.screen === box._screen);
     const on = (evt, fn) => { const off = rt.on(evt, fn); offs.push(off); };
-    let st = { weather: null, place: null, banner: null };
+    let st = { weather: null, place: null, banner: null, sugOff: false };
+    if (isNew) {
+      const prev = rt.nav.stack[rt.nav.stack.length - 2]?.screen;
+      const link = c.scope.link || (prev === 'on_this_day' ? rt.nodes.get('on_this_day')?.out.rows?.[0]?.id : null);
+      const e = getEntry(rt, id);
+      if (link && getEntry(rt, link) && !(e.links || []).includes(link)) rt.db.update(T, id, { links: [...(e.links || []), link] });
+    }
 
     // ---- 本文 ----
     const ta = h('textarea', { class: 'p06-ed-text', placeholder: '今日のことを書く', 'aria-label': '本文', rows: 2 });
+    const ti = h('input', { class: 'p06-ed-title', 'aria-label': '見出し', placeholder: '見出し', enterkeyhint: 'next' });
+    let tiTmr = null;
+    ti.addEventListener('input', () => { clearTimeout(tiTmr); tiTmr = setTimeout(() => rt.db.update(T, id, { title: ti.value.trim() || null }), 600); });
+    ti.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); ta.focus(); } });
+    const drawTitle = () => { const e = getEntry(rt, id); if (document.activeElement !== ti) ti.value = e?.title || ''; ti.style.display = e?.title || document.activeElement === ti ? '' : 'none'; };
     let written = getEntry(rt, id)?.body ?? '';
     ta.value = written;
     const grow = () => { ta.style.height = 'auto'; ta.style.height = `${Math.max(140, ta.scrollHeight)}px`; };
@@ -39,6 +50,7 @@ claim('ui.text_editor', {
       written = ta.value;
       rt.db.update(T, id, { body: ta.value });
       saved.textContent = '保存済み';
+      drawSug();
     };
     ta.addEventListener('input', () => { grow(); clearTimeout(tmr); tmr = setTimeout(flush, 1000); drawTags(); saved.textContent = '保存中'; });
 
@@ -47,7 +59,33 @@ claim('ui.text_editor', {
     const chips = h('div', { class: 'p06-ed-chips' });
     const tags = h('div', { class: 'p06-ed-tags' });
     const media = h('div', { class: 'p06-ed-media' });
-    const drawTags = () => { const t = [...new Set(extractTags(ta.value))]; rc(tags, ...t.map((x) => h('span', { class: 'p06-tag' }, `#${x}`))); tags.style.display = t.length ? '' : 'none'; };
+    const drawTags = () => {
+      const fromBody = new Set(extractTags(ta.value)), e = getEntry(rt, id);
+      const t = [...new Set([...fromBody, ...(e?.tags || [])])];
+      // 本文の #タグ は本文を直して外す。候補から付けたタグは × で外せる
+      rc(tags, ...t.map((x) => fromBody.has(x) ? h('span', { class: 'p06-tag' }, `#${x}`)
+        : h('span', { class: 'p06-tag rm' }, `#${x}`, pressable(h('button', { class: 'p06-tag-x', 'aria-label': `タグ「${x}」を外す` }, icon('xmark')), () => { const e2 = getEntry(rt, id); rt.db.update(T, id, { tags: (e2.tags || []).filter((y) => y !== x) }); }))));
+      tags.style.display = t.length ? '' : 'none';
+    };
+    // 見出しとタグの候補（personas/06 E1・A13・S3-9）。手を止めた後に、本文の文と今までのタグからだけ作る。勝手には付けない
+    const sugBox = h('div', { class: 'p06-sug-w' });
+    const tagWords = () => [...new Set(rt.db.all(`SELECT tags FROM "${T}" WHERE deleted_at IS NULL AND status = 'saved' AND tags IS NOT NULL`).flatMap((r) => { try { return JSON.parse(r.tags) || []; } catch { return []; } }))];
+    const drawSug = () => {
+      const e = getEntry(rt, id);
+      if (!e || st.sugOff || rt.settings.ai_on_device === false || tmr) { if (!tmr) rc(sugBox); return; }
+      const title = !e.title && [...String(e.body || '').replace(/\s/g, '')].length >= 40 ? aiTitle(e.body, [...tagWords(), ...placeWords()]) : '';
+      const tg = tagCandidates(rt, e).filter((x) => !(st.sugNo || []).includes(x));
+      if (!title && !tg.length) { rc(sugBox); return; }
+      const rows = [];
+      if (title) rows.push(h('div', { class: 'p06-sug-r' }, h('span', { class: 'k' }, '見出し'), h('span', { class: 'v' }, title),
+        button({ label: '付ける', variant: 'secondary', size: 'small', onTap: () => { rt.db.update(T, id, { title }); } })));
+      if (tg.length) rows.push(h('div', { class: 'p06-sug-r' }, h('span', { class: 'k' }, 'タグ'), h('span', { class: 'v chips' }, tg.map((x) =>
+        pressable(h('button', { class: 'p06-chip add', 'aria-label': `タグ「${x}」を付ける` }, icon('plus'), h('span', {}, `#${x}`)), () => { const e2 = getEntry(rt, id); rt.db.update(T, id, { tags: [...new Set([...(e2.tags || []), x])] }); })))));
+      rc(sugBox, h('div', { class: 'p06-sug', role: 'group', 'aria-label': '見出しとタグの候補' },
+        h('div', { class: 'p06-sug-h' }, h('span', {}, '候補'), h('span', { class: 'p06-ai-src' }, icon('smartphone'), '端末内で推定'), h('span', { class: 'sp' }),
+          pressable(h('button', { class: 'p06-iconbtn sm', 'aria-label': '候補を閉じる' }, icon('xmark')), () => { st.sugOff = true; drawSug(); })),
+        ...rows));
+    };
     function drawHead() {
       const e = getEntry(rt, id); if (!e) return;
       const dateBtn = pressable(h('button', { class: 'p06-ed-date', 'aria-label': `日付と時刻、${jDate(e.occurred_at)} ${hm(e.occurred_at)}。変える` },
@@ -70,6 +108,13 @@ claim('ui.text_editor', {
       const ph = attachmentsOf(rt, id, 'photo'), au = attachmentsOf(rt, id, 'audio');
       const out = [];
       if (st.banner) out.push(st.banner);
+      for (const lid of getEntry(rt, id)?.links || []) {
+        const x = getEntry(rt, lid); if (!x) continue;
+        const y = new Date(rt.now()).getFullYear() - new Date(x.occurred_at).getFullYear();
+        out.push(h('div', { class: 'p06-ed-au p06-ed-link' }, h('span', { class: 'p06-ed-au-ic' }, icon('arrow.uturn.backward')),
+          h('span', { class: 'p06-ed-au-m' }, h('span', { class: 't' }, entryTitle(x) || '（本文なし）'), h('span', { class: 's' }, `${y > 0 ? `${y}年前・` : ''}${jDate(x.occurred_at, { year: y > 0 })}の記録の続き`)),
+          pressable(h('button', { class: 'p06-iconbtn sm', 'aria-label': 'つながりを外す' }, icon('xmark')), () => { const e2 = getEntry(rt, id); rt.db.update(T, id, { links: (e2.links || []).filter((z) => z !== lid) }); })));
+      }
       if (ph.length) {
         out.push(h('div', { class: 'p06-ed-strip', role: 'list', 'aria-label': `写真${ph.length}枚` }, ph.map((p, i) => {
           const cell = h('div', { class: 'p06-ed-ph', role: 'listitem' }, photoImg(p.file, { size: 200, alt: `写真${i + 1}` }),
@@ -144,7 +189,7 @@ claim('ui.text_editor', {
         const e = getEntry(rt, id);
         if (e && e.body !== written && e.body !== ta.value) { written = e.body; ta.value = e.body; grow(); drawTags(); }
         if (e && !tmr && !isEmptyEntry(rt, e)) saved.textContent = '保存済み';
-        drawHead();
+        drawHead(); drawTitle(); drawTags(); drawSug(); drawMedia();
       }
       if (ch.table === A) drawMedia();
     });
@@ -236,8 +281,8 @@ claim('ui.text_editor', {
       const sh = sheet(c, { title: '写真', content: h('div', { class: 'p06-pick' }, h('p', { class: 'p06-pick-note' }, '選んだ写真だけをこのアプリに渡します。'), h('div', { class: 'p06-pick-h' }, '最近の項目'), grid, addWrap), detent: 'high' });
     }
 
-    box.append(head, chips, ta, tags, media);
-    drawHead(); drawMedia(); drawTags();
+    box.append(head, chips, ti, ta, tags, sugBox, media);
+    drawHead(); drawMedia(); drawTags(); drawTitle(); drawSug();
     return box;
   },
 });

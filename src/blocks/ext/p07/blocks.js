@@ -7,7 +7,7 @@
 //   recipe.capture_ask    レンズの流れ（live → 止める → 結果 → 範囲の選び直し → 保存）
 //   recipe.teach          固定カメラで物を教える（声で名前 → 録画 → PC が足りない向きを頼む → 学習 → 配置）
 import { claim } from './claim.js';
-import { SCENES, linesOf, blocksOf, fitJa, overlap, sectorOf, SECTORS, HANDLE_SECTORS, QA } from './world.js';
+import { SCENES, linesOf, blocksOf, fitJa, overlap, sectorOf, SECTORS, HANDLE_SECTORS, QA, parseCode, CODE_KIND, answerFree } from './world.js';
 import { sampleStream } from '../../../sim/recording.js';
 
 const camClock = (api) => Math.max(0, api.now() - (api.runtime.cameraT0 ?? 0));
@@ -141,10 +141,12 @@ claim('proc.ask_ai', {
       actions: {
         run(scope) {
           const obj = scope.obj || 'page', q = String(scope.q || '');
-          const hit = (QA[obj] || []).find((x) => x.q === q);
-          const answer = hit?.a || 'この写真だけでは答えられません。もう少し近づけて写すか、別の角度から写してください。';
+          const ex = (QA[obj] || []).find((x) => x.q === q);
+          // 例の質問はその答え。文字・声で聞いた質問は、断る質問を見分けてから近い例を探す
+          const hit = ex || answerFree(obj, q);
+          const answer = hit.a;
           job = { at: api.now(), answer, q };
-          api.set('q', q); api.set('answer', ''); api.set('state', 'thinking'); api.set('refused', !!hit?.refuse);
+          api.set('q', q); api.set('answer', ''); api.set('state', 'thinking'); api.set('refused', !!hit.refuse);
           api.set('source', 'クラウドで推定（Claude）');
           api.signal('asked', { q });
         },
@@ -177,9 +179,25 @@ claim('recipe.capture_ask', {
     const liveScene = () => nodeOfType(rt, 'input.camera')?.out.frame?.scene || 'desk';
     let recogAt = null, captureId = null;
 
+    // 「違ってた」で直した名前（物ごとに最後の 1 件）。次に同じ物を映した時はこの名前で出す
+    const fixes = new Map();
+    const loadFixes = () => {
+      const t = api.get('save_to');
+      if (!t || !rt.db.has(t)) return;
+      fixes.clear();
+      for (const r of rt.db.all(`SELECT obj, fix FROM ${t} WHERE verdict = 'wrong' AND fix IS NOT NULL AND obj IS NOT NULL ORDER BY created_at`, [], t)) fixes.set(r.obj, r.fix);
+    };
+    try { loadFixes(); } catch { /* 古い表（verdict の無い定義）では直した名前を使わない */ }
+    const withFix = (x) => {
+      const f = fixes.get(x.id);
+      if (!f || x.kind === 'code') return x;
+      return { ...x, label: f, conf: Math.max(x.conf, 0.9), fixed: { from: x.label }, cands: [[x.label, x.conf], ...(x.cands || []).filter(([n]) => n !== f)],
+        text: `前に「${x.label}」から「${f}」に直した物と似ています。${x.text}` };
+    };
+    o.fixes = fixes;
     const objectsOf = (scene) => {
       const own = mine()?.out.objects || [];
-      return (SCENES[scene]?.objects || []).map((x) => (x.teachable && own.length ? { ...x, own: true, label: own[0].label, conf: own[0].conf, base: x.label, cands: [[x.label, 0.9]], text: `${new Date(rt.now()).getMonth() + 1}月${new Date(rt.now()).getDate()}日に教えた物です。${x.text}` } : x));
+      return (SCENES[scene]?.objects || []).map((x) => (x.teachable && own.length ? { ...x, own: true, label: own[0].label, conf: own[0].conf, base: x.label, cands: [[x.label, 0.9]], text: `${new Date(rt.now()).getMonth() + 1}月${new Date(rt.now()).getDate()}日に教えた物です。${x.text}` } : withFix(x)));
     };
     const resultFor = (obj) => {
       if (!obj) return { kind: 'none', title: 'この範囲には何も見つかりません', conf: 0, text: '範囲を広げるか、物に近づいて撮り直してください。', cands: [] };
@@ -187,6 +205,8 @@ claim('recipe.capture_ask', {
         kind: obj.kind === 'code' ? 'code' : 'object', id: obj.id, title: obj.label, conf: obj.conf, text: obj.text, cat: obj.cat, own: !!obj.own,
         cands: (obj.cands || []).map(([title, conf]) => ({ title, conf })), web: obj.web, box: obj.box,
         product: obj.kind === 'code' ? SCENES[o.scene]?.code?.product : null, teachable: !!obj.teachable && !obj.own,
+        code: obj.kind === 'code' ? parseCode(SCENES[o.scene]?.code?.value || obj.label, SCENES[o.scene]?.code?.sym) : null,
+        fixed: obj.fixed || null,
       };
     };
     const record = () => {
@@ -194,8 +214,9 @@ claim('recipe.capture_ask', {
       const table = api.get('save_to');
       if (!table || !rt.db.has(table) || !r) return;
       const title = o.mode === 'look' ? r.title : o.mode === 'text' ? (linesOf(o.scene)[0]?.text || '文字') : (blocksOf(o.scene)[0]?.ja || '訳');
-      const detail = o.mode === 'look' ? (r.kind === 'code' ? `JAN ${r.title}` : r.cat || '') : o.mode === 'text' ? `${linesOf(o.scene).length}行の文字` : `英語から日本語・${blocksOf(o.scene).length}か所`;
-      const row = rt.db.insert(table, { mode: o.mode, title: r.kind === 'code' ? (r.product || r.title) : title, detail, conf: r.conf ?? 1, scene: o.scene, region: o.region, obj: r.id || null, pinned: false });
+      const cd = r.code;
+      const detail = o.mode === 'look' ? (r.kind === 'code' ? (cd?.kind === 'product' ? `JAN ${r.title}` : `QRコード・${CODE_KIND[cd?.kind] || '文字'}`) : r.cat || '') : o.mode === 'text' ? `${linesOf(o.scene).length}行の文字` : `英語から日本語・${blocksOf(o.scene).length}か所`;
+      const row = rt.db.insert(table, { mode: o.mode, title: r.kind === 'code' ? (r.product || (cd && cd.kind !== 'product' ? cd.head + cd.rest : r.title)) : title, detail, conf: r.conf ?? 1, scene: o.scene, region: o.region, obj: r.id || null, pinned: false });
       captureId = row.id;
       o.history_n++;
     };
@@ -240,7 +261,20 @@ claim('recipe.capture_ask', {
       pick(scope) { if (o.state === 'live' || o.mode !== 'look') { if (o.mode !== 'look') o.mode = 'look'; freeze({ select: scope.id }); } else { o.selected = scope.id; const x = objectsOf(o.scene).find((y) => y.id === scope.id); if (x) o.region = pad(x.box, 0.012); recognize(260); } },
       photo(scope) { freeze({ scene: scope.scene }); },
       region(scope) { if (o.state !== 'frozen') return; o.region = scope.box; o.selected = null; recognize(380); api.signal('region', scope.box); },
-      candidate(scope) { if (!o.result) return; const c = o.result.cands.find((x) => x.title === scope.title); if (!c) return; const prev = { title: o.result.title, conf: o.result.conf }; o.result = { ...o.result, title: c.title, conf: c.conf, cands: [prev, ...o.result.cands.filter((x) => x !== c)], picked: true, text: '' }; },
+      candidate(scope) { if (!o.result) return; const c = o.result.cands.find((x) => x.title === scope.title); if (!c) return; const prev = { title: o.result.title, conf: o.result.conf }; o.result = { ...o.result, title: c.title, conf: c.conf, cands: [prev, ...o.result.cands.filter((x) => x !== c)], picked: true, text: '' }; actions.feedback({ verdict: 'wrong', fix: c.title, guess: prev.title }); },
+      // 合ってた／違ってた（＋正しい名前）。履歴の行に残し、違ってた物は次から直した名前で出す
+      feedback(scope) {
+        const r = o.result; if (!r || r.kind !== 'object' || r.own) return;
+        const verdict = scope.verdict === 'wrong' ? 'wrong' : 'right';
+        const fix = verdict === 'wrong' ? String(scope.fix || '').trim() || null : null;
+        const guess = scope.guess || r.title;
+        if (verdict === 'wrong' && fix && fix !== r.title) o.result = { ...r, title: fix, conf: 1, cands: [{ title: guess, conf: r.conf }, ...r.cands.filter((x) => x.title !== fix && x.title !== guess)], picked: true, text: '' };
+        o.result = { ...o.result, verdict, guess: verdict === 'wrong' ? guess : null };
+        const table = api.get('save_to');
+        if (captureId && rt.db.has(table)) rt.db.update(table, captureId, verdict === 'wrong' && fix ? { verdict, fix, title: fix } : { verdict });
+        if (verdict === 'wrong' && fix && r.id) fixes.set(r.id, fix);
+        api.signal('feedback', { verdict, fix });
+      },
       lines(scope) { o.lines_sel = scope.sel || []; },
       save() {
         const table = api.get('save_to');
@@ -258,7 +292,7 @@ claim('recipe.capture_ask', {
         if (o.state === 'live') o.scene = liveScene();
         o.live_scene = liveScene();
         const own = mine()?.out.objects || [];
-        o.objects = (det()?.out.objects || []).map((x) => (x.teachable && own.length ? { ...x, own: true, label: own[0].label, conf: own[0].conf } : x));
+        o.objects = (det()?.out.objects || []).map((x) => (x.teachable && own.length ? { ...x, own: true, label: own[0].label, conf: own[0].conf } : withFix(x)));
       },
     };
   },
@@ -279,6 +313,8 @@ claim('recipe.teach', {
     const useRe = new RegExp(labels.deploy || '使ってみる|使う');
     const go = (s) => { o.state = s; o.phase_t = api.now(); api.signal(s); };
     const heard = (text) => {
+      // レンズの「声で質問」が聞いている間の声は、教える流れの言葉にしない
+      if (rt._p07Asking) return;
       text = String(text || '');
       if (['idle', 'report', 'deployed'].includes(o.state) && nameRe.test(text) && !useRe.test(text)) {
         const m = nameRe.exec(text);

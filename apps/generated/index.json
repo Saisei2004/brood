@@ -1,0 +1,15 @@
+{
+ "about": "「作る」で作った小アプリ。PC の生成（serve.mjs の POST /api/make）が書く。definition はモックの根からの道",
+ "apps": [
+  {
+   "id": "plant_water",
+   "definition": "/apps/generated/plant_water.yaml",
+   "status": "ready",
+   "name": "水やり日和",
+   "icon": "leaf",
+   "accent": "green",
+   "about": "複数の植物の水やりを記録し、次の水やり日を知らせます",
+   "made_at": "2026-12-13T16:38:43.445Z"
+  }
+ ]
+}

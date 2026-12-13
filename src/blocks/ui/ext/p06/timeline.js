@@ -1,10 +1,10 @@
 // p06 ひび帳: 振り返り（T12）。カレンダー（週の帯⇔月）・時刻順の記録・1 年前の今日・今週のまとめへの入口・記録を読む画面。
 import { claim } from '../../../ext/p06/claim.js';
 import { h, icon, pressable, rc, photoImg, metaLine, menuAt, deleteEntry, toggleStar, ensureLock, renderBody, firstPhoto, attachmentsOf, T, A, J } from './common.js';
-import { section, emptyState, button } from '../../../../ui/kit.js';
+import { section, emptyState, button, segment } from '../../../../ui/kit.js';
 import { openDialog } from '../../../../ui/overlays.js';
 import { runQuery, queryTable } from '../../_shared.js';
-import { dayKey, keyToMs, jDate, dayLabel, hm, entryTitle, entryExcerpt, getEntry, WEATHER, moodOf } from '../../../ext/p06/journal.js';
+import { dayKey, keyToMs, jDate, dayLabel, hm, entryTitle, entryExcerpt, getEntry, WEATHER, moodOf, stats } from '../../../ext/p06/journal.js';
 
 const W = '月火水木金土日'; // 週は月曜から（今日が日曜でも、その週の記録が帯に並ぶ）
 const dow = (d) => (d.getDay() + 6) % 7;
@@ -223,6 +223,7 @@ claim('ui.card', {
   render(item, c) {
     ensureLock(c);
     if (item.kind === 'ai') return aiCard(item, c);
+    if (item.kind === 'numbers') return statsView(item, c);
     if (item.kind === 'header' && item.source) return reader(item, c);
     const box = h('div');
     const draw = () => rc(box, teaser(item, c) || '');
@@ -253,6 +254,11 @@ function teaserRow(item, c) {
     lead = ph ? photoImg(ph.file, { size: 120, cls: 'p06-tz-img', alt: '' }) : h('span', { class: 'p06-tz-ic' }, icon('calendar'));
     const y = new Date(rt.now()).getFullYear() - new Date(e.occurred_at).getFullYear();
     sub = `${y}年前「${entryTitle(e).slice(0, 18)}」${rows.length > 1 ? `ほか${rows.length - 1}件` : ''}`;
+  } else if (/stats/.test(tap)) {
+    const y = new Date(rt.now()).getFullYear(), st = stats(rt, { year: y });
+    if (st.days < 3) return null;
+    lead = h('span', { class: 'p06-tz-ic' }, icon('calendar-days'));
+    sub = `${y}年は${st.days}日${st.places[0] ? `・よく行った場所 ${st.places[0].name}` : ''}`;
   } else {
     const from = dayKey(rt.now() - 6 * 86400000);
     const n = rt.db.all(`SELECT COUNT(*) AS n FROM "${T}" WHERE deleted_at IS NULL AND status = 'saved' AND local_date >= ?`, [from])[0].n;
@@ -287,7 +293,8 @@ function reader(item, c) {
         e.sample ? h('div', { class: 'p06-r-sample' }, '見本の記録です') : null),
       e.title ? h('h1', { class: 'p06-r-title' }, e.title) : null,
       h('div', { class: 'p06-r-body' }, renderBody(e.body)),
-      (e.tags || []).length ? h('div', { class: 'p06-r-tags' }, e.tags.map((t) => h('span', { class: 'p06-tag' }, `#${t}`))) : null);
+      (e.tags || []).length ? h('div', { class: 'p06-r-tags' }, e.tags.map((t) => h('span', { class: 'p06-tag' }, `#${t}`))) : null,
+      links(c, e));
   };
   draw();
   c.onData(draw);
@@ -296,9 +303,28 @@ function reader(item, c) {
 /** 記録を読む画面の最後に置く操作（星・削除）。写真・声・要約の後に来るよう、要約のカードの後ろに付ける */
 function entryActions(c, e) {
   if (!e || e.deleted_at) return null;
+  const past = e.status === 'saved' && e.local_date < dayKey(c.rt.now());
   return section(h('div', { class: 'inset' },
+    past ? rowBtn('square.and.pencil', 'この記録に続けて今日書く', () => c.exec('go:editor', { link: e.id })) : null,
     rowBtn('star', e.starred ? '星を外す' : '星を付ける', () => toggleStar(c, e), e.starred ? 'on' : ''),
     rowBtn('trash', 'この記録を削除', () => deleteEntry(c, e.id, { after: () => c.exec('back') }), 'danger')), { cls: 'p06-r-acts' });
+}
+/** つながり（personas/06 S6-3）: この記録が続きを書いた元の記録と、この記録の続きとして書いた記録 */
+function links(c, e) {
+  const rt = c.rt, nowY = new Date(rt.now()).getFullYear();
+  const to = (e.links || []).map((id) => getEntry(rt, id)).filter((x) => x && !x.deleted_at);
+  const from = rt.db.all(`SELECT * FROM "${T}" WHERE deleted_at IS NULL AND status = 'saved' AND links LIKE ?`, [`%"${e.id}"%`], T);
+  if (!to.length && !from.length) return null;
+  const row = (x, kind) => {
+    const y = new Date(x.occurred_at).getFullYear();
+    const when = jDate(x.occurred_at, { year: y !== nowY });
+    return pressable(h('button', { class: 'row p06-link-row', role: 'listitem', 'aria-label': `${kind}、${when}、${entryTitle(x)}` },
+      h('span', { class: 'lead sym' }, icon(kind === '続きを書いた元の記録' ? 'arrow.uturn.backward' : 'arrow-right')),
+      h('span', { class: 'main' }, h('span', { class: 'title' }, entryTitle(x) || '（本文なし）'), h('span', { class: 'subtitle' }, `${kind === '続きを書いた元の記録' ? '元の記録' : '続き'}・${when}`)),
+      h('span', { class: 'chev' }, icon('chevron.right'))), () => c.exec('go:entry', { row: x }));
+  };
+  return h('section', { class: 'section p06-r-links' }, h('h2', { class: 'section-h' }, 'つながり'),
+    h('div', { class: 'inset', role: 'list' }, ...to.map((x) => row(x, '続きを書いた元の記録')), ...from.map((x) => row(x, 'この記録の続き'))));
 }
 function rowBtn(ic, label, onTap, cls = '') { return pressable(h('button', { class: `row action p06-rowbtn ${cls}` }, h('span', { class: 'lead sym' }, icon(ic)), h('span', { class: 'main' }, h('span', { class: 'title' }, label))), onTap); }
 
@@ -382,4 +408,32 @@ function weekly(c, node, item) {
     h('div', { class: 'p06-wk-head' }, h('div', { class: 'p06-wk-range' }, `${jDate(keyToMs(r.from) + 86400000, { week: false })}〜${jDate(keyToMs(r.to), { week: false })}`), h('div', { class: 'p06-wk-sub' }, `${r.count}件の記録から${lines.length}行`)),
     section(list, { footer: '端末内で推定。行を押すと元の記録を開きます。事実と違う行は長押しで外せます。' }),
   ];
+}
+
+// ---------- 記録の数字（personas/06 C7・S6-9）。記録した日・続けた日・文字数・よく行った場所・よく付けたタグ。気分は数えない ----------
+function statsView(item, c) {
+  const rt = c.rt, s = J(rt);
+  const box = h('div', { class: 'p06-stats' });
+  const draw = () => {
+    const nowY = new Date(rt.now()).getFullYear();
+    const per = s.statsPer || 'year';
+    const st = stats(rt, { year: per === 'year' ? nowY : null });
+    const seg = h('div', { class: 'p06-stats-seg' }, segment([`${nowY}年`, 'すべて'], { value: per === 'year' ? 0 : 1, a11y: '期間', onChange: (_, i) => { s.statsPer = i ? 'all' : 'year'; bump(rt); } }));
+    if (!st.entries) { rc(box, seg, emptyState({ iconName: 'calendar', title: '数字がここに並びます', body: '記録を書くと、書いた日や場所を数えます' })); return; }
+    const big = (n, unit, label) => h('div', { class: 'p06-big' }, h('div', { class: 'v' }, h('span', { class: 'num' }, n.toLocaleString('ja-JP')), h('span', { class: 'u' }, unit)), h('div', { class: 'l' }, label));
+    const rank = (list, ic, onTap) => h('div', { class: 'inset', role: 'list' }, list.map((x, i) => {
+      const r = h('div', { class: 'row', role: 'listitem' }, h('span', { class: 'p06-rank num' }, String(i + 1)), h('span', { class: 'main' }, h('span', { class: 'title' }, ic === 'tag' ? `#${x.name}` : x.name)), h('span', { class: 'value num' }, `${x.n}件`));
+      return r;
+    }));
+    rc(box, seg,
+      h('section', { class: 'section' }, h('div', { class: 'p06-bigs' },
+        big(st.days, '日', '記録した日'), big(st.best, '日', 'いちばん長く続けた日数'), big(st.entries, '件', '記録'), big(st.chars, '字', '書いた文字'))),
+      h('p', { class: 'section-f p06-stats-f' }, `写真${st.photos}枚・声${st.audio}件${st.first ? `。最初の記録は${jDate(keyToMs(st.first), { year: true, week: false })}` : ''}`),
+      st.places.length ? section(rank(st.places, 'mappin'), { header: 'よく行った場所' }) : null,
+      st.tags.length ? section(rank(st.tags, 'tag'), { header: 'よく付けたタグ' }) : null,
+      h('p', { class: 'section-f' }, `${st.samples ? `見本の記録${st.samples}件を含みます。` : ''}気分は数えず、点数にもしません。`));
+  };
+  draw();
+  redrawOn(c, draw);
+  return box;
 }

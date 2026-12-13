@@ -5,7 +5,7 @@ import { progressRing } from '../../ui/kit.js';
 
 registerBlock('ui.timer', {
   render(item, c) {
-    const num = h('div', { class: 'bt-num num' }), lab = h('div', { class: 'bt-label' }, item.mode === 'stopwatch' ? '経過' : '休憩');
+    const num = h('div', { class: 'bt-num num' }), lab = h('div', { class: 'bt-label' }, item.title ? String(c.val(item.title)) : item.mode === 'stopwatch' ? '経過' : [...c.rt.nodes.values()].some((n) => n.cfg.type === 'recipe.set_progress') ? '休憩' : '残り');
     const ring = progressRing({ value: 1, size: 248, stroke: 14, label: '残り時間' });
     const nextEl = h('div', { class: 'next-up' });
     const el = h('div', { class: 'timer-block', role: 'timer' }, h('div', { class: 'big-timer' }, ring, h('div', { class: 'bt-text' }, h('div', {}, num, lab))), nextEl);

@@ -5,13 +5,16 @@ import { registerBlock } from '../../../../core/registry.js';
 import { h, pressable } from '../../../../ui/dom.js';
 import { button, segment, toggle, emptyState, section, chips } from '../../../../ui/kit.js';
 import { openSheet, openDialog, showToast } from '../../../../ui/overlays.js';
+import { navbar } from '../../../../app/templates.js';
 import { getPhoto, LIBRARY, onPhotosReady } from '../../../../render/ext/p05.js';
 import {
   ADJUST_KEYS, ADJUST_LABEL, FILTERS, ASPECTS, PROMPT_SUGGESTIONS, CONFIDENCE_LABEL, STRENGTHS,
   EXPORT_FORMATS, EXPORT_SIZES, estimateSize, stepName, compose, REGION_LABEL, planFromText,
+  CURVE_LINE, CURVE_POINT_LABEL, curveFn, isLinearCurve, TEXT_FONTS, TEXT_COLORS, TEXT_STYLES,
 } from '../../../ext/p05/recipe.js';
 import { createRenderer } from './gl.js';
-import { pi, piButton, renderThumb, dial, fmtSigned, fmtDeg } from './common.js';
+import { pi, piButton, renderThumb, dial, fmtSigned, fmtDeg, textStyle } from './common.js';
+import { openJournal } from './journal.js';
 
 const TOOL_DEFS = [
   { key: 'auto', label: '自動', icon: 'auto', needs: 'adjust' },
@@ -21,8 +24,14 @@ const TOOL_DEFS = [
   { key: 'subject', label: '人物', icon: 'subject', needs: 'subject' },
   { key: 'erase', label: '消去', icon: 'erase', needs: 'erase' },
   { key: 'local', label: '範囲', icon: 'brush', needs: 'mask' },
+  { key: 'text', label: '文字', icon: 'text', needs: 'text' },
   { key: 'words', label: '言葉で', icon: 'words', needs: null },
 ];
+// 履歴の手順を押した時に開く道具
+const KIND_TOOL = { auto: 'auto', adjust: 'adjust', curve: 'adjust', filter: 'filter', geom: 'crop', subject: 'subject', erase: 'erase', local: 'local', text: 'text' };
+// 値を直せる手順（自動補正・消去は外す／消すだけ）
+const EDITABLE = new Set(['adjust', 'curve', 'filter', 'geom', 'subject', 'local', 'text']);
+const TEXT_KEYS = [{ key: 'font', label: '書体' }, { key: 'color', label: '色' }, { key: 'style', label: '見せ方' }, { key: 'size', label: '大きさ' }];
 const LOCAL_REGIONS = [{ key: 'sky', label: '空', icon: 'sky' }, { key: 'subject', label: '人物', icon: 'subject' }, { key: 'background', label: '背景', icon: 'mountain' }, { key: 'radial', label: '円で囲む', icon: 'radial' }, { key: 'brush', label: '指で塗る', icon: 'brush' }];
 let hintShown = false; // 「長押しで元の写真」の案内は起動ごとに 1 回
 const LOCAL_KEYS = ['exposure', 'warmth', 'saturation', 'contrast'];
@@ -80,7 +89,12 @@ class Editor {
     this.disposeGL();
     const rows = this.rt.db?.has('projects') ? this.rt.db.all('SELECT * FROM "projects" WHERE active > 0 ORDER BY edited_at DESC', [], 'projects') : [];
     const scroll = h('div', { class: 'scroll p05-home' });
-    scroll.append(h('h1', { class: 'large-title' }, this.rt.def.meta?.name || '写真'));
+    const name = this.rt.def.meta?.name || '写真';
+    const rec = h('button', { class: 'nav-btn text glass p05-rec-btn', type: 'button' }, '記録');
+    pressable(rec, () => openJournal(this));
+    const bar = navbar(this.c.view, { title: name, right: [rec] });
+    scroll.addEventListener('scroll', () => bar.classList.toggle('scrolled', scroll.scrollTop > 40), { passive: true });
+    scroll.append(h('h1', { class: 'large-title' }, name));
     if (rows.length) {
       const strip = h('div', { class: 'p05-strip', role: 'list' });
       for (const r of rows) {
@@ -98,7 +112,7 @@ class Editor {
       scroll.append(emptyState({ iconName: 'photo.on.rectangle', title: '編集の続きがここに並びます', body: '写真を選んで直すと、手順ごと残ります。元の写真は変わりません。' }));
     }
     const bb = h('div', { class: 'bottom-bar' }, button({ label: '写真を選ぶ', variant: 'primary', block: true, onTap: () => this.openPicker() }));
-    this.root.replaceChildren(h('div', { class: 'screen grouped has-bottom p05-home-screen' }, scroll, bb));
+    this.root.replaceChildren(h('div', { class: 'screen grouped has-bottom p05-home-screen' }, scroll, bar, bb));
   }
 
   openPicker() {
@@ -126,7 +140,10 @@ class Editor {
     this.overlayLayer = h('div', { class: 'p05-over' });
     this.pill = h('div', { class: 'p05-pill', 'aria-live': 'polite' });
     this.floatTR = h('div', { class: 'p05-float' });
-    this.frameEl = h('div', { class: 'p05-frame' }, this.canvas, this.overlayLayer, this.floatTR);
+    this.textLayer = h('div', { class: 'p05-texts' });
+    this.curveLayer = h('div', { class: 'p05-curve', 'aria-hidden': 'true' });
+    this.histEl = h('div', { class: 'p05-histo', 'aria-hidden': 'true' }, h('canvas', { width: 224, height: 72 }), h('span', { class: 'p05-histo-w num' }));
+    this.frameEl = h('div', { class: 'p05-frame' }, this.canvas, this.overlayLayer, this.textLayer, this.curveLayer, this.histEl, this.floatTR);
     this.under = h('div', { class: 'p05-under' });
     this.stage = h('div', { class: 'p05-stage' }, h('div', { class: 'p05-photo-area' }, this.frameEl, this.pill), this.under);
     this.root.replaceChildren(this.stage);
@@ -134,6 +151,8 @@ class Editor {
     try { this.gl = createRenderer(this.canvas); } catch (e) { this.rt.warnOnce(`p05 GL: ${e.message}`); this.gl = null; }
     if (this.gl) this.gl.setPhoto(this.photo);
     this.bindCanvas();
+    this.bindTexts();
+    this.bindCurve();
     this.buildTop();
     this.buildTools();
     this.panelKey = null;
@@ -207,6 +226,7 @@ class Editor {
     this.u.tool = key;
     for (const [k, b] of Object.entries(this.toolBtns)) b.setAttribute('aria-selected', String(k === key));
     if (key !== 'words' && this.P.state.plan) this.P.reject();
+    if (this.P.editing()) this.P.endEdit();
     this.flashRegion = null;
     this.showMask = key === 'local';
     this.haptic();
@@ -217,14 +237,16 @@ class Editor {
   // ---- 操作パネル ----
   refreshPanel(force = false) {
     const S = this.P.state;
-    const key = [this.u.tool, this.u.key, this.u.region, this.u.localKey, S.steps.length, S.plan ? (S.plan.ok ? `ok:${S.plan.text}` : `ng:${S.plan.reason}`) : '', this.listening ? 'L' : '',
+    const ed = this.P.editing();
+    const key = [this.u.tool, this.u.key, this.u.region, this.u.localKey, this.u.textKey, ed ? `${ed.id}` : '', S.steps.length, S.plan ? (S.plan.ok ? `ok:${S.plan.text}` : `ng:${S.plan.reason}`) : '', this.listening ? 'L' : '',
       this.u.tool === 'auto' || this.u.tool === 'subject' || this.u.tool === 'erase' || this.u.tool === 'crop' ? S.steps.map((s) => `${s.kind}${s.on === false ? 0 : 1}`).join() : ''].join('|');
     if (!force && key === this.panelKey) { this.syncPanelValues?.(); return; }
     this.panelKey = key;
     this.syncPanelValues = null;
     const host = this.slots?.panel || this.root;
     const body = h('div', { class: `p05-panel p05-panel-${this.u.tool}` });
-    const fn = { auto: this.panelAuto, adjust: this.panelAdjust, filter: this.panelFilter, crop: this.panelCrop, subject: this.panelSubject, erase: this.panelErase, local: this.panelLocal, words: this.panelWords }[this.u.tool];
+    const fn = { auto: this.panelAuto, adjust: this.panelAdjust, filter: this.panelFilter, crop: this.panelCrop, subject: this.panelSubject, erase: this.panelErase, local: this.panelLocal, text: this.panelText, words: this.panelWords }[this.u.tool];
+    if (ed && KIND_TOOL[ed.kind] === this.u.tool && ed.kind !== 'text') body.append(this.editHead(ed));
     fn.call(this, body);
     host.replaceChildren(body);
   }
@@ -246,21 +268,44 @@ class Editor {
     }
   }
 
+  /** 途中の手順を直している時の見出し（手順の番号と名前・終える） */
+  editHead(ed) {
+    const done = piButton('check', { a11y: '直し終える', cls: 'p05-edit-done', onTap: () => { this.P.endEdit(); this.haptic(); } });
+    // 値は下の目盛りに出るので、見出しは手順の種類だけ（動かしても古い値が残らない）
+    const what = { adjust: ADJUST_LABEL[ed.key], curve: 'トーンカーブ', filter: 'フィルター', geom: '切り抜き', subject: '人物の背景', local: `${REGION_LABEL[ed.region] || '範囲'}の補正` }[ed.kind] || stepName(ed);
+    return h('div', { class: 'p05-edit-head' }, h('span', { class: 'p05-edit-t' }, h('b', { class: 'num' }, `手順${ed.index + 1}`), `「${what}」を直しています`), done);
+  }
+
   panelAdjust(body) {
+    const ed = this.P.editing();
+    const editAdj = ed?.kind === 'adjust' ? ed : null;
+    if (ed?.kind === 'curve') this.u.key = 'curve';
+    if (editAdj) this.u.key = editAdj.key;
     const keys = ADJUST_KEYS;
     const chipRow = h('div', { class: 'p05-chiprow', role: 'tablist', 'aria-label': '調整する値' });
     const chipEls = {};
-    for (const a of keys) {
-      const v = this.P.sliderValue(a.key);
-      const ch = h('button', { class: `chip p05-adj ${this.u.key === a.key ? 'on' : ''}`, role: 'tab', type: 'button', 'aria-selected': String(this.u.key === a.key) }, a.label, h('span', { class: 'num p05-badge' }, v ? fmtSigned(v) : ''));
+    const curveOn = !!this.P.composed().curve;
+    for (const a of [...keys, { key: 'curve', label: 'カーブ' }]) {
+      const v = a.key === 'curve' ? 0 : this.P.sliderValue(a.key);
+      const badge = a.key === 'curve' ? (curveOn ? '使用中' : '') : v ? fmtSigned(v) : '';
+      const ch = h('button', { class: `chip p05-adj ${this.u.key === a.key ? 'on' : ''}`, role: 'tab', type: 'button', 'aria-selected': String(this.u.key === a.key), 'data-key': a.key }, a.label, h('span', { class: 'num p05-badge' }, badge));
       let last = 0;
       pressable(ch, () => {
         const now = performance.now();
-        if (this.u.key === a.key && now - last < 380) { this.P.setDraft({ kind: 'adjust', key: a.key, value: 0 }); this.P.commitDraft(); this.haptic(); }
+        if (a.key !== 'curve' && this.u.key === a.key && now - last < 380) { this.P.setDraft({ kind: 'adjust', key: a.key, value: 0 }); this.P.commitDraft(); this.haptic(); }
         last = now;
-        if (this.u.key !== a.key) { this.u.key = a.key; this.refreshPanel(true); }
+        if (this.u.key !== a.key) { this.u.key = a.key; this.dirty = true; this.refreshPanel(true); }
       });
       chipEls[a.key] = ch; chipRow.append(ch);
+    }
+    // 途中の手順を直している間は、その値だけ（項目の列は出さない）
+    if (!ed) body.append(chipRow);
+    if (this.u.key === 'curve') {
+      const reset = button({ label: '直線に戻す', variant: 'tertiary', onTap: () => { this.P.setDraft({ kind: 'curve', points: CURVE_LINE }); this.P.commitDraft(); this.haptic(); this.dirty = true; } });
+      body.append(h('div', { class: 'p05-curve-note' }, h('span', {}, '写真の上の点を上下に動かします'), reset));
+      this.syncPanelValues = () => { for (const a of keys) { const v = this.P.sliderValue(a.key); chipEls[a.key].querySelector('.p05-badge').textContent = v ? fmtSigned(v) : ''; } };
+      requestAnimationFrame(() => chipEls.curve?.scrollIntoView?.({ inline: 'center', block: 'nearest' }));
+      return;
     }
     const d = dial({
       min: -100, max: 100, step: 1, value: this.P.sliderValue(this.u.key), format: fmtSigned, a11y: ADJUST_LABEL[this.u.key],
@@ -268,7 +313,7 @@ class Editor {
       onCommit: () => { this.P.commitDraft(); this.haptic(); },
       onZero: () => this.haptic('tick'),
     });
-    body.append(chipRow, d);
+    body.append(d);
     this.syncPanelValues = () => {
       for (const a of keys) { const v = this.P.sliderValue(a.key); chipEls[a.key].querySelector('.p05-badge').textContent = v ? fmtSigned(v) : ''; }
       if (!d.classList.contains('active')) d.set(this.P.sliderValue(this.u.key));
@@ -279,10 +324,12 @@ class Editor {
   panelFilter(body) {
     const S = this.P.state;
     const st = this.P.composed();
+    const ed = this.P.editing();
+    if (ed?.kind === 'filter') st.filter = { name: ed.name, amount: ed.amount ?? 1, ...(S.draft?.kind === 'filter' ? { name: S.draft.name, amount: S.draft.amount } : {}) };
     const cur = st.filter.name;
     const strip = h('div', { class: 'p05-fstrip', role: 'list' });
     // 縮小は今の手順（フィルタ以外）を効かせて描く
-    const base = compose(S.steps.filter((s) => s.kind !== 'filter'));
+    const base = compose(S.steps.filter((s) => s.kind !== 'filter' && s.kind !== 'text'));
     for (const f of FILTERS) {
       const cv = renderThumb(S.project.photo, { ...base, filter: { name: f.name, amount: 1 } }, { long: 132, square: true });
       const b = h('button', { class: `p05-fcell ${cur === f.name ? 'on' : ''}`, role: 'listitem', type: 'button', 'aria-pressed': String(cur === f.name), 'data-filter': f.name }, h('span', { class: 'p05-fimg' }, cv), h('span', { class: 'p05-flabel' }, f.label));
@@ -301,7 +348,8 @@ class Editor {
   }
 
   panelCrop(body) {
-    const st = this.P.composed().geom, m = this.P.meta();
+    const ed = this.P.editing();
+    const st = ed?.kind === 'geom' ? { aspect: ed.aspect || 'free', straighten: ed.straighten || 0, quarter: ed.quarter || 0, flip: !!ed.flip } : this.P.composed().geom, m = this.P.meta();
     const setGeom = (patch, commit = true) => { this.P.setDraft({ kind: 'geom', ...st, ...patch }); if (commit) { this.P.commitDraft(); this.haptic(); } };
     const asp = h('div', { class: 'p05-chiprow' });
     for (const a of ASPECTS) {
@@ -321,7 +369,7 @@ class Editor {
       acts.append(sug);
     }
     body.append(asp, d, acts);
-    this.syncPanelValues = () => { if (!d.classList.contains('active')) d.set(this.P.composed().geom.straighten); };
+    this.syncPanelValues = () => { if (!d.classList.contains('active')) d.set(this.P.editing()?.kind === 'geom' ? (this.P.editing().straighten || 0) : this.P.composed().geom.straighten); };
   }
 
   panelSubject(body) {
@@ -332,11 +380,12 @@ class Editor {
       body.append(h('div', { class: 'p05-row-end' }, b));
       return;
     }
-    const cur = [...S.steps].reverse().find((s) => s.kind === 'subject' && s.on !== false)?.bg || 'keep';
+    const ed = this.P.editing();
+    const cur = (ed?.kind === 'subject' ? ed : [...S.steps].reverse().find((s) => s.kind === 'subject' && s.on !== false))?.bg || 'keep';
     body.append(h('div', { class: 'p05-msg' }, h('b', {}, `人物を${m.subjects}人見つけました`), h('span', { class: 'p05-src' }, '端末内で推定・背景の扱いを選べます')));
     const opts = [['keep', 'そのまま'], ['blur', 'ぼかす'], ['mono', '白黒'], ['clear', '透明']];
     const seg = segment(opts.map((o) => o[1]), { value: opts.find((o) => o[0] === cur)[1], a11y: '背景',
-      onChange: (_, i) => { const bg = opts[i][0]; if (bg !== cur) { this.P.add({ kind: 'subject', bg }); this.haptic(); } } });
+      onChange: (_, i) => { const bg = opts[i][0]; if (bg === cur) return; if (ed?.kind === 'subject') this.P.editStep(ed.index, { bg }); else this.P.add({ kind: 'subject', bg }); this.haptic(); } });
     body.append(seg);
   }
 
@@ -356,6 +405,8 @@ class Editor {
   panelLocal(body) {
     // 2 段: ① 範囲を選ぶ → ② 項目とダイヤル（選んだ範囲は左の戻るチップに畳む）
     const m = this.P.meta();
+    const ed = this.P.editing();
+    if (ed?.kind === 'local') this.u.region = ed.region;
     const regs = LOCAL_REGIONS.filter((r) => (r.key === 'sky' ? m.hasSky : r.key === 'subject' || r.key === 'background' ? m.subjects > 0 : true));
     if (this.u.region && !regs.some((r) => r.key === this.u.region)) this.u.region = null;
     this.u.localKey ||= 'exposure';
@@ -383,13 +434,15 @@ class Editor {
     const d = dial({ min: -100, max: 100, step: 1, value: cur?.params?.[this.u.localKey] || 0, format: fmtSigned, a11y: `${REGION_LABEL[this.u.region]}の${ADJUST_LABEL[this.u.localKey]}`,
       onInput: (v) => { this.showMask = false; this.localDraft({ [this.u.localKey]: v }); }, onCommit: () => this.localCommit(), onZero: () => this.haptic('tick') });
     const hint = { brush: '写真を指でなぞると範囲が増えます', radial: '写真を押した所を中心にします' }[this.u.region];
-    body.append(h('div', { class: 'p05-local-mid' }, back, keyRow));
+    body.append(h('div', { class: 'p05-local-mid' }, ed?.kind === 'local' ? null : back, keyRow));
     if (hint) body.append(h('p', { class: 'p05-foot' }, hint));
     body.append(d);
   }
   /** 今の範囲で続けて動かしている部分補正（同じ範囲を続けて動かす間は 1 つの手順にまとめる） */
   currentLocal() {
     const S = this.P.state;
+    const ed = this.P.editing();
+    if (ed?.kind === 'local') return ed;
     const last = S.steps.at(-1);
     if (last?.kind === 'local' && last.region === this.u.region && last.on !== false && last.id === this.localId) return last;
     return null;
@@ -402,6 +455,7 @@ class Editor {
   localCommit() {
     const S = this.P.state;
     const d = S.draft; if (!d) return;
+    if (this.P.editing()?.kind === 'local') { this.P.commitDraft(); this.showMask = false; this.haptic(); return; }
     const cur = this.currentLocal();
     if (cur) { const next = S.steps.slice(0, -1); next.push({ ...cur, params: d.params, shape: d.shape }); this.P.state.draft = null; this.P.replaceSteps(next); }
     else { this.P.state.draft = null; this.P.add({ kind: 'local', region: d.region, shape: d.shape, params: d.params }); this.localId = this.P.state.steps.at(-1).id; }
@@ -410,6 +464,227 @@ class Editor {
     this.refreshPanel(true);
   }
   flash(region) { this.flashRegion = { region, until: performance.now() + 1400 }; this.dirty = true; }
+
+  // ---- 文字 ----
+  panelText(body) {
+    const ed = this.P.editing();
+    const sel = ed?.kind === 'text' ? { ...ed, ...(this.P.state.draft?.kind === 'text' ? this.P.state.draft : {}) } : null;
+    const texts = this.P.composed().texts;
+    if (!sel) {
+      const input = h('input', { class: 'p05-ask-in', type: 'text', placeholder: '入れる文字', 'aria-label': '写真に入れる文字', enterkeyhint: 'done', maxlength: 40 });
+      const add = () => { const v = input.value.trim(); if (!v) { input.focus(); return; } this.P.addText({ text: v }); this.u.textKey ||= 'font'; this.haptic('light'); };
+      input.addEventListener('keydown', (e) => { if (e.key === 'Enter') add(); });
+      const btn = piButton('plus', { a11y: '文字を追加', cls: 'p05-send', onTap: add });
+      body.append(h('div', { class: 'p05-ask' }, input, btn));
+      // 写真に記録された場所と日付を候補に（作り物の文は出さない）
+      const info = LIBRARY.find((x) => x.id === this.P.state.project.photo);
+      const sugs = [];
+      if (info?.place) sugs.push(info.place);
+      if (info?.taken) { const d = new Date(info.taken); sugs.push(`${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日`); }
+      if (sugs.length) {
+        const row = chips(sugs, { kind: 'suggestion', onChange: ([t]) => { if (!t) return; this.P.addText({ text: t }); this.u.textKey ||= 'font'; this.haptic('light'); } });
+        row.classList.add('p05-sugs');
+        body.append(row);
+      }
+      body.append(h('p', { class: 'p05-foot' }, texts.length ? `写真の上の文字を押すと直せます（${texts.length}個）` : '写真の下の方に置きます。指で動かせます'));
+      return;
+    }
+    this.u.textKey ||= 'font';
+    const set = (patch) => { this.P.setDraft({ kind: 'text', ...patch }); this.P.commitDraft(); this.haptic(); this.dirty = true; this.refreshPanel(true); };
+    const input = h('input', { class: 'p05-ask-in', type: 'text', value: sel.text, 'aria-label': '文字', enterkeyhint: 'done', maxlength: 40 });
+    input.addEventListener('input', () => { this.P.setDraft({ kind: 'text', text: input.value }); this.dirty = true; });
+    const commitText = () => { if (this.P.state.draft?.kind !== 'text') return; if (!input.value.trim()) { this.P.endEdit(); return; } this.P.commitDraft(); };
+    input.addEventListener('change', commitText);
+    input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { commitText(); input.blur(); } });
+    const del = piButton('trash', { a11y: '文字を削除', cls: 'p05-del', onTap: () => {
+      const name = stepName(sel);
+      this.P.endEdit(); this.P.remove(sel.index); this.haptic('light');
+      this.rt.effect({ type: 'toast', text: `${name}を削除しました`, icon: 'trash', undo: () => this.P.undo() });
+    } });
+    const done = piButton('check', { a11y: '文字を決める', cls: 'p05-edit-done', onTap: () => { commitText(); this.P.endEdit(); this.haptic(); } });
+    body.append(h('div', { class: 'p05-text-row' }, h('div', { class: 'p05-ask' }, input), del, done));
+    const tabs = h('div', { class: 'p05-keys p05-text-keys', role: 'tablist' });
+    for (const k of TEXT_KEYS) {
+      const on = this.u.textKey === k.key;
+      const b = h('button', { class: `p05-key ${on ? 'on' : ''}`, type: 'button', role: 'tab', 'aria-selected': String(on) }, k.label);
+      pressable(b, () => { this.u.textKey = k.key; this.refreshPanel(true); });
+      tabs.append(b);
+    }
+    body.append(h('div', { class: 'p05-local-mid' }, tabs));
+    if (this.u.textKey === 'font') {
+      const row = h('div', { class: 'p05-chiprow' });
+      for (const f of TEXT_FONTS) {
+        const on = sel.font === f.key;
+        const ch = h('button', { class: `chip p05-font ${on ? 'on' : ''}`, type: 'button', 'aria-pressed': String(on), style: { fontFamily: f.css, fontWeight: String(f.weight) } }, f.label);
+        pressable(ch, () => set({ font: f.key }));
+        row.append(ch);
+      }
+      body.append(row);
+    } else if (this.u.textKey === 'color') {
+      const row = h('div', { class: 'p05-colors', role: 'radiogroup', 'aria-label': '文字の色' });
+      for (const c of TEXT_COLORS) {
+        const on = sel.color === c.key;
+        const b = h('button', { class: `p05-color ${on ? 'on' : ''}`, type: 'button', role: 'radio', 'aria-checked': String(on), 'aria-label': c.label }, h('i', { style: { background: c.css } }));
+        pressable(b, () => set({ color: c.key }));
+        row.append(b);
+      }
+      body.append(row);
+    } else if (this.u.textKey === 'style') {
+      const seg = segment(TEXT_STYLES.map((x) => x.label), { value: TEXT_STYLES.find((x) => x.key === sel.style)?.label, a11y: '見せ方', onChange: (_, i) => set({ style: TEXT_STYLES[i].key }) });
+      seg.classList.add('p05-seg');
+      body.append(seg);
+    } else {
+      const d = dial({ min: 3, max: 16, step: 0.5, value: Math.round(sel.size * 200) / 2, pxPerStep: 9, format: (v) => `${v}`, a11y: '文字の大きさ',
+        onInput: (v) => { this.P.setDraft({ kind: 'text', size: v / 100 }); this.dirty = true; }, onCommit: () => { this.P.commitDraft(); this.haptic(); } });
+      body.append(d);
+    }
+  }
+  /** 写真の上の文字（DOM）。文字の道具の時だけ押せる。押すと選び、指で動かす */
+  drawTexts(st, compare) {
+    const L = this.textLayer;
+    L.classList.toggle('live', this.u.tool === 'text');
+    if (compare || !st.texts.length) { if (L.firstChild) L.replaceChildren(); return; }
+    const W = this.frameEl.clientWidth, H = this.frameEl.clientHeight, base = Math.min(W, H);
+    const ed = this.P.editing();
+    // 要素は id ごとに使い回す（指で動かしている間に作り直すと、指の出来事が届かなくなる）
+    const old = new Map([...L.children].map((e) => [e.dataset.id, e]));
+    const els = st.texts.map((t) => {
+      const el = old.get(t.id) || h('div', { class: 'p05-txt', 'data-id': t.id });
+      el.className = `p05-txt ${ed?.id === t.id ? 'sel' : ''}`;
+      if (el.textContent !== t.text) el.textContent = t.text;
+      if (this.u.tool === 'text') { el.setAttribute('role', 'button'); el.setAttribute('aria-label', `文字「${t.text}」を直す`); } else { el.removeAttribute('role'); el.removeAttribute('aria-label'); }
+      Object.assign(el.style, textStyle(t, t.size * base), { left: `${t.x * 100}%`, top: `${t.y * 100}%` });
+      return el;
+    });
+    for (const [id, e] of old) if (!st.texts.some((t) => t.id === id)) e.remove();
+    els.forEach((e, i) => { if (L.children[i] !== e) L.insertBefore(e, L.children[i] || null); });
+  }
+  bindTexts() {
+    const L = this.textLayer;
+    let drag = null;
+    L.addEventListener('pointerdown', (e) => {
+      const el = e.target.closest('.p05-txt');
+      if (!el || this.u.tool !== 'text') return;
+      e.stopPropagation();
+      const i = this.P.state.steps.findIndex((s) => s.id === el.dataset.id);
+      if (i < 0) return;
+      if (this.P.editing()?.id !== el.dataset.id) { this.P.beginEdit(i); this.haptic(); }
+      const s = this.P.state.steps[i];
+      drag = { x: e.clientX, y: e.clientY, sx: s.x, sy: s.y, moved: false };
+      try { L.setPointerCapture(e.pointerId); } catch { /* 合成の指 */ }
+    });
+    L.addEventListener('pointermove', (e) => {
+      if (!drag) return;
+      const r = this.frameEl.getBoundingClientRect();
+      const dx = (e.clientX - drag.x) / r.width, dy = (e.clientY - drag.y) / r.height;
+      if (Math.abs(dx) + Math.abs(dy) > 0.004) drag.moved = true;
+      if (!drag.moved) return;
+      this.P.setDraft({ kind: 'text', x: clamp01(drag.sx + dx, 0.04), y: clamp01(drag.sy + dy, 0.04) });
+      this.dirty = true;
+    });
+    const up = () => { if (!drag) return; if (drag.moved) { this.P.commitDraft(); this.haptic(); } drag = null; this.dirty = true; };
+    L.addEventListener('pointerup', up);
+    L.addEventListener('pointercancel', up);
+  }
+
+  // ---- トーンカーブ（写真の上に半透明のグラフ）----
+  curvePoints() {
+    const S = this.P.state, ed = this.P.editing();
+    if (S.draft?.kind === 'curve') return S.draft.points;
+    if (ed?.kind === 'curve') return ed.points;
+    return this.P.composed().curve || CURVE_LINE;
+  }
+  drawCurve(compare) {
+    const want = !compare && this.u.tool === 'adjust' && this.u.key === 'curve';
+    this.curveLayer.classList.toggle('show', want);
+    if (!want) { if (this.curveLayer.firstChild) this.curveLayer.replaceChildren(); return; }
+    const W = this.frameEl.clientWidth, H = this.frameEl.clientHeight;
+    const pts = this.curvePoints(), f = curveFn(pts);
+    const X = (x) => x * W, Y = (y) => (1 - y) * H;
+    let d = '';
+    for (let i = 0; i <= 48; i++) { const x = i / 48; d += `${i ? 'L' : 'M'}${X(x).toFixed(1)},${Y(f(x)).toFixed(1)}`; }
+    const NS = 'http://www.w3.org/2000/svg';
+    const svgEl = document.createElementNS(NS, 'svg');
+    svgEl.setAttribute('viewBox', `0 0 ${W} ${H}`); svgEl.setAttribute('width', W); svgEl.setAttribute('height', H);
+    const add = (tag, attrs) => { const e = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); svgEl.append(e); return e; };
+    for (const q of [0.25, 0.5, 0.75]) { add('line', { x1: X(q), y1: 0, x2: X(q), y2: H, class: 'g' }); add('line', { x1: 0, y1: Y(q), x2: W, y2: Y(q), class: 'g' }); }
+    add('line', { x1: 0, y1: H, x2: W, y2: 0, class: 'ref' });
+    add('path', { d, class: 'shade' });
+    add('path', { d, class: 'line' });
+    pts.forEach(([x, y], i) => { if (i === 0 || i === pts.length - 1) return; add('circle', { cx: X(x), cy: Y(y), r: 9, class: 'pt', 'data-i': i }); });
+    const labels = h('div', { class: 'p05-curve-l' }, h('span', {}, '暗い'), h('span', {}, '明るい'));
+    this.curveLayer.replaceChildren(svgEl, labels);
+  }
+  bindCurve() {
+    const L = this.curveLayer;
+    let drag = null;
+    L.addEventListener('pointerdown', (e) => {
+      if (!L.classList.contains('show')) return;
+      e.stopPropagation();
+      const r = this.frameEl.getBoundingClientRect();
+      const pts = this.curvePoints();
+      // 一番近い中の点（横の位置で決める）を掴む
+      const u = (e.clientX - r.left) / r.width;
+      let best = 1; for (let i = 1; i < pts.length - 1; i++) if (Math.abs(pts[i][0] - u) < Math.abs(pts[best][0] - u)) best = i;
+      drag = { i: best, pts: pts.map((p) => p.slice()) };
+      try { L.setPointerCapture(e.pointerId); } catch { /* 合成の指 */ }
+      move(e);
+    });
+    const move = (e) => {
+      if (!drag) return;
+      const r = this.frameEl.getBoundingClientRect();
+      const y = Math.max(0.02, Math.min(0.98, 1 - (e.clientY - r.top) / r.height));
+      drag.pts[drag.i] = [drag.pts[drag.i][0], Math.round(y * 200) / 200];
+      this.P.setDraft({ kind: 'curve', points: drag.pts.map((p) => p.slice()) });
+      this.dirty = true;
+    };
+    L.addEventListener('pointermove', move);
+    const up = () => {
+      if (!drag) return;
+      drag = null;
+      if (isLinearCurve(this.P.state.draft?.points) && !this.P.composed().curve && !this.P.editing()) this.P.setDraft(null);
+      else { this.P.commitDraft(); this.haptic(); }
+      this.dirty = true;
+      this.refreshPanel(true);
+    };
+    L.addEventListener('pointerup', up);
+    L.addEventListener('pointercancel', up);
+  }
+
+  // ---- ヒストグラム（調整の間だけ、写真の左上）----
+  drawHist(compare) {
+    const want = !compare && this.u.tool === 'adjust' && this.u.key !== 'curve';
+    this.histEl.classList.toggle('show', want);
+    if (!want || !this.gl) return;
+    const now = performance.now();
+    if (this.histAt && now - this.histAt < 160) { this.histPending = true; return; }
+    this.histAt = now; this.histPending = false;
+    const g = this.gl.gl, w = this.canvas.width, hh = this.canvas.height;
+    if (!w || !hh) return;
+    if (!this.histBuf || this.histBuf.length !== w * hh * 4) this.histBuf = new Uint8Array(w * hh * 4);
+    g.readPixels(0, 0, w, hh, g.RGBA, g.UNSIGNED_BYTE, this.histBuf);
+    const bins = new Float32Array(64);
+    let n = 0, hi = 0, lo = 0;
+    const px = this.histBuf;
+    for (let i = 0; i < px.length; i += 4 * 5) {
+      const l = 0.2126 * px[i] + 0.7152 * px[i + 1] + 0.0722 * px[i + 2];
+      bins[Math.min(63, l >> 2)]++; n++;
+      if (l >= 251) hi++; else if (l <= 4) lo++;
+    }
+    const cv = this.histEl.querySelector('canvas'), c2 = cv.getContext('2d');
+    c2.clearRect(0, 0, cv.width, cv.height);
+    let mx = 0; for (let i = 1; i < 63; i++) mx = Math.max(mx, bins[i]);
+    const bw = cv.width / 64;
+    c2.fillStyle = 'rgba(255,255,255,0.82)';
+    c2.beginPath(); c2.moveTo(0, cv.height);
+    for (let i = 0; i < 64; i++) { const v = Math.min(1, bins[i] / (mx || 1)); c2.lineTo(i * bw + bw / 2, cv.height - v * (cv.height - 4)); }
+    c2.lineTo(cv.width, cv.height); c2.closePath(); c2.fill();
+    const pHi = (hi / n) * 100, pLo = (lo / n) * 100;
+    const warn = pHi >= 1 ? `白飛び ${Math.round(pHi)}%` : pLo >= 1 ? `黒つぶれ ${Math.round(pLo)}%` : '';
+    const lab = this.histEl.querySelector('.p05-histo-w');
+    lab.textContent = warn;
+    this.histEl.classList.toggle('warn', !!warn);
+  }
 
   panelWords(body) {
     const S = this.P.state;
@@ -476,9 +751,15 @@ class Editor {
       return this.gl ? this.gl.toSource(this.P.composed(), u, v) : [u, v];
     };
     el.addEventListener('pointerdown', (e) => {
+      // 写真の右上のボタン・文字・カーブは自分で受ける（写真の長押しの比較にしない）
+      if (e.target.closest?.('.p05-float, .p05-txt, .p05-curve.show')) return;
       try { el.setPointerCapture(e.pointerId); } catch { /* 合成の指 */ }
       if (this.u.tool === 'local' && this.u.region === 'brush') { painting = true; this.strokes = this.currentLocal()?.shape?.strokes?.slice() || []; this.addStroke(uvAt(e)); return; }
       if (this.u.tool === 'local' && this.u.region === 'radial') { const [x, y] = uvAt(e); this.radial = { x, y, r: this.radial?.r || 0.2 }; this.localDraft({}); this.dirty = true; painting = true; return; }
+      if (this.u.tool === 'text') {
+        // 文字の外を押したら選ぶのをやめる（長押しの比較は続けて使える）
+        if (this.P.editing()?.kind === 'text') { if (this.P.state.draft) this.P.commitDraft(); this.P.endEdit(); }
+      }
       held = false;
       t = setTimeout(() => { held = true; this.setCompare(true); }, 300);
     });
@@ -536,6 +817,7 @@ class Editor {
     const eraseShow = this.u.tool === 'erase' && this.P.meta()?.passersby.some((p) => !st.erase.includes(p));
     const hinting = !!this.hintUntil && performance.now() < this.hintUntil && !S.steps.length;
     if (hinting !== !!this.wasHinting) { this.wasHinting = hinting; this.dirty = true; }
+    if (this.histPending && performance.now() - (this.histAt || 0) >= 160) this.dirty = true;
     if (!this.dirty && !glowing && !flashing && !this.wasFlashing) return;
     this.wasFlashing = flashing;
     this.dirty = false;
@@ -552,6 +834,9 @@ class Editor {
     this.gl.draw(st, { compare, showRegion, glow: glowing && !compare ? 1 : 0, time: now / 1000 });
     if (eraseShow && !compare) this.drawEraseMarks(st); else this.overlayLayer.replaceChildren();
     this.drawGuides(st, compare);
+    this.drawTexts(st, compare);
+    this.drawCurve(compare);
+    this.drawHist(compare);
     this.pill.textContent = compare ? '元の写真' : S.plan?.ok ? '案を表示中' : hinting ? '長押しで元の写真と比べられます' : '';
     this.pill.classList.toggle('show', !!this.pill.textContent);
     this.pill.classList.toggle('low', hinting && !compare && !S.plan?.ok);
@@ -591,17 +876,37 @@ class Editor {
           this.P.remove(i); draw(); this.haptic('light');
           this.c.rt.effect({ type: 'toast', text: `『${name}』を削除しました`, icon: 'trash', undo: () => { this.P.undo(); draw(); } });
         } });
+        // 値のある手順は押すとその道具で直せる（後の手順はそのまま）
+        const canEdit = EDITABLE.has(s.kind) && !off;
+        const main = h(canEdit ? 'button' : 'span', { class: 'main p05-hmain', type: canEdit ? 'button' : null, 'aria-label': canEdit ? `${name}を直す` : null },
+          h('span', { class: 'title' }, name), h('span', { class: 'subtitle' }, off ? `使っていません・${sub}` : sub));
+        if (canEdit) pressable(main, () => { handle?.close(); this.openStep(i); });
         list.append(h('div', { class: `row p05-hrow ${off ? 'off' : ''}`, role: 'listitem' },
           h('span', { class: 'lead sym p05-hicon' }, pi(KIND_ICON[s.kind] || 'adjust', { size: 18 })),
-          h('span', { class: 'main' }, h('span', { class: 'title' }, name), h('span', { class: 'subtitle' }, off ? `使っていません・${sub}` : sub)),
-          del, sw));
+          main, del, sw));
       });
     };
     draw();
-    const content = h('div', {}, section(list, { footer: 'スイッチを切った手順は、書き出しに入りません。元の写真はいつでも戻せます。' }));
+    const content = h('div', {}, section(list, { footer: '手順を押すと値を直せます。後の手順はそのまま残ります。スイッチを切った手順は書き出しに入りません。' }));
     handle = openSheet(this.overlay, { title: '編集の履歴', content, detents: ['mid', 'high'], detent: 'mid', closeButton: true });
     this.darkSheet(handle);
     this.historyHandle = handle;
+  }
+
+  /** 履歴の手順 i をその道具で開いて直す */
+  openStep(i) {
+    const s = this.P.state.steps[i]; if (!s) return;
+    const tool = KIND_TOOL[s.kind];
+    if (!tool || !this.toolBtns[tool]) return;
+    if (s.kind === 'adjust') this.u.key = s.key;
+    if (s.kind === 'curve') this.u.key = 'curve';
+    if (s.kind === 'local') { this.u.region = s.region; this.u.localKey = Object.keys(s.params || {}).find((k) => LOCAL_KEYS.includes(k) && s.params[k]) || 'exposure'; }
+    if (s.kind === 'text') this.u.textKey ||= 'font';
+    if (this.u.tool !== tool) this.selectTool(tool);
+    this.P.beginEdit(i);
+    this.haptic();
+    this.refreshPanel(true);
+    this.dirty = true;
   }
 
   openExport() {
@@ -655,5 +960,6 @@ class Editor {
   }
 }
 
-const KIND_ICON = { auto: 'auto', adjust: 'adjust', filter: 'filter', geom: 'crop', subject: 'subject', erase: 'erase', local: 'brush' };
+const KIND_ICON = { auto: 'auto', adjust: 'adjust', curve: 'curve', filter: 'filter', geom: 'crop', subject: 'subject', erase: 'erase', local: 'brush', text: 'text' };
+const clamp01 = (v, m = 0) => Math.max(m, Math.min(1 - m, v));
 function shortDate(ms) { const d = new Date(ms); return `${d.getMonth() + 1}月${d.getDate()}日`; }

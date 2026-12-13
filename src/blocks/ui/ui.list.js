@@ -27,6 +27,8 @@ function content(item, c, table, rows) {
   const rt = c.rt;
   if (!rows.length) {
     if (item._trash) return emptyState({ iconName: 'trash', title: '最近削除した項目はありません', body: '削除した物は30日間ここに残ります' });
+    // 定義の empty（「〇〇がここに並びます」の文）があれば、それを出す
+    if (item.empty) return emptyState({ iconName: 'tray', title: String(c.val(item.empty)), body: item._empty === 'list' ? '右上の＋から追加できます' : null });
     const what = rt.packs && table ? (TABLE_WORD[table] || '項目') : '項目';
     // §13.5 の定型: 「〇〇がここに並びます」＋次の操作（AI は〇〇だけを埋める。定義の empty が文なら、それが優先）
     return emptyState({ iconName: 'tray', title: `${what}がここに並びます`, body: item._empty === 'list' ? `右上の＋から${what}を追加できます` : null });

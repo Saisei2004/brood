@@ -1,0 +1,43 @@
+# 見本 2: 見たい映画の一覧（一覧＋詳細＋編集＋ゴミ箱はレシピ 1 つ。欄の名前と選択肢は fields）
+spec: dodai/1
+meta:
+  id: watchlist
+  name: 見たい映画
+  version: 1
+  icon: film
+  accent: indigo
+  description: 見たい映画を書き留め、見たら印と感想を残します
+  entry: home
+
+data:
+  tables:
+    movies:
+      title: text
+      genre: enum(drama|comedy|action|anime|other)
+      where_to_watch: text?
+      watched: bool =false
+      rating: int?
+      memo: text?
+
+nodes:
+  movies:
+    type: recipe.crud_list
+    table: movies
+    title: "${title}"
+    subtitle: "${watched ? '見た' : '見たい'}"
+    group_by: "${watched ? '見た' : '見たい'}"
+    order: watched, created_at desc
+    fields:
+      - {bind: title, label: 題名}
+      - {bind: genre, label: ジャンル, options: [{value: drama, label: ドラマ}, {value: comedy, label: コメディ}, {value: action, label: アクション}, {value: anime, label: アニメ}, {value: other, label: ほか}]}
+      - {bind: where_to_watch, label: 見られる所, optional: true}
+      - {bind: watched, label: 見た, kind: toggle}
+      - {bind: rating, label: 評価（点）, kind: slider, min: 1, max: 5, optional: true}
+      - {bind: memo, label: 感想, kind: multiline, optional: true}
+
+screens:
+  home:
+    type: tabs
+    tabs:
+      - {screen: movies.list, label: 一覧, icon: film}
+      - {screen: settings, label: 設定, icon: gearshape}

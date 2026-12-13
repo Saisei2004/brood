@@ -425,13 +425,13 @@ function packageImage(W, H, dpr, product) {
   gr.addColorStop(0, '#d9d1c2'); gr.addColorStop(0.1, '#f4efe6'); gr.addColorStop(0.9, '#f1ebe0'); gr.addColorStop(1, '#cfc6b6');
   g.fillStyle = gr; g.fillRect(-pw / 2, -ph / 2, pw, ph);
   // 帯（商品の色）
-  g.fillStyle = '#5b3a29'; g.fillRect(-pw / 2, -ph / 2, pw, ph * 0.16);
+  g.fillStyle = product?.band || '#5b3a29'; g.fillRect(-pw / 2, -ph / 2, pw, ph * 0.16);
   g.fillStyle = 'rgba(255,255,255,0.92)'; g.font = `600 ${0.042 * W}px "Noto Sans JP", sans-serif`; g.textBaseline = 'middle';
   g.fillText(product?.short || '見本 たんぱく質バー', -pw / 2 + 0.04 * W, -ph / 2 + ph * 0.08);
   // 栄養成分表示の枠
   const tx = -pw / 2 + 0.04 * W, ty = -ph / 2 + ph * 0.24, tw = pw * 0.48, th = ph * 0.66;
   g.strokeStyle = '#2b2b2b'; g.lineWidth = 1.2; g.strokeRect(tx, ty, tw, th);
-  g.fillStyle = '#222'; g.font = `600 ${0.026 * W}px "Noto Sans JP", sans-serif`; g.fillText('栄養成分表示（1本当たり）', tx + 6, ty + th * 0.1);
+  g.fillStyle = '#222'; g.font = `600 ${0.026 * W}px "Noto Sans JP", sans-serif`; g.fillText(`栄養成分表示（${product?.serving || '1本'}当たり）`, tx + 6, ty + th * 0.1);
   g.font = `400 ${0.024 * W}px "Noto Sans JP", sans-serif`;
   const rows = [['熱量', `${product?.kcal ?? 190}kcal`], ['たんぱく質', `${product?.p ?? 15}g`], ['脂質', `${product?.f ?? 8.5}g`], ['炭水化物', `${product?.c ?? 14}g`], ['食塩相当量', `${product?.salt ?? 0.3}g`]];
   rows.forEach(([k, v], i) => { const yy = ty + th * (0.27 + i * 0.15); g.fillText(k, tx + 6, yy); g.textAlign = 'right'; g.fillText(v, tx + tw - 6, yy); g.textAlign = 'left'; g.strokeStyle = 'rgba(0,0,0,0.25)'; g.beginPath(); g.moveTo(tx + 4, yy + th * 0.07); g.lineTo(tx + tw - 4, yy + th * 0.07); g.stroke(); });

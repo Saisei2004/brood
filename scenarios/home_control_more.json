@@ -24,7 +24,7 @@
    "wait": 800
   },
   {
-   "tap": "button:室温"
+   "tap": "button:温湿度"
   },
   {
    "wait": 300

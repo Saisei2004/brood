@@ -57,7 +57,7 @@ defineTemplate('T01', (view, sd, c, o) => {
   scroll.addEventListener('scroll', () => bar.classList.toggle('scrolled', scroll.scrollTop > 40), { passive: true });
 
 
-  let lastOn = null, lastPeek = null;
+  let lastOn = null, lastPeek = null, lastMode = '';
   const peeking = () => { const w = watch(); return !w.on && w.peek_until != null && rt.t < w.peek_until; };
   const disclaimer = () => h('p', { class: 'p08-a-care', role: 'note' }, icon('info.circle'), h('span', {}, DISCLAIMER));
   function drawStatus() {
@@ -66,8 +66,12 @@ defineTemplate('T01', (view, sd, c, o) => {
     if (w.on) {
       sub.textContent = w.status || '見守り中';
       el.classList.remove('has-bottom');
-      statusBox.append(h('div', { class: 'p08-a-pill' }, statusPill({ kind: 'listening', text: '見守り中', glass: false }), h('span', { class: 'p08-a-elapsed num' }),
+      statusBox.append(h('div', { class: 'p08-a-pill' }, statusPill({ kind: w.paused ? 'paused' : 'listening', text: w.paused ? '一時停止中' : '見守り中', glass: false }), h('span', { class: 'p08-a-elapsed num' }),
         stopBtn ? button({ label: '止める', variant: 'secondary', a11y: stopBtn.label, onTap: () => c.act(stopBtn) }) : null));
+      // 一時停止（通話・ほかのアプリの録音）と電池の節約は、見守りの状態の直下に帯で出す（黙って止まらない）
+      if (w.paused === 'call') statusBox.append(banner({ text: '通話が終わると自動で再開します。その間の音は聞けていません', tone: 'warning' }));
+      else if (w.paused) statusBox.append(banner({ text: 'ほかのアプリがマイクを使っているため、聞けていません。そのアプリを閉じると再開します', tone: 'critical' }));
+      else if (w.saving) statusBox.append(banner({ text: `電池が残り${Math.round((w.battery ?? 0.19) * 100)}%のため、曲の認識は止めています。10%を切ると見守りを止めます`, tone: 'warning' }));
       statusBox.append(h('p', { class: 'p08-a-lead p08-a-note' }, '画面を消しても聞き続けます。止まった時は必ず知らせます。'), disclaimer());
     } else {
       sub.textContent = peeking() ? '10秒だけ聞いています' : '止めています';
@@ -106,7 +110,11 @@ defineTemplate('T01', (view, sd, c, o) => {
       box.append(row);
     }
     if (summaryBox._shown !== s) { summaryBox._shown = s; scroll.scrollTop = 0; }
-    summaryBox.append(section(box, { header: `見守りのまとめ・${hm(s.from)}〜${hm(s.to)}`, footer: s.notified ? `通知は${s.notified}回でした。` : '通知はしていません。' }));
+    // 自分で止めた時以外は、止まった理由を先に書く。一時停止していた時間も書く
+    const why = { battery: `電池が残り${Math.round((s.battery ?? 0.09) * 100)}%になったため、見守りを止めました。充電器につないでから始め直してください`, mic: 'マイクがオフになったため、見守りを止めました', max: '12時間たったため、見守りを止めました' }[s.reason];
+    if (why) summaryBox.append(banner({ text: why, tone: 'warning' }));
+    const paused = s.paused_ms >= 60000 ? `通話などで${Math.round(s.paused_ms / 60000)}分聞けない時間がありました。` : s.paused_ms > 0 ? `通話などで${Math.round(s.paused_ms / 1000)}秒聞けない時間がありました。` : '';
+    summaryBox.append(section(box, { header: `見守りのまとめ・${hm(s.from)}〜${hm(s.to)}`, footer: (s.notified ? `通知は${s.notified}回でした。` : '通知はしていません。') + paused }));
   }
 
   function drawNow() {
@@ -114,6 +122,11 @@ defineTemplate('T01', (view, sd, c, o) => {
     const w = watch(), top = amb().top || [];
     if (!w.on && !peeking()) return;
     const box = h('div', { class: 'inset p08-a-now', role: 'list' });
+    if (w.paused) {
+      box.append(h('div', { class: 'row' }, h('span', { class: 'lead sym p08-s-ic' }, icon(w.paused === 'call' ? 'phone' : 'mic.slash')), h('span', { class: 'main' }, h('span', { class: 'title' }, '聞いていません'), h('span', { class: 'subtitle' }, w.paused === 'call' ? '通話が終わるまで待っています' : 'マイクが空くのを待っています'))));
+      nowBox.append(section(box, { header: nowList?.title || 'いま聞こえる音' }));
+      return;
+    }
     const thr = aboveOf(rt);
     if (!top.length || amb().quiet) box.append(h('div', { class: 'row' }, h('span', { class: 'lead sym p08-s-ic' }, icon('moon')), h('span', { class: 'main' }, h('span', { class: 'title' }, '静か'), h('span', { class: 'subtitle' }, top[0] ? `いちばん近い音: ${top[0].name}` : '目立つ音はありません'))));
     for (const t of top) {
@@ -190,7 +203,8 @@ defineTemplate('T01', (view, sd, c, o) => {
   c.live(() => {
     const w = watch();
     const pk = peeking();
-    if (w.on !== lastOn || pk !== lastPeek) { lastOn = w.on; lastPeek = pk; drawStatus(); drawSummary(); drawNow(); drawTimeline(); }
+    if (w.on !== lastOn || pk !== lastPeek) { lastOn = w.on; lastPeek = pk; lastMode = `${w.paused}|${w.saving}`; drawStatus(); drawSummary(); drawNow(); drawTimeline(); }
+    else if (w.on && `${w.paused}|${w.saving}` !== lastMode) { lastMode = `${w.paused}|${w.saving}`; drawStatus(); drawNow(); }
     if (pk) { const k = Math.floor(rt.t / 750); if (k !== lastHop) { lastHop = k; drawNow(); } }
     if (w.on) {
       const tl = amb().timeline; const hop = tl?.length ? tl.at(-1).t : 0;

@@ -12,6 +12,7 @@
 //   activity  5Hz  {t, energy}                                 energy = 1 秒窓の加速度の分散（g²）
 //   motion_activity 変化時 {t, kind}                            OS の移動の種類（数秒遅れる）
 //   heart_rate 1Hz {t, bpm}
+//   touch      手動ラップ 2 回 {t, act: 'lap'}（アクションボタンで区切った操作。1.5km と 3.6km の手前、走っている所）
 import { writeFileSync, mkdirSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -185,8 +186,11 @@ export function makeRun({ seed = 3, name = 'sample_run_5k' } = {}) {
     bpm += (goal - bpm) * (g.v > 1 ? 0.02 : 0.035);
     hr.push({ t: t * 1000, bpm: Math.round(bpm + gauss() * 1.2) });
   }
+  // 手動ラップ（物理ボタン）: 走っている最中の 2 か所
+  const touch = [1500, 3600].map((m) => ({ t: Math.round(sc.samples.find((x) => x.s >= m && x.running).t) * 1000, act: 'lap' }));
   // 正解のラベル
   const labels = [...sc.labels];
+  for (const k of touch) labels.push({ t: k.t, text: 'ラップを押した', kind: 'lap' });
   let moving = 0, from = null;
   for (const l of labels) { if (l.kind === 'go') from = l.t; else if (l.kind === 'stop' && from != null) { moving += l.t - from; from = null; } }
   labels.push({ t: Math.round(dur * 1000), text: `道の長さ ${course.length.toFixed(1)}m`, kind: 'course_m', value: Math.round(course.length * 10) / 10 });
@@ -203,6 +207,7 @@ export function makeRun({ seed = 3, name = 'sample_run_5k' } = {}) {
       activity: { kind: 'activity', samples: act },
       heart_rate: { kind: 'heart_rate', samples: hr },
       motion_activity: { kind: 'motion_activity', samples: kinds },
+      touch: { kind: 'touch', samples: touch },
     },
     labels,
   };
@@ -211,7 +216,7 @@ export function makeRun({ seed = 3, name = 'sample_run_5k' } = {}) {
 /** 履歴の見本（過去 6 週のランとウォーク）。経路は街の道を city.route でつないだ物 */
 export function makeHistory() {
   const city = createCity(7);
-  const R = rng(99);
+  const R = rng(99), Rs = rng(1203);   // Rs は系列の揺れだけ（R の並びを変えないため）
   const course = riverCourse(city, 5000);
   const day = (d, h, m) => new Date(2026, 11, d, h, m).getTime();
   // 12 月 13 日（日）が今日。日付・時刻・種目・距離・ペース（秒/km）
@@ -233,12 +238,20 @@ export function makeHistory() {
     for (let k = 0; k < Math.ceil(km - 1e-6); k++) { const part = Math.min(1, km - k); splits.push(Math.round((pace + (R() - 0.5) * 18) * part)); }
     const moving = splits.reduce((a, b) => a + b, 0);
     const best1k = Math.min(...splits.filter((_, i) => i < Math.floor(km)));
+    // グラフ用の系列（50m ごと）: [距離, 移動秒, 標高, 心拍]。ペースは区間の値から、標高は録画と同じ川沿いの起伏
+    const series = [];
+    let mv = 0, hr0 = sport === 'run' ? 118 : 92;
+    for (let s = 0; s <= dist; s += 50) {
+      if (s > 0) { const k = Math.min(splits.length - 1, Math.floor((s - 1) / 1000)); const part = Math.min(1, km - k); mv += (splits[k] / part) * 0.05 * (1 + (Rs() - 0.5) * 0.06); }
+      hr0 += ((sport === 'run' ? 150 : 106) + 4 * Math.sin(s / 700) - hr0) * 0.08;
+      series.push([s, Math.round(mv), r1(9 + 2.5 * Math.sin((s % course.length) / 700) + (Rs() - 0.5) * 0.6), Math.round(hr0 + (Rs() - 0.5) * 2)]);
+    }
     const w = new Date(t0).getDay(), tod = h < 10 ? '朝' : h < 15 ? '昼' : h < 18 ? '夕方' : '夜';
     rows.push({
       sport, title: `${'日月火水木金土'[w]}曜日の${tod}の${{ run: 'ラン', walk: 'ウォーク', ride: 'ライド' }[sport]}`,
       started_at: t0, distance_m: dist, moving_s: moving, elapsed_s: moving + Math.round(R() * 120),
       ascent_m: Math.round(km * 3 + R() * 6), avg_hr: sport === 'run' ? Math.round(146 + R() * 8) : Math.round(104 + R() * 8),
-      kcal: Math.round(km * (sport === 'run' ? 62 : 48)), route, splits,
+      kcal: Math.round(km * (sport === 'run' ? 62 : 48)), route, splits, series,
       best: sport === 'run' ? { '1k': best1k, ...(km >= 5 ? { '5k': Math.round(pace * 5 + (R() - 0.5) * 20) } : {}) } : {},
     });
   }

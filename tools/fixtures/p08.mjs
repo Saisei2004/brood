@@ -4,6 +4,9 @@
 //   sound {t, s:{識別子:信頼度}} 内蔵の音の分類の窓（1.5 秒窓・50% 重なり＝0.75 秒ごと）
 //   song  {t, id, need}        流れている曲（目録の id。null は曲なし）。need は一致までに聴く必要のある ms
 //   loc   {t, lat, lon, acc}   位置（模擬の街の座標を緯度経度に直した物）
+//   net   {t, online}          電波（false の間はオフライン。曲は音の特徴だけ保存して、つながったら照合する）
+//   device {t, battery, charging} 電池（0〜1）と充電中か。見守りは 20% 未満で曲の認識を止め、10% 未満で止める
+//   session {t, state}         マイクの使える状態（ok｜call＝通話中｜taken＝ほかのアプリが録音中）。見守りは止めて、戻れば再開
 // labels: 正解。kind は event（鳴った音。value＝識別子）と song（流れた曲。value＝目録 id）。
 //   周りの音の正解はラベルにも残すが、試験の式（run-test）は今は label.count などしか読めないため、
 //   定義の tests は「何回知らせたか」を下の正解表の数と比べる（REQUESTS.md に記載）。
@@ -16,7 +19,7 @@ const PLACES = {
 };
 
 /** 録画を 1 本作る。events: [{label, from, to, peak, bursts?, rise?}] songs: [{id, from, to, need}] */
-function build({ name, seconds, seed, base, events = [], songs = [], loc = [], speechy = [], loud = [] }) {
+function build({ name, seconds, seed, base, events = [], songs = [], loc = [], speechy = [], loud = [], net = null, device = null, session = null }) {
   const r = rng(seed);
   const dur = seconds * 1000;
   const mic = [], sound = [], song = [], locS = [], labels = [];
@@ -62,9 +65,16 @@ function build({ name, seconds, seed, base, events = [], songs = [], loc = [], s
     if (speechy.some((sp) => t >= sp[0] * 1000 && t <= sp[1] * 1000)) db += 3;
     mic.push({ t, db: Math.round(db * 10) / 10, clip: db > -3 });
   }
+  const streams = { mic: { kind: 'audio_level', samples: mic }, sound: { kind: 'sound_scores', samples: sound }, song: { kind: 'song_presence', samples: song }, loc: { kind: 'location', samples: locS } };
+  // 電波・電池・マイクの使える状態（変わった時だけの点）。試験の録画の長さより後の点は、舞台（台本）で使う
+  if (net) streams.net = { kind: 'network', samples: net.map(([t, online]) => ({ t: t * 1000, online })) };
+  if (device) streams.device = { kind: 'device_state', samples: device.map(([t, battery, charging]) => ({ t: t * 1000, battery, charging })) };
+  if (session) streams.session = { kind: 'audio_session', samples: session.map(([t, state]) => ({ t: t * 1000, state })) };
+  for (const [t, online] of net || []) if (t > 0) labels.push({ t: t * 1000, text: online ? '電波が戻る' : 'オフライン', kind: 'net', value: online });
+  for (const [t, state] of session || []) if (t > 0) labels.push({ t: t * 1000, text: { call: '電話がかかる', taken: 'ほかのアプリが録音', ok: 'マイクが戻る' }[state], kind: 'session', value: state });
   return {
     format: 'dodai-rec/1', app: 'sound_id', name, started_at: '2026-12-13T07:40:00+09:00', duration_ms: dur,
-    streams: { mic: { kind: 'audio_level', samples: mic }, sound: { kind: 'sound_scores', samples: sound }, song: { kind: 'song_presence', samples: song }, loc: { kind: 'location', samples: locS } },
+    streams,
     labels: labels.sort((a, b) => a.t - b.t),
   };
 }
@@ -86,6 +96,9 @@ export function makeP08Fixtures(out) {
       { label: 'dog_bark', from: 290, to: 296, peak: 0.88, text: '犬（知らせない音）' },
     ],
     loc: [{ t: 0, at: 'cafe', acc: 15 }, { t: 135, at: 'home', acc: 10 }],
+    // 舞台の台本（sound_id_daily）用。試験（330 秒）より後: 700 秒で電話（30 秒）、800 秒で電池 19%、870 秒で 9%
+    session: [[0, 'ok'], [700, 'call'], [730, 'ok']],
+    device: [[0, 0.82, false], [800, 0.19, false], [870, 0.09, false]],
   }));
   // 2) 夜の見守り 30 分（見逃しの試験）: 赤ちゃん 3 回（1 回目は 3 分続く）・火災報知器 1 回。紛らわしい音も混ぜる
   out('sound_id', 'night_monitor', build({
@@ -105,6 +118,9 @@ export function makeP08Fixtures(out) {
       { label: 'baby_crying', from: 1500, to: 1620, peak: 0.92, bursts: [6, 3], rise: CRY_RISE, text: '赤ちゃん 3 回目' },
     ],
     loc: [{ t: 0, at: 'home' }],
+    // 1100 秒で電話（30 秒。見守りは一時停止して再開）、充電器を抜いて 1700 秒で電池 19%、1760 秒で 9%（止める）
+    session: [[0, 'ok'], [1100, 'call'], [1130, 'ok']],
+    device: [[0, 0.64, true], [1650, 0.21, false], [1700, 0.19, false], [1760, 0.09, false]],
   }));
   // 3) 昼の生活音 10 分（誤検知の試験）: 知らせる音は鳴らない。似た音がしきい値の近くまで来る
   out('sound_id', 'daytime_noise', build({
@@ -124,4 +140,16 @@ export function makeP08Fixtures(out) {
     loc: [{ t: 0, at: 'home' }],
   }));
 }
-export default makeP08Fixtures;
+
+// 4) 地下鉄（オフラインの保留）: 電波の無い所で曲を聞き、音の特徴だけ保存 → 60 秒で電波が戻って照合する
+export function makeP08Subway(out) {
+  out('sound_id', 'subway', build({
+    name: 'subway', seconds: 90, seed: 41,
+    base: { speech: 0.3, footsteps: 0.2, music: 0.05 },
+    songs: [{ id: 'c-0733', from: 0, to: 30, need: 4200 }],
+    events: [{ label: 'music', from: 0, to: 30, peak: 0.8, noLabel: true }],
+    loc: [{ t: 0, at: 'cafe', acc: 25 }],
+    net: [[0, false], [60, true]],
+  }));
+}
+export default (out) => { makeP08Fixtures(out); makeP08Subway(out); };

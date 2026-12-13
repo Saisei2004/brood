@@ -13,14 +13,21 @@ const ANSWERS = new Map();   // app id（'*' は全アプリ）→ fn
 /** アプリの答え方を決める。app を付けるとそのアプリだけ */
 export function defineAiAnswer(fn, { app = '*' } = {}) { ANSWERS.set(app, fn); }
 
+/** 鍵の名前から、それらしい見本（名刺・ラベルの読み取りなど。生成した小アプリの模擬で使う） */
+const SAMPLE_BY_KEY = [
+  [/^(name|full_?name|person)$/, '山田 花子'], [/company|org|organization/, 'みどり商事株式会社'], [/phone|tel/, '03-1234-5678'],
+  [/mail/, 'hanako@example.jp'], [/^(title|role|position|job)/, '営業部 主任'], [/address/, '東京都千代田区丸の内1-1'], [/url|web|site/, 'https://example.jp'],
+  [/summary|memo|note/, '（模擬の要約）'], [/category|kind|type/, 'その他'],
+];
 /** output の形から見本の値を作る */
-export function sampleOf(spec) {
+export function sampleOf(spec, key = '') {
   if (spec == null) return '（模擬の答え）';
   if (Array.isArray(spec)) return [];
   if (typeof spec === 'object') {
-    if (spec.type) return sampleOf(spec.type);
-    return Object.fromEntries(Object.entries(spec).map(([k, v]) => [k, sampleOf(v)]));
+    if (spec.type) return sampleOf(spec.type, key);
+    return Object.fromEntries(Object.entries(spec).map(([k, v]) => [k, sampleOf(v, k)]));
   }
+  if (key && /^(string|text|str)\b/.test(String(spec))) { const hit = SAMPLE_BY_KEY.find(([re]) => re.test(key)); if (hit) return hit[1]; }
   const s = String(spec);
   if (/^(string|text|str)\b/.test(s)) return '（模擬の答え）';
   if (/^(int|integer|number|float|num)\b/.test(s)) return 0;

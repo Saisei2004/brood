@@ -1,0 +1,57 @@
+# 見本 1: 水を飲んだ量（記録して、今日の合計を目標と比べる。振り返り）
+spec: dodai/1
+meta:
+  id: water_log
+  name: 水分
+  version: 1
+  icon: drop
+  accent: cyan
+  description: 飲んだ水の量を記録し、今日の合計を目標と比べます
+  permissions:
+    - {kind: notifications, optional: true, reason: 夕方に今日の量が少ない時だけ知らせます}
+  entry: home
+
+settings:
+  goal_ml: {type: int, default: 1500, min: 500, max: 4000, label: 1日の目標（ml）}
+  remind: {type: bool, default: false, label: 夕方の知らせ}
+
+data:
+  tables:
+    drinks:
+      amount_ml: int
+      kind: enum(water|tea|coffee|other)
+      drunk_at: ts
+
+nodes:
+  drunk: {type: proc.aggregate, source: "drinks where drunk_at >= ${today}", op: sum, field: amount_ml}
+  streak: {type: proc.aggregate, source: drinks, op: consecutive_days}
+  history: {type: recipe.history, table: drinks, date: drunk_at, value: amount_ml}
+
+rules:
+  - {when: {at: "18:00"}, if: "settings.remind && drunk.value < settings.goal_ml", do: {notify: "今日はまだ${drunk.value}mlです"}}
+
+screens:
+  home:
+    type: tabs
+    tabs:
+      - {screen: today_screen, label: 今日, icon: drop}
+      - {screen: history, label: 履歴, icon: chart.bar}
+      - {screen: settings, label: 設定, icon: gearshape}
+  today_screen:
+    title: 今日
+    body:
+      - {type: ui.gauge, label: 今日の量（ml）, value: "${drunk.value}", max: "${settings.goal_ml}"}
+      - {type: ui.text, text: "${streak.value}日続けて記録しています", when: "streak.value > 1"}
+      - {type: ui.list, title: 今日の記録, source: "drinks where drunk_at >= ${today} order by drunk_at desc", row: {title: "${amount_ml}ml", subtitle: "${hm(drunk_at)}"}, swipe: [delete], empty: 飲んだ記録がここに並びます}
+      - {type: ui.button, label: 記録, icon: plus, role: primary, tap: "sheet:add"}
+  add:
+    type: sheet
+    title: 飲んだ量
+    body:
+      - type: ui.form
+        bind: drinks
+        fields:
+          - {bind: amount_ml, label: 量（ml）, kind: stepper, default: 200, min: 50, max: 1000, step: 50}
+          - {bind: kind, label: 種類, options: [{value: water, label: 水}, {value: tea, label: お茶}, {value: coffee, label: コーヒー}, {value: other, label: ほか}]}
+          - {bind: drunk_at, label: 時刻, kind: datetime}
+        submit: "write:drinks"

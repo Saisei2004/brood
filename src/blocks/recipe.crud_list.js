@@ -9,23 +9,27 @@ registerBlock('recipe.crud_list', {
     const order = api.raw('order') || 'updated_at desc';
     const row = { title: api.raw('title') || '${name}' };
     if (api.raw('subtitle')) row.subtitle = api.raw('subtitle');
+    if (api.raw('thumb')) row.thumb = api.raw('thumb');
     const children = api.raw('children');
+    // fields（[{bind, label, kind, options, min, max, step, default, optional}]）があれば、編集の欄と詳細の並びはその順と名前で出す
+    const fields = Array.isArray(api.raw('fields')) ? api.raw('fields') : null;
+    const groupBy = api.raw('group_by');
     return {
       screens: () => ({
         [`${id}.list`]: {
           type: 'stack', template: 'T01', recipe: id,
-          body: [{ type: 'ui.list', source: `${table} order by ${order}`, row, tap: `go:${id}.detail`, swipe: ['trash'], _children: children, _empty: 'list' }],
+          body: [{ type: 'ui.list', source: `${table} order by ${order}`, row, tap: `go:${id}.detail`, swipe: ['trash'], _children: children, _empty: 'list', ...(api.raw('empty') ? { empty: api.raw('empty') } : {}), ...(groupBy ? { group_by: groupBy } : {}) }],
           toolbar: [{ label: '追加', icon: 'plus', tap: `go:${id}.edit` }],
         },
         [`${id}.detail`]: {
           type: 'stack', template: 'T01', recipe: id, detail: true,
           body: [
-            { type: 'ui._detail', table, title: row.title },
+            { type: 'ui._detail', table, title: row.title, ...(fields ? { fields } : {}) },
             ...(children ? [{ type: 'ui.list', title: '内容', source: `${children} where ${fkTo(api, children, table)} = \${row.id} order by pos`, _children: null, _childOf: table }] : []),
           ],
           toolbar: [{ label: '編集', tap: `go:${id}.edit` }],
         },
-        [`${id}.edit`]: { type: 'sheet', template: 'T07', recipe: id, title: '編集', body: [{ type: 'ui._edit', table }] },
+        [`${id}.edit`]: { type: 'sheet', template: 'T07', recipe: id, title: '${row ? "編集" : "追加"}', body: [fields ? { type: 'ui.form', bind: table, fields, submit: `write:${table}` } : { type: 'ui._edit', table }] },
         [`${id}.trash`]: { type: 'stack', template: 'T01', title: '最近削除した項目', body: [{ type: 'ui.list', source: `${table} where deleted_at is not null order by deleted_at desc`, row, _trash: true }] },
       }),
       actions: { run: () => api.exec(`go:${id}.list`) },

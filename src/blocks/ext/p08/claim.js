@@ -13,7 +13,7 @@ export function micInUse(rt) {
   for (const n of rt.nodes.values()) {
     const o = n.out;
     if (n.cfg.type === 'input.song_recognize' && (o.state === 'listening' || o.state === 'searching' || o.auto)) return true;
-    if (n.cfg.type === 'ctrl.background' && (o.on || (o.peek_until && rt.t < o.peek_until))) return true;
+    if (n.cfg.type === 'ctrl.background' && ((o.on && !o.paused) || (o.peek_until && rt.t < o.peek_until))) return true;
   }
   return !!rt.ui?.p08_teach?.recording;
 }

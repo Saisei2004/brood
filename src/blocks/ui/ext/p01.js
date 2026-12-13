@@ -3,3 +3,4 @@
 import './p01/game_map.js';
 import './p01/ar_stage.js';
 import './p01/dex.js';
+import './p01/play.js';

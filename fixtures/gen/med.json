@@ -1,0 +1,208 @@
+{
+ "format": "dodai-gen/1",
+ "id": "6db97f6a",
+ "at": "2026-12-13T16:51:42.813Z",
+ "request": "薬の飲み忘れを防ぎたい。朝と夜に飲む薬がある",
+ "plan": {
+  "name": "服薬チェック",
+  "summary": "朝と夜の服薬を記録し飲み忘れを防ぐ"
+ },
+ "questions": [
+  {
+   "text": "飲む時刻に通知を送りますか？",
+   "choices": [
+    "通知する",
+    "通知しない"
+   ]
+  },
+  {
+   "text": "薬の名前ごとに分けて記録する？",
+   "choices": [
+    "朝・夜でまとめる",
+    "薬ごとに分ける"
+   ]
+  }
+ ],
+ "answers": [
+  "通知する",
+  "朝・夜でまとめる"
+ ],
+ "models": {
+  "build": "gemini-3.8-flash",
+  "understand": "gemini-3.8-flash"
+ },
+ "thinking": "low",
+ "prompt": {
+  "hash": "f6f2ba50f4",
+  "bytes": 33024,
+  "file": "out/gen/prompts/f6f2ba50f4.md"
+ },
+ "calls": [
+  {
+   "phase": "understand",
+   "model": "gemini-3.8-flash",
+   "usage": {
+    "prompt": 258,
+    "output": 131,
+    "thinking": 0,
+    "cached": 0
+   },
+   "ms": 8684
+  },
+  {
+   "phase": "build",
+   "model": "gemini-3.8-flash",
+   "usage": {
+    "prompt": 9923,
+    "output": 835,
+    "thinking": 0,
+    "cached": 0
+   },
+   "ms": 6383
+  },
+  {
+   "phase": "repair1",
+   "model": "gemini-3.8-flash",
+   "usage": {
+    "prompt": 10945,
+    "output": 861,
+    "thinking": 0,
+    "cached": 7778
+   },
+   "ms": 6472
+  }
+ ],
+ "tokens": {
+  "prompt": 21126,
+  "output": 1827,
+  "thinking": 0
+ },
+ "usd": 0.0227,
+ "jpy": 3.52,
+ "seconds": 22.5,
+ "repairs": 1,
+ "ok": true,
+ "checks": [
+  {
+   "ok": false,
+   "errors": [
+    "schema||screens/today_screen/body/2/tap: {'write': 'doses', 'values': {'timing': 'morning', 'taken_at': '${now}'}} is not valid under any of the given schemas",
+    "schema||screens/today_screen/body/4/tap: {'write': 'doses', 'values': {'timing': 'evening', 'taken_at': '${now}'}} is not valid under any of the given schemas",
+    "loader|$.screens.today_screen.body[2].tap.values|模擬のローダー: [object Object]",
+    "loader|$.screens.today_screen.body[4].tap.values|模擬のローダー: [object Object]"
+   ],
+   "size": {
+    "raw": 2.6,
+    "gz": 1
+   }
+  },
+  {
+   "ok": true,
+   "errors": [],
+   "size": {
+    "raw": 2.6,
+    "gz": 1.1
+   }
+  }
+ ],
+ "size": {
+  "raw": 2.6,
+  "gz": 1.1
+ },
+ "result": {
+  "ok": true,
+  "app": {
+   "id": "med_check",
+   "name": "服薬",
+   "icon": "pills",
+   "accent": "teal",
+   "about": "朝と夜の服薬を記録し飲み忘れを防ぎます"
+  },
+  "reason": null,
+  "detail": null
+ },
+ "yaml": "spec: dodai/1\nmeta:\n  id: med_check\n  name: 服薬\n  version: 1\n  icon: pills\n  accent: teal\n  description: 朝と夜の服薬を記録し飲み忘れを防ぎます\n  permissions:\n    - {kind: notifications, optional: true, reason: 朝と夜の服薬時刻に飲み忘れ防止の通知を送ります}\n  entry: home\n\nsettings:\n  morning_time: {type: time, default: \"08:00\", label: 朝の服薬時刻}\n  evening_time: {type: time, default: \"20:00\", label: 夜の服薬時刻}\n  remind: {type: bool, default: true, label: 服薬通知}\n\ndata:\n  tables:\n    doses:\n      timing: enum(morning|evening)\n      taken_at: ts\n\nnodes:\n  morning_done: {type: proc.aggregate, source: \"doses where timing = 'morning' and taken_at >= ${today}\", op: count}\n  evening_done: {type: proc.aggregate, source: \"doses where timing = 'evening' and taken_at >= ${today}\", op: count}\n  streak: {type: proc.aggregate, source: doses, op: consecutive_days}\n  history: {type: recipe.history, table: doses, date: taken_at, value: count}\n\nrules:\n  - {when: {at: \"${settings.morning_time}\"}, if: \"settings.remind && morning_done.value == 0\", do: {notify: 朝の薬を飲む時間です}}\n  - {when: {at: \"${settings.evening_time}\"}, if: \"settings.remind && evening_done.value == 0\", do: {notify: 夜の薬を飲む時間です}}\n\nscreens:\n  home:\n    type: tabs\n    tabs:\n      - {screen: today_screen, label: 今日, icon: pills}\n      - {screen: history, label: 履歴, icon: calendar}\n      - {screen: settings, label: 設定, icon: gearshape}\n  today_screen:\n    title: 今日\n    body:\n      - {type: ui.text, text: \"${streak.value}日続けて記録しています\", when: \"streak.value > 1\"}\n      - {type: ui.card, title: 朝の薬, text: \"${morning_done.value > 0 ? '服用済み' : 'まだ飲んでいません'}\"}\n      - {type: ui.card, title: 夜の薬, text: \"${evening_done.value > 0 ? '服用済み' : 'まだ飲んでいません'}\"}\n      - {type: ui.list, title: 今日の記録, source: \"doses where taken_at >= ${today} order by taken_at desc\", row: {title: \"${timing == 'morning' ? '朝の薬' : '夜の薬'}\", subtitle: \"${hm(taken_at)}\"}, swipe: [delete], empty: 今日の服薬記録がここに並びます}\n      - {type: ui.button, label: 記録, icon: plus, role: primary, tap: \"sheet:add_screen\"}\n  add_screen:\n    type: sheet\n    title: 服薬の記録\n    body:\n      - type: ui.form\n        bind: doses\n        fields:\n          - {bind: timing, label: タイミング, options: [{value: morning, label: 朝}, {value: evening, label: 夜}], default: \"${morning_done.value == 0 ? 'morning' : 'evening'}\"}\n          - {bind: taken_at, label: 時刻, kind: datetime}\n        submit: \"write:doses\"\n",
+ "events": [
+  {
+   "t": 0,
+   "type": "stage",
+   "stage": 0,
+   "label": "理解"
+  },
+  {
+   "t": 8684,
+   "type": "plan",
+   "name": "服薬チェック",
+   "summary": "朝と夜の服薬を記録し飲み忘れを防ぐ"
+  },
+  {
+   "t": 8684,
+   "type": "questions",
+   "questions": [
+    {
+     "text": "飲む時刻に通知を送りますか？",
+     "choices": [
+      "通知する",
+      "通知しない"
+     ]
+    },
+    {
+     "text": "薬の名前ごとに分けて記録する？",
+     "choices": [
+      "朝・夜でまとめる",
+      "薬ごとに分ける"
+     ]
+    }
+   ]
+  },
+  {
+   "t": 8684,
+   "type": "answers",
+   "answers": [
+    "通知する",
+    "朝・夜でまとめる"
+   ]
+  },
+  {
+   "t": 8684,
+   "type": "stage",
+   "stage": 1,
+   "label": "組み立て"
+  },
+  {
+   "t": 15070,
+   "type": "stage",
+   "stage": 2,
+   "label": "検査"
+  },
+  {
+   "t": 15556,
+   "type": "retry",
+   "n": 1,
+   "errors": [
+    "screens/today_screen/body/2/tap: {'write': 'doses', 'values': {'timing': 'morning', 'taken_at': '${now}'}} is not valid under any of the given schemas",
+    "screens/today_screen/body/4/tap: {'write': 'doses', 'values': {'timing': 'evening', 'taken_at': '${now}'}} is not valid under any of the given schemas",
+    "模擬のローダー: [object Object]",
+    "模擬のローダー: [object Object]"
+   ]
+  },
+  {
+   "t": 22516,
+   "type": "stage",
+   "stage": 3,
+   "label": "配置"
+  },
+  {
+   "t": 22516,
+   "type": "done",
+   "app": {
+    "id": "med_check",
+    "name": "服薬",
+    "icon": "pills",
+    "accent": "teal",
+    "about": "朝と夜の服薬を記録し飲み忘れを防ぎます"
+   },
+   "yaml": "spec: dodai/1\nmeta:\n  id: med_check\n  name: 服薬\n  version: 1\n  icon: pills\n  accent: teal\n  description: 朝と夜の服薬を記録し飲み忘れを防ぎます\n  permissions:\n    - {kind: notifications, optional: true, reason: 朝と夜の服薬時刻に飲み忘れ防止の通知を送ります}\n  entry: home\n\nsettings:\n  morning_time: {type: time, default: \"08:00\", label: 朝の服薬時刻}\n  evening_time: {type: time, default: \"20:00\", label: 夜の服薬時刻}\n  remind: {type: bool, default: true, label: 服薬通知}\n\ndata:\n  tables:\n    doses:\n      timing: enum(morning|evening)\n      taken_at: ts\n\nnodes:\n  morning_done: {type: proc.aggregate, source: \"doses where timing = 'morning' and taken_at >= ${today}\", op: count}\n  evening_done: {type: proc.aggregate, source: \"doses where timing = 'evening' and taken_at >= ${today}\", op: count}\n  streak: {type: proc.aggregate, source: doses, op: consecutive_days}\n  history: {type: recipe.history, table: doses, date: taken_at, value: count}\n\nrules:\n  - {when: {at: \"${settings.morning_time}\"}, if: \"settings.remind && morning_done.value == 0\", do: {notify: 朝の薬を飲む時間です}}\n  - {when: {at: \"${settings.evening_time}\"}, if: \"settings.remind && evening_done.value == 0\", do: {notify: 夜の薬を飲む時間です}}\n\nscreens:\n  home:\n    type: tabs\n    tabs:\n      - {screen: today_screen, label: 今日, icon: pills}\n      - {screen: history, label: 履歴, icon: calendar}\n      - {screen: settings, label: 設定, icon: gearshape}\n  today_screen:\n    title: 今日\n    body:\n      - {type: ui.text, text: \"${streak.value}日続けて記録しています\", when: \"streak.value > 1\"}\n      - {type: ui.card, title: 朝の薬, text: \"${morning_done.value > 0 ? '服用済み' : 'まだ飲んでいません'}\"}\n      - {type: ui.card, title: 夜の薬, text: \"${evening_done.value > 0 ? '服用済み' : 'まだ飲んでいません'}\"}\n      - {type: ui.list, title: 今日の記録, source: \"doses where taken_at >= ${today} order by taken_at desc\", row: {title: \"${timing == 'morning' ? '朝の薬' : '夜の薬'}\", subtitle: \"${hm(taken_at)}\"}, swipe: [delete], empty: 今日の服薬記録がここに並びます}\n      - {type: ui.button, label: 記録, icon: plus, role: primary, tap: \"sheet:add_screen\"}\n  add_screen:\n    type: sheet\n    title: 服薬の記録\n    body:\n      - type: ui.form\n        bind: doses\n        fields:\n          - {bind: timing, label: タイミング, options: [{value: morning, label: 朝}, {value: evening, label: 夜}], default: \"${morning_done.value == 0 ? 'morning' : 'evening'}\"}\n          - {bind: taken_at, label: 時刻, kind: datetime}\n        submit: \"write:doses\"\n"
+  }
+ ]
+}

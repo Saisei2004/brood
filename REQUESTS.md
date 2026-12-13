@@ -182,3 +182,62 @@ p10: 解錠の確認が §10 P10 では holdToConfirm（長押し）、§5.7 で
 p09: 大きなシートを上げた時、後ろの画面を scale(0.94)＋暗幕にする iOS の見せ方を土台のシートに入れてほしい（CRITIQUE-visual M-6）。
 p06: 設定の型（T09）に、アプリが「見本の記録を削除」の行（破壊的な文字の行）を置ける口がほしい（CRITIQUE-ux 06-10 の後半。今は記録の並びの帯のリンクだけ）。
 p06: 設定の行の条件付き表示（例 `when: settings.daily_reminder`）を定義で書けるようにしてほしい（CRITIQUE-ux 06-12。今は p06.css の :has で隠している）。
+
+
+## 抜けの点検（2026-12-14、10 担当の要望）
+
+共通して多いのは「台本に文字を打つ動作」（p02・p05・p07）、「部品からオフラインを読む口」（p02・p08）、「make-fixtures.mjs を 1 アプリだけ回す・録画の目録 fixtures/rec/index.json の更新」（p01・p05・p08）、「トーストの置き場所」（p02・p08・p10）。
+
+### p01 ノラリさんぽ（location_game）
+- 台本の頭に `"rec": "<録画名>"` を書けるようにしてほしい。新しい録画 walk_evening を使う台本は `--url rec=/fixtures/rec/location_game/walk_evening.json` で撮っている（Git Bash では MSYS_NO_PATHCONV=1 が要る）。
+- `fixtures/rec/index.json`（make-fixtures.mjs が書く共有の目録）に location_game の walk_evening を足してほしい。他のアプリの録画を書き直さないよう make-fixtures.mjs は回さず、p01 の録画だけ作った。目録に無いので `rec=walk_evening` の短い名前では開けず、上のとおり「/」から始まる道で開いている。
+
+### p02 道帳（maps）
+- 1. T02 の地図の中心・拡大と、地図の長押し（押した地点の街の座標）を部品から使えるようにしてほしい（例: `rt.ui[map.id] = {center, zoom}` と `pins.hold: <動作>`／`ui.<map>.hold` の出来事に `{x, y}`）。なぜ: ◎の「この辺で探す」（S6）と「長押しでピン」（M11）が作れない。代わり: 「広い範囲で探す」だけで済ませた。
+- 2. オフラインの状態（`&offline=` と台本の `offline`）を実行系から読めるようにしてほしい（例: `rt.offline` か式の `net.offline`）。なぜ: 圏外の時に保存した場所だけで探す・持ち出した経路で案内を続ける（O2・O3）を見せられない。代わり: 未対応のまま。
+- 3. トーストが T02 の案内板（hero）を避けない（案内中に出すと案内板に重なる）。代わり: トーストの文を 1 行に短くした。
+- 4. 台本に文字を打つ動作（例 `{"type": "css:…", "text": "…"}`）が欲しい。なぜ: 文字の検索・保存のメモを台本で見せられない。
+
+### p03 運動記録（activity）
+- tools/shoot.mjs の 1 本 240 秒の上限: 他の担当と同時に撮ると activity.json（長い早送りあり）に場面を足すだけで時間切れになった（写真 0 枚）。代わりに台本を分けた（activity_laps.json）。上限を台本で延ばせると良い。
+
+### p04 姿勢トレ（pose_fitness）
+- 録画をセットごと（種目ごと）に選べるようにしてほしい: 録画はアプリを開いた時に 1 本だけ決まるので、メニューの途中で種目が変わっても同じ映像が流れる。代わりに p04 の input.camera を包み、腕立て伏せ・プランクの時だけ骨格を生成した（`src/blocks/ext/p04/sim.js`）。
+- 土台の proc.hold_timer は一時停止（enabled が偽）で時間を 0 に戻し、proc.form_rules に「角度が小さすぎる」の規則（angle_min）が無い。p04 では `{ app }` で包んで直した。共有側でも直すと他の種目アプリで使える。
+
+### p05 写真なおし（photo_editor）
+- `tools/make-fixtures.mjs` を「1 つのアプリだけ」作れるようにしたい（`--app`）。今は全アプリの録画と `fixtures/rec/index.json` を書き直すので、p05 の録画だけを一時の台本（scratchpad の mkfix.mjs）で書いた。`fixtures/rec/index.json` に新しい録画 `reedit_step`・`text_curve` が載っていない（Node の試験は直接読むので動く。舞台の `?rec=` で選ぶには目録に要る）。調整役が make-fixtures を回すときに載る。
+- 台本に「文字を打つ」動作（例 `{"type": "css:…", "text": "…"}`）が欲しい。今は文字の欄に打てないため、写真の場所・日付の候補チップで文字を入れる場面にした。
+
+### p06 ひび帳（journal）
+- 設定（T09）の「記録を書き出す」が `export:all` の効果（トースト）だけで、アプリの書き出し画面へ行けない。→ ひび帳の output.export が自分の実行系の `rt.effect` を包み、`export` の効果をこの画面への移動に変えて回避。T09 から output.export の画面（または定義の画面名）を開ける形が欲しい。
+- 小アプリが裏に回った・戻った出来事（app.background／app.resume）が無く、60秒の再ロックと画面を隠すが作れない。
+- 記号の表に `square.and.arrow.down`（保存）・`calendar.badge.checkmark` 相当が無い（`calendar-days` で代用、保存のボタンは記号なし）。
+
+### p07 なにこれ（visual_lens）
+- `ui.button` の `role: destructive` が一覧の型で行（_asRow）になる時、赤くならず › が付く（`src/blocks/ui/ui.button.js`）。行に `destructive: true, action: true, chevron: false` を渡してほしい。代わりに p07 の `parts.js` で visual_lens の時だけ包み直した。
+- 台本に文字を入力する動作（例 `{"type": "css:…", "text": "…"}`）が無い。自由入力の欄を台本で見せられないので、声（say）で代わりに見せた。
+- 一度だけ `shoot.mjs` が白い画面のまま時間切れになった（404 が 2 件。同時に 9 人が撮っている時の一時的な物らしく、撮り直しで通った）。
+
+### p08 音の認識（sound_id）
+- トーストがオフラインの帯（`kit.offlineStrip`）と同じ位置に重なり、下の帯の文字が透けて読めない。オフライン中の知らせはトーストを使わず、待受の下の「照合待ちの曲」の行で伝えた。
+- オフラインの帯が大見出し（履歴など）に重なる（`view.setOffline` の帯の位置）。p08 では直していない。
+- 部品からオフラインかどうかを読む口が無い（`rt` に状態が無い）。`common.js` で `view.setOffline` を包んで `rt.ui.p08_offline` に写して回避した。`rt.offline` のような共通の値があると良い。
+- 電池・通話の中断を台本から起こす動作が無い（`{device: {battery: 0.19}}` のような段）。録画の試験の長さより後に device・session の点を置いて、台本は早送りで届かせた。
+- 録画の目録 `fixtures/rec/index.json` は共有なので subway を足していない（舞台で `?rec=subway` を開く時だけ要る）。make-fixtures を回す時に入る。
+
+### p09 食事記録（meal_log）
+- T06 が大見出しの下の副題（`o.sub`。タブの先頭の画面には `dateLine` が渡っている）を描かない。日付の行を出すため、定義の先頭に `ui.text id: day_nav` を置き、p09 の claim で日付の行に差し替えて回避した。T06 に「見出しの下の 1 行」の置き場所があると良い
+- 台本の `tap` は `scrollIntoView({block: 'nearest'})` で寄せるため、画面の下のほうの部品はタブバーの裏に入る。月の暦を撮るために、暦の下の行を押して寄せた（`css:.p09-cal + div .row:nth-child(2)`）。タブバーの高さ分の `scroll-margin` があると良い
+- `button:今日` が自分の「今日」のボタンでなくタブバーの「今日」を押す（後ろの要素を選ぶため）。台本は `css:.p09-dn-today` で回避
+
+### p10 家電操作（home_control）
+- 記号表に `checklist`・`flowchart`・`mic.slash` などの意味名が無く、丸で描かれる（履歴の鎖の記号が丸になっていた）。代わりに Lucide の名前（`workflow`・`mic-off`）と既存の `play.circle` を直接使った。意味名を足してほしい。
+- 定義のタブの icon は `^[a-z0-9.]+$` なので Lucide の名前（`list-checks`）が書けない。場面のタブは `play.circle` にした。
+- T06 の場面チップに長押し（編集へ）や最後の「＋」の口が無い。代わりに場面のタブを足した。チップの長押しを型に足せると、家の画面から直接直せる。
+- 右上のボタンが 2 つになるとトーストが狭く、2 行に収まりにくい。トーストの幅の決め方（ボタンの段の下に置くなど）を見直してほしい。こちらは文を短くして回避した。
+
+### 作る（本物の生成）から（2026-12-14）
+- 共有の実装を足した: `proc.aggregate`・`input.timer`・`output.notify`、`ui.form` の欄の種類、`data.write` の `values` と動作 `run`（出口 `done` も出すようになった）、規則の時刻の条件。アプリごとの包み（`claim.js` の `{ app }` 付きの登録）がある所はそちらが先に効くので、ペルソナの動きは変わらない（既存の試験 40 件は合格のまま）。
+- 共有の T11 は、タブの中なら下のボタンをタブバーの上に置き、選択・文・数字で始まる時は上の帯の下から並べるようにした（主役の hero・大きな時計で始まる画面は変えていない）。
+- 残り: 計算で出せる値（睡眠時間＝起床−就寝など）を AI が入力欄にすることがある。検査で「列が他の列から出せる」を見つける決まりを考えたい（GEN-EVAL.md）。

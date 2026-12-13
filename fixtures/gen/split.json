@@ -1,0 +1,157 @@
+{
+ "format": "dodai-gen/1",
+ "id": "86fbdb2f",
+ "at": "2026-12-13T16:51:50.978Z",
+ "request": "旅行の割り勘を計算したい。誰がいくら払ったかを入れると、一人いくらか出してほしい",
+ "plan": {
+  "name": "旅行ワリカン",
+  "summary": "立替の支出を記録し1人あたりの支払額と精算額を計算"
+ },
+ "questions": [
+  {
+   "text": "精算の計算方法はどちらにしますか？",
+   "choices": [
+    "均等に割り勘",
+    "傾斜配分もしたい"
+   ]
+  }
+ ],
+ "answers": [
+  "均等に割り勘"
+ ],
+ "models": {
+  "build": "gemini-3.8-flash",
+  "understand": "gemini-3.8-flash"
+ },
+ "thinking": "low",
+ "prompt": {
+  "hash": "f6f2ba50f4",
+  "bytes": 33024,
+  "file": "out/gen/prompts/f6f2ba50f4.md"
+ },
+ "calls": [
+  {
+   "phase": "understand",
+   "model": "gemini-3.8-flash",
+   "usage": {
+    "prompt": 267,
+    "output": 99,
+    "thinking": 0,
+    "cached": 0
+   },
+   "ms": 2557
+  },
+  {
+   "phase": "build",
+   "model": "gemini-3.8-flash",
+   "usage": {
+    "prompt": 9920,
+    "output": 653,
+    "thinking": 0,
+    "cached": 0
+   },
+   "ms": 5440
+  }
+ ],
+ "tokens": {
+  "prompt": 10187,
+  "output": 752,
+  "thinking": 0
+ },
+ "usd": 0.0105,
+ "jpy": 1.62,
+ "seconds": 8.5,
+ "repairs": 0,
+ "ok": true,
+ "checks": [
+  {
+   "ok": true,
+   "errors": [],
+   "size": {
+    "raw": 1.9,
+    "gz": 0.9
+   }
+  }
+ ],
+ "size": {
+  "raw": 1.9,
+  "gz": 0.9
+ },
+ "result": {
+  "ok": true,
+  "app": {
+   "id": "trip_split",
+   "name": "割り勘",
+   "icon": "yensign",
+   "accent": "orange",
+   "about": "旅行の立替を記録し、合計と1人あたりの支払額を計算します"
+  },
+  "reason": null,
+  "detail": null
+ },
+ "yaml": "spec: dodai/1\nmeta:\n  id: trip_split\n  name: 割り勘\n  version: 1\n  icon: yensign\n  accent: orange\n  description: 旅行の立替を記録し、合計と1人あたりの支払額を計算します\n  entry: home\n\nsettings:\n  members: {type: int, default: 3, min: 2, max: 20, label: 旅行の人数（人）}\n\ndata:\n  tables:\n    expenses:\n      title: text\n      payer: text\n      amount: int\n      paid_at: ts\n\nnodes:\n  total: {type: proc.aggregate, source: expenses, op: sum, field: amount}\n  count: {type: proc.aggregate, source: expenses, op: count}\n\nscreens:\n  home:\n    type: tabs\n    tabs:\n      - {screen: summary_screen, label: 精算, icon: banknote}\n      - {screen: list_screen, label: 一覧, icon: list.bullet}\n      - {screen: settings, label: 設定, icon: gearshape}\n  summary_screen:\n    title: 精算\n    body:\n      - {type: ui.metric, label: 1人あたり（円）, value: \"${total.value > 0 ? round(total.value / settings.members) : 0}\", prominence: hero}\n      - {type: ui.metric, label: 合計支出（円）, value: \"${total.value > 0 ? total.value : 0}\"}\n      - {type: ui.text, text: \"参加人数: ${settings.members}人 / 記録: ${count.value}件\"}\n      - {type: ui.button, label: 支出を記録, icon: plus, role: primary, tap: \"sheet:add_expense\"}\n  list_screen:\n    title: 支出一覧\n    body:\n      - type: ui.list\n        source: expenses order by paid_at desc\n        row:\n          title: \"${title}\"\n          subtitle: \"${payer}が立替・${amount}円\"\n        swipe: [delete]\n        empty: 立替えた記録がここに並びます\n      - {type: ui.button, label: 支出を記録, icon: plus, role: primary, tap: \"sheet:add_expense\"}\n  add_expense:\n    type: sheet\n    title: 立替の記録\n    body:\n      - type: ui.form\n        bind: expenses\n        fields:\n          - {bind: title, label: 用途}\n          - {bind: payer, label: 払った人}\n          - {bind: amount, label: 金額（円）, kind: number}\n          - {bind: paid_at, label: 日時, kind: datetime}\n        submit: write:expenses\n",
+ "events": [
+  {
+   "t": 0,
+   "type": "stage",
+   "stage": 0,
+   "label": "理解"
+  },
+  {
+   "t": 2557,
+   "type": "plan",
+   "name": "旅行ワリカン",
+   "summary": "立替の支出を記録し1人あたりの支払額と精算額を計算"
+  },
+  {
+   "t": 2557,
+   "type": "questions",
+   "questions": [
+    {
+     "text": "精算の計算方法はどちらにしますか？",
+     "choices": [
+      "均等に割り勘",
+      "傾斜配分もしたい"
+     ]
+    }
+   ]
+  },
+  {
+   "t": 2557,
+   "type": "answers",
+   "answers": [
+    "均等に割り勘"
+   ]
+  },
+  {
+   "t": 2557,
+   "type": "stage",
+   "stage": 1,
+   "label": "組み立て"
+  },
+  {
+   "t": 7999,
+   "type": "stage",
+   "stage": 2,
+   "label": "検査"
+  },
+  {
+   "t": 8473,
+   "type": "stage",
+   "stage": 3,
+   "label": "配置"
+  },
+  {
+   "t": 8473,
+   "type": "done",
+   "app": {
+    "id": "trip_split",
+    "name": "割り勘",
+    "icon": "yensign",
+    "accent": "orange",
+    "about": "旅行の立替を記録し、合計と1人あたりの支払額を計算します"
+   },
+   "yaml": "spec: dodai/1\nmeta:\n  id: trip_split\n  name: 割り勘\n  version: 1\n  icon: yensign\n  accent: orange\n  description: 旅行の立替を記録し、合計と1人あたりの支払額を計算します\n  entry: home\n\nsettings:\n  members: {type: int, default: 3, min: 2, max: 20, label: 旅行の人数（人）}\n\ndata:\n  tables:\n    expenses:\n      title: text\n      payer: text\n      amount: int\n      paid_at: ts\n\nnodes:\n  total: {type: proc.aggregate, source: expenses, op: sum, field: amount}\n  count: {type: proc.aggregate, source: expenses, op: count}\n\nscreens:\n  home:\n    type: tabs\n    tabs:\n      - {screen: summary_screen, label: 精算, icon: banknote}\n      - {screen: list_screen, label: 一覧, icon: list.bullet}\n      - {screen: settings, label: 設定, icon: gearshape}\n  summary_screen:\n    title: 精算\n    body:\n      - {type: ui.metric, label: 1人あたり（円）, value: \"${total.value > 0 ? round(total.value / settings.members) : 0}\", prominence: hero}\n      - {type: ui.metric, label: 合計支出（円）, value: \"${total.value > 0 ? total.value : 0}\"}\n      - {type: ui.text, text: \"参加人数: ${settings.members}人 / 記録: ${count.value}件\"}\n      - {type: ui.button, label: 支出を記録, icon: plus, role: primary, tap: \"sheet:add_expense\"}\n  list_screen:\n    title: 支出一覧\n    body:\n      - type: ui.list\n        source: expenses order by paid_at desc\n        row:\n          title: \"${title}\"\n          subtitle: \"${payer}が立替・${amount}円\"\n        swipe: [delete]\n        empty: 立替えた記録がここに並びます\n      - {type: ui.button, label: 支出を記録, icon: plus, role: primary, tap: \"sheet:add_expense\"}\n  add_expense:\n    type: sheet\n    title: 立替の記録\n    body:\n      - type: ui.form\n        bind: expenses\n        fields:\n          - {bind: title, label: 用途}\n          - {bind: payer, label: 払った人}\n          - {bind: amount, label: 金額（円）, kind: number}\n          - {bind: paid_at, label: 日時, kind: datetime}\n        submit: write:expenses\n"
+  }
+ ]
+}

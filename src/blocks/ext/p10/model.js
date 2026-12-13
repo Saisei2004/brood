@@ -103,13 +103,15 @@ export function describe(dev, set, before = dev.state || {}) {
 /** 場面の中身（scenes.actions）を、今の状態から実際に変わる命令だけにする */
 export function sceneCommands(actions, devices) {
   const out = [];
+  let delay = 0;   // 「待つ」手順（{wait: 秒}）の後の命令は、その分だけ遅らせる
   for (const a of actions || []) {
+    if (a.wait) { delay += Number(a.wait) || 0; continue; }
     const targets = a.dev === '*light' ? devices.filter((d) => d.kind === 'light') : a.dev === '*all' ? devices.filter((d) => ['light', 'tv', 'aircon', 'audio', 'heater'].includes(d.kind)) : devices.filter((d) => d.slug === a.dev);
     for (const d of targets) {
       const s = d.state || {};
       const set = {};
       for (const [k, v] of Object.entries(a.set)) if (s[k] !== v) set[k] = v;
-      if (Object.keys(set).length) out.push({ dev: d, set });
+      if (Object.keys(set).length) out.push({ dev: d, set, delay });
     }
   }
   return out;
@@ -160,6 +162,121 @@ export function triggerText(tr, devName = (s) => s) {
   }
   if (tr.kind === 'arrive') return '家に近づいたら（200m）';
   if (tr.kind === 'leave') return '家から離れたら';
-  if (tr.kind === 'temp') return `${devName(tr.dev)}が${tr.below != null ? `${tr.below}℃を下回って` : `${tr.above}℃を上回って`}${tr.for_min}分続いたら`;
+  if (tr.kind === 'temp') {
+    const u = tr.metric === 'hum' ? '%' : '℃', who = tr.metric === 'hum' ? `${devName(tr.dev).replace(/の温湿度$/, '')}の湿度` : devName(tr.dev);
+    return `${who}が${tr.below != null ? `${tr.below}${u}を下回って` : `${tr.above}${u}を上回って`}${tr.for_min}分続いたら`;
+  }
   return '';
 }
+
+/** 7 日の室温の幅（日ごとの最低〜最高）。syntheticDay の形を日ごとに少しずらして作る（模擬） */
+export function syntheticWeek(slug, now, cur) {
+  const days = [];
+  const end = new Date(now); end.setHours(23, 59, 0, 0);
+  for (let i = 6; i >= 0; i--) {
+    const pts = syntheticDay(slug, end.getTime() - i * 86400000, i === 0 ? cur : null).filter((p) => p.t <= now);
+    const shift = Math.sin(i * 2.3 + slug.length) * 0.6;
+    const ts = pts.map((p) => p.temp + (i ? shift : 0));
+    if (!i && cur?.temp != null) ts.push(cur.temp);
+    if (!ts.length) continue;
+    const d = new Date(end.getTime() - i * 86400000);
+    days.push({ label: i === 0 ? '今日' : ['日', '月', '火', '水', '木', '金', '土'][d.getDay()], lo: r1(Math.min(...ts)), hi: r1(Math.max(...ts)) });
+  }
+  return days;
+}
+
+/** 状態の鮮度（最後に値が届いてから）。30 分を超えたら stale */
+export function freshness(at, now) {
+  if (at == null) return { text: '不明', stale: true };
+  const m = Math.floor((now - at) / 60000);
+  return { text: m < 1 ? '今' : m < 60 ? `${m}分前` : `${Math.floor(m / 60)}時間前`, stale: m > 30 };
+}
+
+// ---------- 場面の中身 ----------
+/** 場面に入れられる操作（機器の種類ごと）。危険な操作（暖房器具を入れる・解錠・シャットダウン）は入れない */
+export function sceneOptions(dev) {
+  const o = (label, set) => ({ label, set });
+  switch (dev.kind) {
+    case 'light': return [o('点ける', { power: true }), o('消す', { power: false }), o('明るさ30%で点ける', { power: true, level: 30 })];
+    case 'aircon': return [o('暖房20℃で入れる', { power: true, mode: 'heat', set: 20 }), o('冷房26℃で入れる', { power: true, mode: 'cool', set: 26 }), o('止める', { power: false })];
+    case 'curtain': return [o('開ける', { pos: 100 }), o('閉める', { pos: 0 })];
+    case 'tv': return [o('点ける', { power: true }), o('消す', { power: false })];
+    case 'audio': return [o('電源を入れる', { power: true }), o('電源を切る', { power: false })];
+    case 'heater': return [o('切る', { power: false })];
+    case 'lock': return [o('施錠', { locked: true })];
+    case 'pc': return [o('スリープ', { power: 'sleep' }), o('画面をロック', { locked: true })];
+    default: return [];
+  }
+}
+
+/** 場面の 1 手順を文に（一覧の小見出し・編集の行） */
+export function stepText(a, devices) {
+  if (a.wait) return `${a.wait}秒待つ`;
+  if (a.dev === '*light') return a.set.power ? '照明をすべて点ける' : '照明をすべて消す';
+  if (a.dev === '*all') return '家電をすべて切る';
+  const d = devices.find((x) => x.slug === a.dev);
+  return d ? `${fullName(d)}を${describe(d, a.set, {})}` : '（外した機器）';
+}
+
+// ---------- 声の操作 ----------
+const KIND_WORDS = [['デスクライト', 'light'], ['照明', 'light'], ['電気', 'light'], ['ライト', 'light'], ['エアコン', 'aircon'], ['暖房', 'aircon'], ['冷房', 'aircon'], ['カーテン', 'curtain'], ['テレビ', 'tv'], ['オーディオ', 'audio'], ['ヒーター', 'heater'], ['鍵', 'lock'], ['カギ', 'lock'], ['PC', 'pc'], ['パソコン', 'pc']];
+const zen2han = (s) => s.replace(/[０-９Ａ-Ｚａ-ｚ]/g, (ch) => String.fromCharCode(ch.charCodeAt(0) - 0xfee0));
+
+/**
+ * 話した文を操作の意図に直す（模擬。本物は端末内の音声認識＋端末内の小さな言語モデル）。
+ * 返り値: {type:'set', dev, set, what, keep} | {type:'scene', scene} | {type:'ask', sensors} | {type:'ambiguous', kind, word, candidates, set?} |
+ *         {type:'danger', dev, what} | {type:'unknown'}
+ */
+export function parseVoice(text, devices, scenes = []) {
+  const t = zen2han(String(text || '')).replace(/[\s「」。、？?！!]/g, '');
+  if (!t) return { type: 'unknown' };
+  const room = ROOMS.find((r) => t.includes(r)) || null;
+  // 状態を聞く（何度・湿度）
+  if (/何度|温度は|湿度は|寒い[かの]|暑い[かの]/.test(t)) {
+    const sensors = devices.filter((d) => d.kind === 'sensor' && (!room || d.room === room));
+    return sensors.length ? { type: 'ask', sensors } : { type: 'unknown' };
+  }
+  const kw = KIND_WORDS.find(([w]) => t.includes(w));
+  // 場面（機器の言葉が無い時だけ）
+  if (!kw) { const sc = scenes.find((s) => t.includes(s.name)); return sc ? { type: 'scene', scene: sc } : { type: 'unknown' }; }
+  const [word, kind] = kw;
+  let cands = devices.filter((d) => d.kind === kind && (!room || d.room === room) && (word !== 'デスクライト' || d.name === 'デスクライト'));
+  if (!cands.length) return { type: 'unknown' };
+  const num = /(\d{1,3})(度|℃|%|パーセント)/.exec(t);
+  const off = /消して|消す|切って|切る|止めて|止める|オフ/.test(t);
+  const onW = /つけて|点けて|入れて|オン|つける|点ける/.test(t);
+  const intent = (d) => {
+    const s = d.state || {};
+    const set = {};
+    if (kind === 'aircon') {
+      if (/冷房/.test(t)) set.mode = 'cool'; else if (/暖房/.test(t)) set.mode = 'heat'; else if (/除湿/.test(t)) set.mode = 'dry';
+      if (num) set.set = Math.max(16, Math.min(30, Number(num[1])));
+      if (off) return { set: { power: false } };
+      if (onW || !s.power) set.power = true;
+      return Object.keys(set).length ? { set, keep: s.power && !set.mode ? `${MODES[s.mode] || ''}のまま` : '' } : null;
+    }
+    if (kind === 'light') {
+      if (off) return { set: { power: false } };
+      if (num) return { set: { power: true, level: Math.max(1, Math.min(100, Number(num[1]))) } };
+      if (/暗く/.test(t)) return { set: { power: true, level: 30 } };
+      if (/明るく/.test(t)) return { set: { power: true, level: 100 } };
+      if (onW) return { set: { power: true } };
+      return null;
+    }
+    if (kind === 'curtain') return /閉め/.test(t) ? { set: { pos: 0 } } : /開け/.test(t) ? { set: { pos: 100 } } : null;
+    if (kind === 'lock') return /開け|解錠/.test(t) ? { danger: true, set: { locked: false } } : /閉め|かけ|施錠/.test(t) ? { set: { locked: true } } : null;
+    if (kind === 'heater') return off ? { set: { power: false } } : onW ? { danger: true, set: { power: true } } : null;
+    if (kind === 'pc') return /シャットダウン|電源を切/.test(t) ? { danger: true, set: { power: 'off' } } : /スリープ|寝かせ/.test(t) ? { set: { power: 'sleep' } } : /ロック/.test(t) ? { set: { locked: true } } : /起こ|起動/.test(t) ? { set: { power: 'on', locked: true } } : null;
+    if (kind === 'audio' && num) return { set: { vol: Number(num[1]) } };
+    return off ? { set: { power: false } } : onW ? { set: { power: true } } : null;
+  };
+  const probe = intent(cands[0]);
+  if (!probe) return { type: 'unknown' };
+  if (cands.length > 1) return { type: 'ambiguous', kind, word, candidates: cands, text: t };
+  const d = cands[0];
+  if (probe.danger) return { type: 'danger', dev: d, set: probe.set, what: describe(d, probe.set) };
+  return { type: 'set', dev: d, set: probe.set, what: describe(d, probe.set), keep: probe.keep || '' };
+}
+
+/** 曖昧だった時に、選んだ機器で意図を作り直す */
+export function resolveVoice(text, dev) { return parseVoice(text, [dev]); }

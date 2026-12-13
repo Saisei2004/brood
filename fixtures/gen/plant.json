@@ -1,0 +1,157 @@
+{
+ "format": "dodai-gen/1",
+ "id": "6ebfae52",
+ "at": "2026-12-13T16:51:42.818Z",
+ "request": "ベランダの植物の水やりを忘れないようにしたい。鉢ごとに水やりの間隔が違う",
+ "plan": {
+  "name": "水やり日和",
+  "summary": "鉢ごとの水やり周期に合わせて次回予定を通知・記録する"
+ },
+ "questions": [
+  {
+   "text": "植物ごとの写真は残しますか？",
+   "choices": [
+    "写真も記録する",
+    "名前だけで管理"
+   ]
+  }
+ ],
+ "answers": [
+  "写真も記録する"
+ ],
+ "models": {
+  "build": "gemini-3.8-flash",
+  "understand": "gemini-3.8-flash"
+ },
+ "thinking": "low",
+ "prompt": {
+  "hash": "f6f2ba50f4",
+  "bytes": 33024,
+  "file": "out/gen/prompts/f6f2ba50f4.md"
+ },
+ "calls": [
+  {
+   "phase": "understand",
+   "model": "gemini-3.8-flash",
+   "usage": {
+    "prompt": 265,
+    "output": 89,
+    "thinking": 0,
+    "cached": 0
+   },
+   "ms": 2746
+  },
+  {
+   "phase": "build",
+   "model": "gemini-3.8-flash",
+   "usage": {
+    "prompt": 9911,
+    "output": 484,
+    "thinking": 0,
+    "cached": 0
+   },
+   "ms": 4771
+  }
+ ],
+ "tokens": {
+  "prompt": 10176,
+  "output": 573,
+  "thinking": 0
+ },
+ "usd": 0.0098,
+ "jpy": 1.52,
+ "seconds": 8.2,
+ "repairs": 0,
+ "ok": true,
+ "checks": [
+  {
+   "ok": true,
+   "errors": [],
+   "size": {
+    "raw": 1.5,
+    "gz": 0.8
+   }
+  }
+ ],
+ "size": {
+  "raw": 1.5,
+  "gz": 0.8
+ },
+ "result": {
+  "ok": true,
+  "app": {
+   "id": "balcony_plants",
+   "name": "水やり",
+   "icon": "leaf",
+   "accent": "green",
+   "about": "鉢ごとの水やり間隔に合わせて予定を管理し記録します"
+  },
+  "reason": null,
+  "detail": null
+ },
+ "yaml": "spec: dodai/1\nmeta:\n  id: balcony_plants\n  name: 水やり\n  version: 1\n  icon: leaf\n  accent: green\n  description: 鉢ごとの水やり間隔に合わせて予定を管理し記録します\n  permissions:\n    - {kind: notifications, optional: true, reason: 水やりの予定日になった朝に知らせます}\n  entry: home\n\nsettings:\n  remind: {type: bool, default: true, label: 水やりの通知}\n  remind_at: {type: time, default: \"08:00\", label: 通知時刻}\n\ndata:\n  tables:\n    plants:\n      name: text\n      interval_days: int\n      last_watered_at: ts\n      photo_url: text?\n      location_note: text?\n    logs:\n      plant_id: text\n      watered_at: ts\n\nnodes:\n  plant_list:\n    type: recipe.crud_list\n    table: plants\n    title: \"${name}\"\n    subtitle: \"${interval_days}日間隔・前回 ${date(last_watered_at)}\"\n    order: last_watered_at asc\n    empty: 植物がここに並びます\n    fields:\n      - {bind: name, label: 植物の名前}\n      - {bind: interval_days, label: 水やり間隔（日）, kind: stepper, default: 3, min: 1, max: 30}\n      - {bind: last_watered_at, label: 前回の水やり, kind: date}\n      - {bind: location_note, label: 置き場所のメモ, optional: true}\n\nrules:\n  - when: {at: \"${settings.remind_at}\"}\n    if: \"settings.remind\"\n    do: {notify: 今日水やりの植物があります}\n\nscreens:\n  home:\n    type: tabs\n    tabs:\n      - {screen: plant_list.list, label: 鉢一覧, icon: leaf}\n      - {screen: settings, label: 設定, icon: gearshape}\n",
+ "events": [
+  {
+   "t": 0,
+   "type": "stage",
+   "stage": 0,
+   "label": "理解"
+  },
+  {
+   "t": 2746,
+   "type": "plan",
+   "name": "水やり日和",
+   "summary": "鉢ごとの水やり周期に合わせて次回予定を通知・記録する"
+  },
+  {
+   "t": 2746,
+   "type": "questions",
+   "questions": [
+    {
+     "text": "植物ごとの写真は残しますか？",
+     "choices": [
+      "写真も記録する",
+      "名前だけで管理"
+     ]
+    }
+   ]
+  },
+  {
+   "t": 2746,
+   "type": "answers",
+   "answers": [
+    "写真も記録する"
+   ]
+  },
+  {
+   "t": 2746,
+   "type": "stage",
+   "stage": 1,
+   "label": "組み立て"
+  },
+  {
+   "t": 7519,
+   "type": "stage",
+   "stage": 2,
+   "label": "検査"
+  },
+  {
+   "t": 8152,
+   "type": "stage",
+   "stage": 3,
+   "label": "配置"
+  },
+  {
+   "t": 8152,
+   "type": "done",
+   "app": {
+    "id": "balcony_plants",
+    "name": "水やり",
+    "icon": "leaf",
+    "accent": "green",
+    "about": "鉢ごとの水やり間隔に合わせて予定を管理し記録します"
+   },
+   "yaml": "spec: dodai/1\nmeta:\n  id: balcony_plants\n  name: 水やり\n  version: 1\n  icon: leaf\n  accent: green\n  description: 鉢ごとの水やり間隔に合わせて予定を管理し記録します\n  permissions:\n    - {kind: notifications, optional: true, reason: 水やりの予定日になった朝に知らせます}\n  entry: home\n\nsettings:\n  remind: {type: bool, default: true, label: 水やりの通知}\n  remind_at: {type: time, default: \"08:00\", label: 通知時刻}\n\ndata:\n  tables:\n    plants:\n      name: text\n      interval_days: int\n      last_watered_at: ts\n      photo_url: text?\n      location_note: text?\n    logs:\n      plant_id: text\n      watered_at: ts\n\nnodes:\n  plant_list:\n    type: recipe.crud_list\n    table: plants\n    title: \"${name}\"\n    subtitle: \"${interval_days}日間隔・前回 ${date(last_watered_at)}\"\n    order: last_watered_at asc\n    empty: 植物がここに並びます\n    fields:\n      - {bind: name, label: 植物の名前}\n      - {bind: interval_days, label: 水やり間隔（日）, kind: stepper, default: 3, min: 1, max: 30}\n      - {bind: last_watered_at, label: 前回の水やり, kind: date}\n      - {bind: location_note, label: 置き場所のメモ, optional: true}\n\nrules:\n  - when: {at: \"${settings.remind_at}\"}\n    if: \"settings.remind\"\n    do: {notify: 今日水やりの植物があります}\n\nscreens:\n  home:\n    type: tabs\n    tabs:\n      - {screen: plant_list.list, label: 鉢一覧, icon: leaf}\n      - {screen: settings, label: 設定, icon: gearshape}\n"
+  }
+ ]
+}

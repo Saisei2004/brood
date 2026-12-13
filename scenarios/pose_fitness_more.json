@@ -166,7 +166,8 @@
    "timeout": 30000
   },
   {
-   "advanceSim": 33000
+   "advanceSim": 9000,
+   "note": "結果が出てから10秒で自動で休憩に入るので、早送りはセットの終わりの手前まで"
   },
   {
    "until": "screen == set_summary",
@@ -177,7 +178,16 @@
   },
   {
    "tap": "text:ここで終了",
-   "note": "残りを飛ばすことが文言で分かる → 履歴"
+   "note": "残りを飛ばすことが文言で分かる → メニューのまとめ → 完了 → 履歴"
+  },
+  {
+   "until": "screen == history_done"
+  },
+  {
+   "wait": 500
+  },
+  {
+   "tap": "button:完了"
   },
   {
    "until": "screen == history"

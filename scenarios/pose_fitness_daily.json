@@ -1,0 +1,194 @@
+{
+ "about": "04 の毎日の流れ（設計 C）: 床の種目（腕立て伏せ・プランク）、自動で休憩に入る・休憩の声、種目が変わる時の置き直し、プランクの保持（崩れると時計が止まる）、メニューを終えた時のまとめ",
+ "steps": [
+  {
+   "tap": "launcher.icon:pose_fitness"
+  },
+  {
+   "wait": 700
+  },
+  {
+   "tap": "text:全身",
+   "note": "メニュー「全身」は腕立て伏せから。端末を床に置く種目なので、置き方を声と案内で出す"
+  },
+  {
+   "until": "sets.state == 'ready'"
+  },
+  {
+   "wait": 500
+  },
+  {
+   "shot": "31-pushup-prep"
+  },
+  {
+   "until": "sets.state == 'active'",
+   "timeout": 30000
+  },
+  {
+   "until": "cue.rule == 'hips'",
+   "timeout": 40000,
+   "note": "7回目からお尻が落ちる → 腰に「!」と「お尻を上げて、体をまっすぐに」"
+  },
+  {
+   "wait": 250
+  },
+  {
+   "shot": "32-pushup-hips"
+  },
+  {
+   "until": "screen == set_summary",
+   "timeout": 40000,
+   "note": "結果。グラフは肘の角度。次のセットが残っているので、10秒で自動で休憩に入る"
+  },
+  {
+   "wait": 2200
+  },
+  {
+   "shot": "33-pushup-summary"
+  },
+  {
+   "tap": "text:ここで終了",
+   "note": "残りを飛ばして終える → メニューのまとめ"
+  },
+  {
+   "until": "screen == history_done"
+  },
+  {
+   "wait": 700
+  },
+  {
+   "shot": "34-done-short"
+  },
+  {
+   "tap": "button:完了"
+  },
+  {
+   "until": "screen == history"
+  },
+  {
+   "wait": 500
+  },
+  {
+   "tap": "tab:start"
+  },
+  {
+   "wait": 400
+  },
+  {
+   "tap": "text:朝の10分",
+   "note": "スクワット1セット → プランク2セット"
+  },
+  {
+   "until": "sets.state == 'active'",
+   "timeout": 30000
+  },
+  {
+   "advanceSim": 8000
+  },
+  {
+   "until": "screen == set_summary",
+   "timeout": 40000
+  },
+  {
+   "wait": 600
+  },
+  {
+   "advanceSim": 10500,
+   "note": "2m 先にいても、結果から10秒で休憩に入る（「休憩30秒です」）"
+  },
+  {
+   "until": "screen == rest"
+  },
+  {
+   "advanceSim": 19200,
+   "note": "休憩の残り10秒で「あと10秒」、3・2・1 も声で"
+  },
+  {
+   "wait": 300
+  },
+  {
+   "shot": "35-rest-10"
+  },
+  {
+   "until": "sets.state == 'ready'",
+   "timeout": 30000,
+   "note": "種目が変わる最初のセット: 「次はプランク」と置き方。8秒は自動で始めない（「スタート」で始められる）"
+  },
+  {
+   "wait": 1200
+  },
+  {
+   "shot": "36-plank-place"
+  },
+  {
+   "until": "sets.state == 'active'",
+   "timeout": 30000
+  },
+  {
+   "advanceSim": 6000
+  },
+  {
+   "wait": 200
+  },
+  {
+   "shot": "37-plank-hold"
+  },
+  {
+   "until": "holder.holding == false",
+   "timeout": 30000,
+   "note": "お尻が上がると時計が止まり、橙の枠と「お尻を下げてください」"
+  },
+  {
+   "wait": 700
+  },
+  {
+   "shot": "38-plank-stop"
+  },
+  {
+   "until": "screen == set_summary",
+   "timeout": 40000
+  },
+  {
+   "wait": 600
+  },
+  {
+   "shot": "39-plank-summary"
+  },
+  {
+   "tap": "button:次のセット"
+  },
+  {
+   "until": "screen == rest"
+  },
+  {
+   "tap": "button:次へ"
+  },
+  {
+   "until": "sets.state == 'active'",
+   "timeout": 30000
+  },
+  {
+   "advanceSim": 31000
+  },
+  {
+   "until": "screen == set_summary",
+   "timeout": 40000
+  },
+  {
+   "wait": 500
+  },
+  {
+   "tap": "button:終了"
+  },
+  {
+   "until": "screen == history_done",
+   "note": "メニューを終えた時のまとめ: 時間・セット数・種目ごとの合計"
+  },
+  {
+   "wait": 700
+  },
+  {
+   "shot": "40-menu-done"
+  }
+ ]
+}

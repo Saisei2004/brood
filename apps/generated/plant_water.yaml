@@ -1,0 +1,78 @@
+spec: dodai/1
+meta:
+  id: plant_water
+  name: 水やり日和
+  version: 1
+  icon: leaf
+  accent: green
+  description: 複数の植物の水やりを記録し、次の水やり日を知らせます
+  permissions:
+    - {kind: notifications, optional: true, reason: 水やりの予定日に通知で知らせます}
+  entry: home
+
+settings:
+  remind: {type: bool, default: true, label: 朝の通知}
+
+data:
+  tables:
+    plants:
+      name: text
+      interval_days: int =3
+      last_watered_at: ts?
+      location: text?
+      memo: text?
+    logs:
+      plant_id: text
+      watered_at: ts
+
+nodes:
+  plants:
+    type: recipe.crud_list
+    table: plants
+    title: "${name}"
+    subtitle: "${interval_days}日ごと"
+    order: created_at asc
+    empty: 植物がここに並びます
+    fields:
+      - {bind: name, label: 植物の名前}
+      - {bind: interval_days, label: 間隔（日）, kind: stepper, default: 3, min: 1, max: 30}
+      - {bind: location, label: 置き場所, optional: true}
+      - {bind: memo, label: メモ, kind: multiline, optional: true}
+  watered_today:
+    type: proc.aggregate
+    source: "logs where watered_at >= ${today}"
+    op: count
+
+rules:
+  - when: {at: "08:00"}
+    if: settings.remind
+    do:
+      notify: 今日の水やりを確認しましょう
+
+screens:
+  home:
+    type: tabs
+    tabs:
+      - {screen: today_screen, label: 今日, icon: drop}
+      - {screen: plants.list, label: 植物, icon: leaf}
+      - {screen: settings, label: 設定, icon: gearshape}
+  today_screen:
+    title: 水やり
+    body:
+      - {type: ui.metric, label: 今日の水やり（回）, value: "${watered_today.value}"}
+      - type: ui.list
+        source: "plants order by last_watered_at asc"
+        row:
+          title: "${name}"
+          subtitle: "${interval_days}日ごと"
+        tap: "sheet:water_sheet"
+        empty: 登録した植物がここに並びます
+  water_sheet:
+    type: sheet
+    title: 水やりの記録
+    body:
+      - type: ui.form
+        bind: logs
+        fields:
+          - {bind: watered_at, label: 水やり日時, kind: datetime}
+        submit: "write:logs"

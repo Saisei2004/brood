@@ -12,7 +12,7 @@
         "id": "ex_squat", "slug": "squat", "name": "スクワット", "kind": "reps", "status": "active",
         "spec": {
           "icon": "figure.strengthtraining.functional",
-          "placement": "体の横が映るように、端末を床に置いて 2m ほど離れる",
+          "placement": "端末を床に立て、体の横が映るように2mほど離れてください",
           "default_reps": 12,
           "required_joints": ["shoulder", "hip", "knee", "ankle"],
           "angles": { "primary": ["hip", "knee", "ankle"], "trunk": ["shoulder", "hip", "vertical"] },
@@ -29,6 +29,7 @@
         "id": "ex_lunge", "slug": "lunge", "name": "ランジ", "kind": "reps", "status": "active",
         "spec": {
           "icon": "figure.step.training", "default_reps": 10,
+          "placement": "端末を床に立て、体の横が映るように2mほど離れてください",
           "required_joints": ["shoulder", "hip", "knee", "ankle"],
           "angles": { "primary": ["hip", "knee", "ankle"] },
           "count": { "top": 160, "bottom": 100, "partial_from": 140 },
@@ -39,16 +40,19 @@
         "id": "ex_pushup", "slug": "pushup", "name": "腕立て伏せ", "kind": "reps", "status": "active",
         "spec": {
           "icon": "figure.cross.training", "default_reps": 10,
+          "placement": "端末を床に置き、体の横を1.5m先から映してください",
           "required_joints": ["shoulder", "elbow", "wrist", "hip"],
-          "angles": { "primary": ["shoulder", "elbow", "wrist"] },
+          "angles": { "primary": ["shoulder", "elbow", "wrist"], "body": ["shoulder", "hip", "ankle"] },
           "count": { "top": 155, "bottom": 95, "partial_from": 130 },
-          "form_rules": [{ "id": "depth", "kind": "partial", "joint": "shoulder", "priority": "depth", "message": "胸をもう少し下ろして" }]
+          "form_rules": [{ "id": "depth", "kind": "partial", "joint": "shoulder", "priority": "depth", "message": "胸をもう少し下ろして" },
+            { "id": "hips", "kind": "angle_min", "angle": "body", "min": 160, "joint": "hip", "priority": "posture", "message": "お尻が落ちています" }]
         }
       },
       {
         "id": "ex_plank", "slug": "plank", "name": "プランク", "kind": "hold", "status": "active",
         "spec": {
           "icon": "figure.core.training", "default_hold_s": 30,
+          "placement": "端末を床に置き、体の横を1.5m先から映してください",
           "required_joints": ["shoulder", "hip", "ankle"],
           "angles": { "primary": ["shoulder", "hip", "ankle"] },
           "hold": { "condition": "${angles.primary > 160}" },

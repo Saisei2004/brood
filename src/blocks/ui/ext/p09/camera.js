@@ -2,8 +2,10 @@
 // 映像は src/render/ext/p09.js が描く。枠の色は §2.1.4（白＝判定中・緑＝確か・橙＝確かめて）。
 import { claim } from '../../../ext/p09/claim.js';
 import { h, svg, icon, pressable } from '../../../../ui/dom.js';
-import { iconButton, banner, spinner, button } from '../../../../ui/kit.js';
+import { iconButton, banner, spinner, button, section, listRow } from '../../../../ui/kit.js';
 import { drawMealScene, drawPackageScene, PACKAGE_CODE_BOX } from '../../../../render/ext/p09.js';
+import { LABEL_SAMPLES, LABEL_BOX } from '../../../ext/p09/food.js';
+import { dayNav } from './days.js';
 
 const W = 402, H = 874;
 const dpr = () => Math.min(2, (typeof window !== 'undefined' && window.devicePixelRatio) || 1);
@@ -23,7 +25,7 @@ claim('ui.camera_view', {
     let key = '';
     function drawOverlay() {
       const o = node?.out || {};
-      const k = JSON.stringify(isCode ? [o.state, o.frames] : [o.state, o.quality, o.regions]);
+      const k = JSON.stringify(isCode ? [o.state, o.frames, o.mode] : [o.state, o.quality, o.regions]);
       if (k === key) return; key = k;
       overlay.replaceChildren();
       placed.length = 0;
@@ -68,6 +70,7 @@ claim('ui.camera_view', {
     }
     const placed = [];
     function codeOverlay(o) {
+      if (o.mode === 'label') return labelOverlay(o);
       const [bx, by, bw, bh] = PACKAGE_CODE_BOX;
       const x = bx * W - 14, y = by * H - 14, w = bw * W + 28, hh = bh * H + 28;
       const ok = o.state === 'found' || o.state === 'missing';
@@ -76,19 +79,32 @@ claim('ui.camera_view', {
       overlay.append(svg('rect', { x, y, width: w, height: hh, rx: 14, fill: 'none', stroke: col, 'stroke-width': 3 }));
       if (!ok && o.frames > 0) overlay.append(svg('line', { x1: x + 10, x2: x + w - 10, y1: y + hh / 2, y2: y + hh / 2, stroke: 'var(--overlay-fix)', 'stroke-width': 2 }));
     }
+    // 栄養成分表示を読む時の枠（四隅のかぎ）。読んでいる間は読み終えた行まで薄く塗る
+    function labelOverlay(o) {
+      const [bx, by, bw, bh] = LABEL_BOX;
+      const x = bx * W, y = by * H, w = bw * W, hh = bh * H, L = 22;
+      const ok = o.frames > 0 || o.state === 'label_read';
+      const col = ok ? 'var(--overlay-good)' : 'var(--overlay-primary)';
+      if (o.frames > 0 && o.state === 'label') overlay.append(svg('rect', { x: x + 4, y: y + 4, width: w - 8, height: (hh - 8) * Math.min(1, o.frames / 3), rx: 6, fill: 'var(--overlay-good)', opacity: 0.16 }));
+      for (const [cx, cy, dx, dy] of [[x, y, 1, 1], [x + w, y, -1, 1], [x, y + hh, 1, -1], [x + w, y + hh, -1, -1]]) {
+        const d = `M ${cx} ${cy + dy * L} L ${cx} ${cy} L ${cx + dx * L} ${cy}`;
+        overlay.append(svg('path', { d, fill: 'none', stroke: 'var(--overlay-outline)', 'stroke-width': 7, 'stroke-linecap': 'round' }));
+        overlay.append(svg('path', { d, fill: 'none', stroke: col, 'stroke-width': 4, 'stroke-linecap': 'round' }));
+      }
+    }
     let lastT = -1;
     c.live(() => {
       const o = node?.out || {};
       if (rt.t !== lastT) {
         lastT = rt.t;
         const t = rt.t / 1000;
-        if (isCode) drawPackageScene(ctx, { width: W, height: H, t, product: o.product || { barcode: o.target } });
+        if (isCode) drawPackageScene(ctx, { width: W, height: H, t, product: o.product || LABEL_SAMPLES[o.target] || { barcode: o.target } });
         else drawMealScene(ctx, { width: W, height: H, scene: o.scene || 'asa', t, frozen: o.state === 'analyzing' || o.state === 'result' || o.state === 'saved' });
       }
       drawOverlay();
       // 左上の札: 判定の場所（端末内／クラウド）と今のモデル
       const m = rt.nodes.get('dish')?.out.model;
-      const txt = isCode ? '見本の商品一覧から探します' : o.state === 'analyzing' && o.stage === 2 ? 'クラウドで確認中' : '端末内で判定';
+      const txt = isCode ? (o.mode === 'label' ? '端末内で読み取ります' : '見本の商品一覧から探します') : o.state === 'analyzing' && o.stage === 2 ? 'クラウドで確認中' : '端末内で判定';
       if (badge.textContent !== txt) badge.textContent = txt;
       // 結果のシートを開いている間は、撮る時の札と依頼の帯を下げる（シートとトーストの邪魔をしない）
       const quiet = !isCode && (o.state === 'result' || o.state === 'saved');
@@ -102,6 +118,7 @@ claim('ui.camera_view', {
 claim('ui.text', {
   render(item, c) {
     if (item._cam) return camText(item, c);
+    if (item.id === 'day_nav') return dayNav(item, c);
     return plainText(item, c);
   },
 });
@@ -116,7 +133,7 @@ function camText(item, c) {
     if (k === key) return; key = k;
     el.replaceChildren();
     el.style.display = txt && o.state !== 'result' ? '' : 'none';
-    if (o.state === 'analyzing' || o.state === 'scanning') el.append(spinner(16));
+    if (o.state === 'analyzing' || o.state === 'scanning' || (o.state === 'label' && o.frames > 0)) el.append(spinner(16));
     el.append(h('span', {}, txt));
     if (o.state === 'analyzing' && node.id === 'meal') {
       const line = h('div', { class: 'p09-stage-line' });
@@ -167,6 +184,8 @@ claim('ui.button', {
     if (item._cam && item.role === 'primary') return shutter(item, c);
     if (item.tap === 'run:pc') return pcButton(item, c, base);
     if (item.tap === 'call:meal.save') return saveButton(item, c, base);
+    // 消すボタン（食事の中身の「食事を削除」）は一覧の下の赤い文字の行（iOS の設定と同じ形）。取り消しはトースト
+    if (item.role === 'destructive') return section(h('div', { class: 'inset', role: 'list' }, listRow({ title: String(c.val(item.label) ?? ''), destructive: true, chevron: false, onTap: () => c.act(item) })), { cls: 'p09-destroy' });
     return base(item, c);
   },
 });

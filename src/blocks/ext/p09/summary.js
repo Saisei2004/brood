@@ -1,5 +1,5 @@
 // 食事記録の集計と学習（DOM 非依存）。meal_log の時だけ動く（claim.js）。
-//   proc.aggregate      source: meals / period: day → 今日の合計・目標・区切りごと・一言の助言
+//   proc.aggregate      source: meals / period: day → 見ている日（既定は今日）の合計・目標・区切りごと・一言の助言。日付の前後に動かせる
 //                       source: meals / period: week → 7 日の棒・栄養の内訳・よく食べた物・要約の 1 文
 //                       source: weights → 体重の点・7 日移動平均・目標
 //   data.sample_collect 記録した料理の切り抜きを学習用の写真として積む（直した物は印つき）
@@ -10,12 +10,20 @@ import { SLOTS, SLOT_LABEL, goalsOf, sumOf, ymd } from './food.js';
 const WD = '日月火水木金土';
 const hm = (ms) => { const d = new Date(ms); return `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`; };
 const comma = (n) => Math.round(n).toLocaleString('ja-JP');
+const startOf = (ms) => { const d = new Date(ms); d.setHours(0, 0, 0, 0); return d.getTime(); };
+/** 日付の言い方: 今日・昨日・12月11日（木） */
+export function dayLabel(ms, now) {
+  const diff = Math.round((startOf(now) - startOf(ms)) / 86400000);
+  const d = new Date(ms), md = `${d.getMonth() + 1}月${d.getDate()}日（${WD[d.getDay()]}）`;
+  return diff === 0 ? `今日・${md}` : diff === 1 ? `昨日・${md}` : md;
+}
 
 /** 一言の助言（ルール）。時刻に応じた目安（朝 25%・昼 60%・夕 95% までの累積）と比べ、いちばん足りない/多い栄養を 1 つだけ言う */
-function adviceFor(tot, goal, now, count) {
+function adviceFor(tot, goal, now, count, past = false) {
   if (!count) return '';
   const h = new Date(now).getHours();
-  const pace = h < 10.5 ? 0.25 : h < 15 ? 0.6 : h < 21 ? 0.95 : 1;
+  const pace = past ? 1 : h < 10.5 ? 0.25 : h < 15 ? 0.6 : h < 21 ? 0.95 : 1;
+  if (past) return tot.kcal > goal.kcal ? `目標を${comma(tot.kcal - goal.kcal)} kcal超えた日でした。` : `目標内の日でした（残り${comma(goal.kcal - tot.kcal)} kcal）。`;
   if (tot.kcal > goal.kcal) return `目標を${comma(tot.kcal - goal.kcal)} kcal超えました。明日の朝で調整できます。`;
   const ratio = { p: tot.p / (goal.p * pace), f: tot.f / (goal.f * pace) };
   if (ratio.f > 1.3) return '脂質がやや多めです。次の食事は揚げ物を控えると整います。';
@@ -29,24 +37,27 @@ claim('proc.aggregate', {
   create(api) {
     const rt = api.runtime, db = api.db, src = api.raw('source'), period = api.raw('period');
     let key = '';
+    // 見ている日（今日から何日前か。0 = 今日）。今日の画面の日付の前後・暦で変える
+    let back = 0;
     const changed = () => {
-      const k = [db.versions.meals, db.versions.meal_items, db.versions.weights, rt.settings.goal_kcal, rt.settings.target_kg, ymd(rt.now())].join('|');
+      const k = [db.versions.meals, db.versions.meal_items, db.versions.weights, rt.settings.goal_kcal, rt.settings.target_kg, ymd(rt.now()), back].join('|');
       if (k === key) return false; key = k; return true;
     };
     function today() {
-      const now = rt.now(), date = ymd(now), goal = goalsOf(rt.settings);
+      const now = rt.now(), view = startOf(now) - back * 86400000, date = ymd(view), goal = goalsOf(rt.settings);
       const meals = db.all('SELECT * FROM meals WHERE date = ? ORDER BY at', [date], 'meals');
       const tot = sumOf(meals);
       const slots = SLOTS.map((s) => {
         const ms = meals.filter((m) => m.slot === s);
-        if (!ms.length) return { slot: s, label: SLOT_LABEL[s], empty: true, kcal: 0, title: SLOT_LABEL[s] };
+        if (!ms.length) return { slot: s, date, label: SLOT_LABEL[s], empty: true, kcal: 0, title: SLOT_LABEL[s] };
         const items = db.all(`SELECT * FROM meal_items WHERE meal_id IN (${ms.map(() => '?').join(',')}) ORDER BY created_at`, ms.map((m) => m.id), 'meal_items');
         const names = items.map((i) => i.name.replace(/（.*?）/g, ''));
         const photo = ms.find((m) => m.scene);
-        return { slot: s, label: SLOT_LABEL[s], empty: false, meal_id: ms[0].id, at: ms[0].at, time: hm(ms[0].at), kcal: Math.round(sumOf(ms).kcal), count: items.length,
+        return { slot: s, date, label: SLOT_LABEL[s], empty: false, meal_id: ms[0].id, at: ms[0].at, time: hm(ms[0].at), kcal: Math.round(sumOf(ms).kcal), count: items.length,
           names: names.length > 3 ? `${names.slice(0, 3).join('・')} ほか${names.length - 3}品` : names.join('・'), scene: photo?.scene || null, method: ms[0].method, title: `${SLOT_LABEL[s]}　${hm(ms[0].at)}` };
       });
-      Object.assign(api.out, { value: tot.kcal, kcal: tot.kcal, p: tot.p, f: tot.f, c: tot.c, salt: tot.salt, goal, left: goal.kcal - tot.kcal, slots, count: meals.length, advice: adviceFor(tot, goal, now, meals.length) });
+      Object.assign(api.out, { value: tot.kcal, kcal: tot.kcal, p: tot.p, f: tot.f, c: tot.c, salt: tot.salt, goal, left: goal.kcal - tot.kcal, slots, count: meals.length,
+        advice: adviceFor(tot, goal, now, meals.length, back > 0), date, view, back, is_today: back === 0, date_label: dayLabel(view, now), can_prev: back < 60 });
     }
     function week() {
       const now = rt.now(), goal = goalsOf(rt.settings);
@@ -81,7 +92,14 @@ claim('proc.aggregate', {
       Object.assign(api.out, { value: last?.avg7 ?? null, latest: last?.kg ?? null, avg7: last?.avg7 ?? null, delta: last && prev ? Math.round((last.avg7 - prev.avg7) * 10) / 10 : null, target, days, sample: days.some((d) => d.sample), at: rows.at(-1)?.at ?? null, today_logged: rows.some((r) => ymd(r.at) === ymd(now)) });
     }
     const run = () => { if (!changed()) return; if (src === 'weights') weights(); else if (period === 'week') week(); else today(); };
-    return { update: run, actions: { run: () => { key = ''; run(); } } };
+    const go = (b) => { back = Math.max(0, Math.min(60, Math.round(b))); key = ''; run(); };
+    return { update: run, actions: {
+      run: () => { key = ''; run(); },
+      // 日付の前後（scope.d: -1 = 前の日・+1 = 次の日）・暦から選ぶ（scope.date: "YYYY-MM-DD"）・今日に戻る
+      shift: (s) => go(back - (Number(s?.d) || 0)),
+      pick: (s) => { const t = Date.parse(`${s?.date}T00:00:00`); if (Number.isFinite(t)) go((startOf(rt.now()) - t) / 86400000); },
+      today: () => go(0),
+    } };
   },
 });
 

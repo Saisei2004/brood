@@ -9,6 +9,9 @@
 //   subject 人の切り抜き       bg（'keep'|'blur'|'mono'|'clear'）
 //   erase   消去              targets（['p1','p2']）
 //   local   部分補正          region（'sky'|'subject'|'background'|'radial'|'brush'）, shape, params, source（'hand'|'ai'）
+//   curve   トーンカーブ       points（[[x,y]…] 0..1。両端を含む 5 点。中の 3 点の y だけ動かす）
+//   text    文字              text, x, y（出力の uv 0..1）, size（写真の短辺に対する比）, font, color, style（'outline'|'shadow'|'band'|'none'）
+// 手順は at（壁の時計 ms）を持つ（記録の画面が日ごとに数える）。
 
 export const ADJUST_KEYS = [
   { key: 'exposure', label: '明るさ' },
@@ -21,6 +24,50 @@ export const ADJUST_KEYS = [
   { key: 'vignette', label: '周辺光量' },
 ];
 export const ADJUST_LABEL = Object.fromEntries(ADJUST_KEYS.map((a) => [a.key, a.label]));
+
+/** トーンカーブ: 既定の 5 点（直線）。中の 3 点（影・中間・明るい所）の y だけを動かす */
+export const CURVE_X = [0, 0.25, 0.5, 0.75, 1];
+export const CURVE_LINE = CURVE_X.map((x) => [x, x]);
+export const CURVE_POINT_LABEL = ['', '暗い所', '中間', '明るい所', ''];
+export function isLinearCurve(points) { return !points || points.every(([x, y]) => Math.abs(x - y) < 0.004); }
+/** 単調な 3 次の補間（Fritsch–Carlson）で 0..1 の x の y を返す関数 */
+export function curveFn(points) {
+  const P = (points || CURVE_LINE).slice().sort((a, b) => a[0] - b[0]);
+  const n = P.length, d = [], m = [];
+  for (let i = 0; i < n - 1; i++) d.push((P[i + 1][1] - P[i][1]) / (P[i + 1][0] - P[i][0]));
+  m[0] = d[0]; m[n - 1] = d[n - 2];
+  for (let i = 1; i < n - 1; i++) m[i] = d[i - 1] * d[i] <= 0 ? 0 : (d[i - 1] + d[i]) / 2;
+  for (let i = 0; i < n - 1; i++) {
+    if (d[i] === 0) { m[i] = 0; m[i + 1] = 0; continue; }
+    const a = m[i] / d[i], b = m[i + 1] / d[i], s = a * a + b * b;
+    if (s > 9) { const t = 3 / Math.sqrt(s); m[i] = t * a * d[i]; m[i + 1] = t * b * d[i]; }
+  }
+  return (x) => {
+    if (x <= P[0][0]) return P[0][1];
+    if (x >= P[n - 1][0]) return P[n - 1][1];
+    let i = 0; while (x > P[i + 1][0]) i++;
+    const hh = P[i + 1][0] - P[i][0], t = (x - P[i][0]) / hh, t2 = t * t, t3 = t2 * t;
+    const y = (2 * t3 - 3 * t2 + 1) * P[i][1] + (t3 - 2 * t2 + t) * hh * m[i] + (-2 * t3 + 3 * t2) * P[i + 1][1] + (t3 - t2) * hh * m[i + 1];
+    return Math.max(0, Math.min(1, y));
+  };
+}
+
+/** 文字: 書体・色・見せ方 */
+export const TEXT_FONTS = [
+  { key: 'round', label: '丸ゴシック', css: '"Hiragino Maru Gothic ProN", "Zen Maru Gothic", "M PLUS Rounded 1c", "BIZ UDPGothic", sans-serif', weight: 700 },
+  { key: 'gothic', label: 'ゴシック', css: '"Hiragino Sans", "Noto Sans JP", "Yu Gothic UI", "Meiryo", sans-serif', weight: 700 },
+  { key: 'mincho', label: '明朝', css: '"Hiragino Mincho ProN", "Noto Serif JP", "Yu Mincho", "MS PMincho", serif', weight: 600 },
+  { key: 'mono', label: '等幅', css: '"SF Mono", "Menlo", "Consolas", "BIZ UDGothic", monospace', weight: 600 },
+];
+export const TEXT_COLORS = [
+  { key: 'white', label: '白', css: '#FFFFFF' },
+  { key: 'black', label: '黒', css: '#111111' },
+  { key: 'cream', label: '生成り', css: '#F4E7C8' },
+  { key: 'coral', label: '朱', css: '#F05A3C' },
+  { key: 'sea', label: '藍', css: '#1F4E8C' },
+];
+export const TEXT_STYLES = [{ key: 'outline', label: '縁取り' }, { key: 'shadow', label: '影' }, { key: 'band', label: '帯' }, { key: 'none', label: 'なし' }];
+export const TEXT_DEFAULT = { text: '', x: 0.5, y: 0.82, size: 0.07, font: 'round', color: 'white', style: 'shadow' };
 
 /** フィルタ。値は描画（gl.js）がそのまま使う */
 export const FILTERS = [
@@ -93,10 +140,13 @@ export function stepName(s) {
     case 'subject': return { blur: '背景をぼかす', mono: '背景を白黒に', clear: '背景を透明に', keep: '人を選ぶ' }[s.bg] || '人の切り抜き';
     case 'erase': return s.targets?.length > 1 ? `通行人を消す（${s.targets.length}人）` : '通行人を消す';
     case 'local': return s.name || `${REGION_LABEL[s.region] || '範囲'}を補正`;
+    case 'curve': return 'トーンカーブ';
+    case 'text': return `文字「${clip(s.text || '', 10)}」`;
     default: return s.kind;
   }
 }
 export const REGION_LABEL = { sky: '空', subject: '人物', background: '背景', radial: '円で囲んだ範囲', brush: '指で塗った範囲' };
+const clip = (t, n) => { const a = [...String(t).replace(/\s+/g, ' ')]; return a.length > n ? `${a.slice(0, n).join('')}…` : a.join(''); };
 const signed = (v) => (v > 0 ? `+${Math.round(v)}` : `${Math.round(v)}`).replace('-', '−');
 const signedDeg = (v) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v).toFixed(1)}°`;
 export { signed, signedDeg };
@@ -108,7 +158,7 @@ export function compose(steps, { draft = null } = {}) {
     g: { exposure: 0, contrast: 0, highlights: 0, shadows: 0, saturation: 0, warmth: 0, tint: 0, vignette: 0 },
     filter: { name: 'none', amount: 1 },
     geom: { aspect: 'free', straighten: 0, quarter: 0, flip: false },
-    subject: 'none', erase: [], locals: [],
+    subject: 'none', erase: [], locals: [], curve: null, texts: [],
   };
   const slider = {};
   const extra = draft == null ? [] : Array.isArray(draft) ? draft : [draft];
@@ -121,6 +171,8 @@ export function compose(steps, { draft = null } = {}) {
     else if (s.kind === 'subject') st.subject = s.bg;
     else if (s.kind === 'erase') st.erase = [...new Set([...st.erase, ...(s.targets || [])])];
     else if (s.kind === 'local') st.locals.push({ region: s.region, shape: s.shape || null, params: scaleParams(s.params, s.strength ?? 1) });
+    else if (s.kind === 'curve') st.curve = isLinearCurve(s.points) ? null : s.points;
+    else if (s.kind === 'text' && String(s.text || '').trim()) st.texts.push({ ...TEXT_DEFAULT, ...s });
   }
   for (const [k, v] of Object.entries(slider)) st.g[k] += v;
   for (const k of Object.keys(st.g)) st.g[k] = Math.max(-100, Math.min(100, st.g[k]));

@@ -134,7 +134,8 @@ export class Runtime extends Emitter {
   #bindRule(rule) {
     const whens = Array.isArray(rule.when) ? rule.when : [rule.when];
     for (const w of whens) {
-      if (typeof w !== 'string') continue; // 時刻の規則はモックでは扱わない
+      if (w && typeof w === 'object') { (this.timeRules ??= []).push({ rule, w, last: null, next: null }); continue; }   // 時刻の規則（at・days・every）は模擬の時計で見る
+      if (typeof w !== 'string') continue;
       this.on(w, (payload) => {
         if (this.frozen) return;
         const scope = { ev: payload };
@@ -166,6 +167,7 @@ export class Runtime extends Emitter {
       if (due.length) { this.timers = this.timers.filter((x) => x.at > this.t); for (const d of due) d.fn(); }
     }
     this.#replayInputs();
+    if (this.timeRules) this.#timeRules();
     for (const node of this.order) {
       const en = node.cfg.enabled;
       node.enabled = en === undefined ? true : truthy(this.resolveSafe(en));
@@ -173,6 +175,33 @@ export class Runtime extends Emitter {
         try { node.inst.update(this.t, dt); }
         catch (e) { this.warn(`${node.id}: ${e?.message ?? e}`); if (globalThis.process?.env?.DODAI_DEBUG) console.error(e); node.inst.update = null; }
       }
+    }
+  }
+
+  /** 時刻の規則: when: {at: "08:00", days: [mon…]} は模擬の時計がその分に入った時に 1 日 1 回、{every: 30min} はその間隔ごと */
+  #timeRules() {
+    const d = new Date(this.now());
+    const day = `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+    const hm = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+    const dn = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'][d.getDay()];
+    for (const tr of this.timeRules) {
+      const { w, rule } = tr;
+      let hit = false;
+      if (w.at) {
+        let at = String(w.at);
+        if (at.includes('${')) { try { at = String(this.resolve(at)); } catch { continue; } }
+        if (/^\d:/.test(at)) at = '0' + at;
+        if (hm === at && tr.last !== day && (!w.days || w.days.includes(dn))) { tr.last = day; hit = true; }
+      } else if (w.every) {
+        const m = /^([0-9.]+)(ms|s|min|h|d)$/.exec(String(w.every));
+        const ms = m ? Number(m[1]) * { ms: 1, s: 1000, min: 60000, h: 3600000, d: 86400000 }[m[2]] : 0;
+        if (ms > 0) { if (tr.next == null) tr.next = this.t + ms; else if (this.t >= tr.next) { tr.next += ms; hit = true; } }
+      }
+      if (!hit || this.frozen) continue;
+      const scope = { ev: { at: hm } };
+      if (rule.if && !truthy(this.eval(rule.if, scope))) continue;
+      this.fire('time.rule', { at: hm, id: rule.id });
+      this.exec(rule.do, scope);
     }
   }
 

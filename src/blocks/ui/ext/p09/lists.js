@@ -4,7 +4,8 @@ import { claim } from '../../../ext/p09/claim.js';
 import { h, icon, pressable } from '../../../../ui/dom.js';
 import { list, listRow, section, slider, segment, emptyState, button, linearProgress, stepsList, spinner } from '../../../../ui/kit.js';
 import { drawMealThumb } from '../../../../render/ext/p09.js';
-import { normKana, amountText, nutrientsOf } from '../../../ext/p09/food.js';
+import { normKana, amountText, nutrientsOf, lastSlotMeal, SLOT_LABEL } from '../../../ext/p09/food.js';
+import { labelCard } from './days.js';
 
 const comma = (n) => (n == null ? '—' : Math.round(n).toLocaleString('ja-JP'));
 const md = (ms) => { const d = new Date(ms); return `${d.getMonth() + 1}/${d.getDate()}`; };
@@ -156,7 +157,7 @@ function found(item, c) {
   let key = '', open = null;
   const apply = () => {
     const q = normKana(rt.ui.q?.value || '');
-    const k = `${q}|${open}`; if (k === key) return; key = k;
+    const k = `${q}|${open}|${rt.ui.add_slot?.value}`; if (k === key) return; key = k;
     const foods = rt.db.all('SELECT * FROM foods ORDER BY kana', [], 'foods');
     let rows, header;
     if (q) { rows = foods.filter((f) => normKana(f.name).includes(q) || normKana(f.kana).includes(q)).slice(0, 12); header = `「${rt.ui.q.value}」の候補`; }
@@ -166,6 +167,17 @@ function found(item, c) {
       rows = freq.map((r) => m[r.food]).filter(Boolean); header = 'よく記録する物';
     }
     if (!rows.length) { box.replaceChildren(emptyState({ iconName: 'magnifyingglass', title: '見つかりませんでした', body: 'ひらがなでも探せます（例: からあげ）' })); return; }
+    // 前回と同じ（区切りの行の＋から開いた時だけ。1 回押すと前回の中身をまとめて足す）
+    const slot = rt.ui.add_slot?.value, inResult = rt.nodes.get('meal')?.out.state === 'result';
+    const last = !q && slot && !inResult ? lastSlotMeal(rt.db, slot, rt.nodes.get('day')?.out.date || '9999') : null;
+    let again = null;
+    if (last) {
+      const names = last.items.map((i) => i.name.replace(/（.*?）/g, ''));
+      const kcal = last.items.reduce((a, i) => a + i.kcal, 0);
+      const [, mm, dd] = last.date.split('-').map(Number);
+      again = section(h('div', { class: 'inset', role: 'list' }, listRow({ title: `前回の${SLOT_LABEL[slot]}と同じ`, subtitle: `${mm}月${dd}日・${names.length > 3 ? `${names.slice(0, 3).join('・')} ほか${names.length - 3}品` : names.join('・')}`, value: `${comma(kcal)} kcal`, lead: { icon: 'arrow.counterclockwise' }, chevron: false, a11y: `前回の${SLOT_LABEL[slot]}（${mm}月${dd}日）と同じ${names.length}品を追加`, onTap: () => c.exec('call:meal.copy_last', { slot }) })));
+      again.classList.add('p09-again');
+    }
     const inset = h('div', { class: 'inset', role: 'list' });
     for (const f of rows) {
       const n = nutrientsOf(f, f.unit_g);
@@ -173,7 +185,7 @@ function found(item, c) {
       inset.append(el);
       if (open === f.code) { const q = qtyRow(f, c); inset.append(q); requestAnimationFrame(() => q.scrollIntoView({ block: 'nearest', behavior: 'smooth' })); }
     }
-    box.replaceChildren(section(inset, { header, footer: NOTE }));
+    box.replaceChildren(again || '', section(inset, { header, footer: NOTE }));
   };
   apply(); c.live(apply);
   return box;
@@ -188,23 +200,80 @@ function qtyRow(f, c) {
   return h('div', { class: 'p09-qty' }, step(-0.5), out, step(0.5), add);
 }
 
-// ---------- 食事の中身 ----------
+// ---------- 食事の中身（記録した後で直す）----------
+// 上で区分を移す。1 品 1 行で、押すと開いて量のスライダーと「削除」。直した品には「直した」。
+// 食事ごと消すのは定義の「食事を削除」（取り消しはトースト）
 function mealItems(item, c) {
   const box = h('div', { class: 'p09-detail' });
-  let key = '';
-  const apply = () => {
-    const id = c.scope.row?.meal_id;
-    const rows = c.rt.db.all('SELECT * FROM meal_items WHERE meal_id = ? ORDER BY created_at', [id], 'meal_items');
-    const meal = c.rt.db.all('SELECT * FROM meals WHERE id = ?', [id], 'meals')[0];
-    const k = JSON.stringify(rows.map((r) => [r.id, r.grams])); if (k === key) return; key = k;
-    const t = rows.reduce((a, r) => ({ kcal: a.kcal + r.kcal, p: a.p + r.p, f: a.f + r.f, c: a.c + r.c }), { kcal: 0, p: 0, f: 0, c: 0 });
-    const photo = meal?.scene ? h('div', { class: 'p09-photo' }, thumb(meal.scene, null, 120)) : null;
-    const inset = h('div', { class: 'inset', role: 'list' });
-    for (const r of rows) inset.append(listRow({ title: r.name, subtitle: `${Math.round(r.grams)} g・${r.source === 'cloud' ? 'クラウドで推定' : r.source === 'device' ? '端末内で推定' : r.source === 'barcode' ? 'バーコード' : '手入力'}${r.corrected ? '・直した' : ''}`, value: `${comma(r.kcal)} kcal` }));
-    box.replaceChildren(h('div', { class: 'p09-detail-head' }, photo, h('div', {}, h('div', { class: 't-v' }, comma(t.kcal), h('small', {}, ' kcal')), h('div', { class: 't-pfc' }, `たんぱく質 ${Math.round(t.p)} g・脂質 ${Math.round(t.f)} g・炭水化物 ${Math.round(t.c)} g`), meal?.sample ? h('div', { class: 't-pfc' }, '見本の記録です') : null)),
-      section(inset, { footer: NOTE }));
+  const row0 = c.scope.row || {};
+  const slotBox = h('div', { class: 'p09-slotpick' });
+  const head = h('div', { class: 'p09-detail-head' });
+  const rowsBox = h('div', { class: 'inset', role: 'list' });
+  box.append(slotBox, head, section(rowsBox, { footer: NOTE }));
+  if (row0.slot) slotBox.append(segment(SLOTS.map((x) => x[1]), { value: SLOTS.find((x) => x[0] === row0.slot)?.[1], a11y: '食事の区分', onChange: (_, i) => c.exec('call:meal.move_slot', { row: row0, slot: SLOTS[i][0] }) }));
+  const open = new Set();
+  let shape = '', vals = '';
+  const els = new Map();
+  const load = () => {
+    const meals = row0.date && row0.slot
+      ? c.rt.db.all('SELECT * FROM meals WHERE date = ? AND slot = ? ORDER BY at', [row0.date, row0.slot], 'meals')
+      : c.rt.db.all('SELECT * FROM meals WHERE id = ?', [row0.meal_id], 'meals');
+    const ids = meals.map((m) => m.id);
+    const rows = ids.length ? c.rt.db.all(`SELECT * FROM meal_items WHERE meal_id IN (${ids.map(() => '?').join(',')}) ORDER BY created_at`, ids, 'meal_items') : [];
+    return { meals, rows };
   };
-  apply(); c.onData(() => { key = ''; apply(); });
+  const apply = () => {
+    const { meals, rows } = load();
+    const s = JSON.stringify([rows.map((r) => r.id), [...open]]);
+    const v = JSON.stringify(rows.map((r) => [r.grams, r.kcal, r.corrected]));
+    if (s !== shape) { shape = s; vals = ''; build(meals, rows); }
+    if (v !== vals) { vals = v; refresh(meals, rows); }
+  };
+  const srcText = (r) => (r.source === 'cloud' ? 'クラウドで推定' : r.source === 'device' ? '端末内で推定' : r.source === 'barcode' ? 'バーコード' : '手入力');
+  function build(meals, rows) {
+    rowsBox.replaceChildren(); els.clear();
+    const scene = meals.find((m) => m.scene)?.scene;
+    const fm = foodsMap(c.rt);
+    for (const r of rows) {
+      const isOpen = open.has(r.id);
+      const e = { sub: h('span', { class: 'd-amt' }), kcal: h('span', { class: 'd-kcal' }), fix: h('span', { class: 'p09-fixed' }, '直した') };
+      // 写真から記録した品だけ切り抜きを出す（手入力・バーコードの品に飾りの記号は付けない）
+      const lead = r.box && scene ? thumb(scene, r.box, 44) : null;
+      const line = h('button', { class: 'd-top', 'aria-expanded': String(isOpen), 'aria-label': `${r.name}。押すと量を直せます` },
+        lead,
+        h('span', { class: 'd-main' }, h('span', { class: 'd-name' }, r.name), h('span', { class: 'd-sub' }, e.sub, e.fix)),
+        e.kcal, h('span', { class: 'chev' }, icon(isOpen ? 'chevron.up' : 'chevron.down')));
+      pressable(line, () => { open.has(r.id) ? open.delete(r.id) : open.add(r.id); apply(); });
+      const el = h('div', { class: `p09-dish ${isOpen ? 'open' : ''} ${lead ? '' : 'nolead'}`, role: 'listitem' }, line);
+      if (isOpen) {
+        const f = fm[r.food], unitG = f?.unit_g || r.grams || 100;
+        const max = Math.max(unitG * 2.5, r.grams * 2);
+        e.amount = h('span', { class: 'd-amt' });
+        const sl = slider({ value: r.grams, min: 0, max, label: `${r.name}の量`, onChange: (g) => { const step = unitG >= 100 ? 5 : 1; c.exec('call:meal.set_item', { id: r.id, grams: Math.max(step, Math.round(g / step) * step) }); } });
+        const del = h('button', { class: 'd-del' }, '削除');
+        pressable(del, () => { open.delete(r.id); c.exec('call:meal.remove_item', { id: r.id }); });
+        el.append(h('div', { class: 'd-qty' }, h('span', { class: 'd-k' }, '量'), e.amount, sl, h('div', { class: 'd-foot' }, h('span', { class: 'd-src' }, srcText(r)), del)));
+      }
+      els.set(r.id, e);
+      rowsBox.append(el);
+    }
+  }
+  function refresh(meals, rows) {
+    const fm = foodsMap(c.rt);
+    for (const r of rows) {
+      const e = els.get(r.id); if (!e) continue;
+      const amt = fm[r.food] ? amountText(fm[r.food], r.grams) : `${Math.round(r.grams)} g`;
+      e.kcal.textContent = `${comma(r.kcal)} kcal`;
+      e.sub.textContent = amt;
+      if (e.amount) e.amount.textContent = amt;
+      e.fix.hidden = !r.corrected;
+    }
+    const t = rows.reduce((a, r) => ({ kcal: a.kcal + r.kcal, p: a.p + r.p, f: a.f + r.f, c: a.c + r.c }), { kcal: 0, p: 0, f: 0, c: 0 });
+    const scene = meals.find((m) => m.scene)?.scene;
+    head.replaceChildren(...[scene ? h('div', { class: 'p09-photo' }, thumb(scene, null, 96)) : null,
+      h('div', {}, h('div', { class: 't-v' }, comma(t.kcal), h('small', {}, ' kcal')), h('div', { class: 't-pfc' }, `たんぱく質 ${Math.round(t.p)} g・脂質 ${Math.round(t.f)} g・炭水化物 ${Math.round(t.c)} g`), meals.some((m) => m.sample) ? h('div', { class: 't-pfc' }, '見本の記録です') : null)].filter(Boolean));
+  }
+  apply(); c.onData(() => apply());
   return box;
 }
 
@@ -301,6 +370,7 @@ claim('ui.steps', {
 // ---------- バーコードで読んだ商品 ----------
 claim('ui.card', {
   render(item, c, base) {
+    if (item.id === 'label') return labelCard(item, c);
     if (item.kind !== 'numbers') return base(item, c);
     const box = h('div', { class: 'p09-product' });
     let key = '';
@@ -310,7 +380,7 @@ claim('ui.card', {
       const k = `${o.value}|${o.state}|${q}`; if (k === key) return; key = k;
       const p = o.product;
       if (!p) {
-        box.replaceChildren(emptyState({ iconName: 'barcode.viewfinder', title: '見本の商品表にありませんでした', body: `番号 ${o.value || '—'}。手入力で料理を探して追加できます` }));
+        box.replaceChildren(emptyState({ iconName: 'barcode.viewfinder', title: '見本の商品表にありませんでした', body: `番号 ${o.value || '—'}。成分表示を撮ると数字を読み取って足せます` }));
         return;
       }
       const cell = (k2, v, u) => h('div', { class: 'cell' }, h('span', { class: 'k' }, k2), h('span', { class: 'v' }, v, h('small', {}, u)));

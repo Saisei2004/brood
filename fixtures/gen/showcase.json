@@ -1,0 +1,173 @@
+{
+ "format": "dodai-gen/1",
+ "id": "4c62f911",
+ "at": "2026-12-13T16:53:14.774Z",
+ "request": "猫のごはんをあげたか家族で分かるようにしたい",
+ "plan": {
+  "name": "猫ごはん",
+  "summary": "毎日の給餌をワンタップで記録し家族で確認する"
+ },
+ "questions": [
+  {
+   "text": "何匹の猫のごはんを記録しますか？",
+   "choices": [
+    "1匹",
+    "2匹以上"
+   ]
+  },
+  {
+   "text": "給餌時に誰があげたかも記録しますか？",
+   "choices": [
+    "記録する",
+    "時間だけで十分"
+   ]
+  }
+ ],
+ "answers": [
+  "1匹",
+  "記録する"
+ ],
+ "models": {
+  "build": "gemini-3.8-flash",
+  "understand": "gemini-3.8-flash"
+ },
+ "thinking": "low",
+ "prompt": {
+  "hash": "f6f2ba50f4",
+  "bytes": 33024,
+  "file": "out/gen/prompts/f6f2ba50f4.md"
+ },
+ "calls": [
+  {
+   "phase": "understand",
+   "model": "gemini-3.8-flash",
+   "usage": {
+    "prompt": 255,
+    "output": 135,
+    "thinking": 0,
+    "cached": 0
+   },
+   "ms": 3337
+  },
+  {
+   "phase": "build",
+   "model": "gemini-3.8-flash",
+   "usage": {
+    "prompt": 9925,
+    "output": 564,
+    "thinking": 0,
+    "cached": 0
+   },
+   "ms": 4808
+  }
+ ],
+ "tokens": {
+  "prompt": 10180,
+  "output": 699,
+  "thinking": 0
+ },
+ "usd": 0.0103,
+ "jpy": 1.59,
+ "seconds": 8.7,
+ "repairs": 0,
+ "ok": true,
+ "checks": [
+  {
+   "ok": true,
+   "errors": [],
+   "size": {
+    "raw": 1.7,
+    "gz": 0.8
+   }
+  }
+ ],
+ "size": {
+  "raw": 1.7,
+  "gz": 0.8
+ },
+ "result": {
+  "ok": true,
+  "app": {
+   "id": "cat_feeder",
+   "name": "猫ごはん",
+   "icon": "pawprint",
+   "accent": "orange",
+   "about": "猫にごはんをあげた時刻とあげた人を記録します"
+  },
+  "reason": null,
+  "detail": null
+ },
+ "yaml": "spec: dodai/1\nmeta:\n  id: cat_feeder\n  name: 猫ごはん\n  version: 1\n  icon: pawprint\n  accent: orange\n  description: 猫にごはんをあげた時刻とあげた人を記録します\n  entry: home\n\nsettings:\n  giver_name: {type: str, default: 自分, label: あなたの呼び名}\n\ndata:\n  tables:\n    feedings:\n      giver: text\n      fed_at: ts\n      kind: enum(dry|wet|snack)\n\nnodes:\n  today_count: {type: proc.aggregate, source: \"feedings where fed_at >= ${today}\", op: count}\n  history: {type: recipe.history, table: feedings, date: fed_at, value: count}\n\nscreens:\n  home:\n    type: tabs\n    tabs:\n      - {screen: today_screen, label: 今日, icon: pawprint}\n      - {screen: history, label: 履歴, icon: calendar}\n      - {screen: settings, label: 設定, icon: gearshape}\n  today_screen:\n    title: 猫ごはん\n    body:\n      - {type: ui.metric, label: 今日の回数（回）, value: \"${today_count.value}\"}\n      - {type: ui.list, source: \"feedings where fed_at >= ${today} order by fed_at desc\", row: {title: \"${giver}があげました\", subtitle: \"${kind == 'dry' ? 'カリカリ' : kind == 'wet' ? 'ウェット' : 'おやつ'}・${hm(fed_at)}\"}, swipe: [delete], empty: 今日あげた記録がここに並びます}\n      - {type: ui.button, label: 記録, icon: plus, role: primary, tap: \"sheet:add_feed\"}\n  add_feed:\n    type: sheet\n    title: ごはんの記録\n    body:\n      - type: ui.form\n        bind: feedings\n        fields:\n          - {bind: giver, label: あげた人, default: \"${settings.giver_name}\"}\n          - {bind: kind, label: 種類, options: [{value: dry, label: カリカリ}, {value: wet, label: ウェット}, {value: snack, label: おやつ}]}\n          - {bind: fed_at, label: 時刻, kind: datetime}\n        submit: \"write:feedings\"\n",
+ "events": [
+  {
+   "t": 0,
+   "type": "stage",
+   "stage": 0,
+   "label": "理解"
+  },
+  {
+   "t": 3338,
+   "type": "plan",
+   "name": "猫ごはん",
+   "summary": "毎日の給餌をワンタップで記録し家族で確認する"
+  },
+  {
+   "t": 3338,
+   "type": "questions",
+   "questions": [
+    {
+     "text": "何匹の猫のごはんを記録しますか？",
+     "choices": [
+      "1匹",
+      "2匹以上"
+     ]
+    },
+    {
+     "text": "給餌時に誰があげたかも記録しますか？",
+     "choices": [
+      "記録する",
+      "時間だけで十分"
+     ]
+    }
+   ]
+  },
+  {
+   "t": 3338,
+   "type": "answers",
+   "answers": [
+    "1匹",
+    "記録する"
+   ]
+  },
+  {
+   "t": 3339,
+   "type": "stage",
+   "stage": 1,
+   "label": "組み立て"
+  },
+  {
+   "t": 8153,
+   "type": "stage",
+   "stage": 2,
+   "label": "検査"
+  },
+  {
+   "t": 8653,
+   "type": "stage",
+   "stage": 3,
+   "label": "配置"
+  },
+  {
+   "t": 8654,
+   "type": "done",
+   "app": {
+    "id": "cat_feeder",
+    "name": "猫ごはん",
+    "icon": "pawprint",
+    "accent": "orange",
+    "about": "猫にごはんをあげた時刻とあげた人を記録します"
+   },
+   "yaml": "spec: dodai/1\nmeta:\n  id: cat_feeder\n  name: 猫ごはん\n  version: 1\n  icon: pawprint\n  accent: orange\n  description: 猫にごはんをあげた時刻とあげた人を記録します\n  entry: home\n\nsettings:\n  giver_name: {type: str, default: 自分, label: あなたの呼び名}\n\ndata:\n  tables:\n    feedings:\n      giver: text\n      fed_at: ts\n      kind: enum(dry|wet|snack)\n\nnodes:\n  today_count: {type: proc.aggregate, source: \"feedings where fed_at >= ${today}\", op: count}\n  history: {type: recipe.history, table: feedings, date: fed_at, value: count}\n\nscreens:\n  home:\n    type: tabs\n    tabs:\n      - {screen: today_screen, label: 今日, icon: pawprint}\n      - {screen: history, label: 履歴, icon: calendar}\n      - {screen: settings, label: 設定, icon: gearshape}\n  today_screen:\n    title: 猫ごはん\n    body:\n      - {type: ui.metric, label: 今日の回数（回）, value: \"${today_count.value}\"}\n      - {type: ui.list, source: \"feedings where fed_at >= ${today} order by fed_at desc\", row: {title: \"${giver}があげました\", subtitle: \"${kind == 'dry' ? 'カリカリ' : kind == 'wet' ? 'ウェット' : 'おやつ'}・${hm(fed_at)}\"}, swipe: [delete], empty: 今日あげた記録がここに並びます}\n      - {type: ui.button, label: 記録, icon: plus, role: primary, tap: \"sheet:add_feed\"}\n  add_feed:\n    type: sheet\n    title: ごはんの記録\n    body:\n      - type: ui.form\n        bind: feedings\n        fields:\n          - {bind: giver, label: あげた人, default: \"${settings.giver_name}\"}\n          - {bind: kind, label: 種類, options: [{value: dry, label: カリカリ}, {value: wet, label: ウェット}, {value: snack, label: おやつ}]}\n          - {bind: fed_at, label: 時刻, kind: datetime}\n        submit: \"write:feedings\"\n"
+  }
+ ]
+}

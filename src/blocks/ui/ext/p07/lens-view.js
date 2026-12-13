@@ -2,10 +2,10 @@
 // live: 映像＋見つけた物の枠（調べる）／行の枠（文字）／訳の重ね描き（翻訳）。枠を押すとその物で止まる。
 // frozen: 止めた写真の上で範囲を角でつまむか、指で囲んで選び直す。結果は下のシート（mid の段）に出す。
 import { h, pressable } from '../../../../ui/dom.js';
-import { button, iconButton, shutterButton, chips, spinner, photoGrid, list, listRow, hitsText } from '../../../../ui/kit.js';
+import { button, iconButton, shutterButton, chips, spinner, photoGrid, list, listRow, hitsText, textField } from '../../../../ui/kit.js';
 import { openSheet, openDialog, showToast } from '../../../../ui/overlays.js';
 import { drawLensScene } from '../../../../render/ext/p07.js';
-import { SCENES, W, H, linesOf, blocksOf, boxPx, QA, sway } from '../../../ext/p07/world.js';
+import { SCENES, W, H, linesOf, blocksOf, boxPx, QA, sway, CODE_KIND } from '../../../ext/p07/world.js';
 import { ic, lensNode, askNode, camNode, MODES, MODE_LABEL, thumb, confWord } from './common.js';
 
 // 記号は土台の表から引く（copy なども土台の表にある）
@@ -165,8 +165,9 @@ export function renderLens(item, c) {
   function objBox(o) {
     return mark(`o:${o.id}`, () => {
       const word = confWord(o.conf);
-      const name = o.kind === 'code' ? 'JAN' : word ? `たぶん${o.label}` : o.label;
-      const tag = h('span', { class: `p07-tag ${word ? 'maybe' : ''}` }, o.kind === 'code' ? ic('scan-barcode') : null, h('span', { class: 'n' }, name));
+      const qr = o.kind === 'code' && o.sym === 'qr';
+      const name = o.kind === 'code' ? (qr ? 'QR' : 'JAN') : word ? `たぶん${o.label}` : o.label;
+      const tag = h('span', { class: `p07-tag ${word ? 'maybe' : ''}` }, o.kind === 'code' ? ic(qr ? 'scan' : 'scan-barcode') : null, h('span', { class: 'n' }, name));
       const e = h('button', { class: `p07-box ${o.kind === 'code' ? 'code' : ''}`, dataset: { obj: o.id }, 'aria-label': `${o.label}${word ? `、${word}` : ''}。押すと詳しく調べます` }, tag);
       pressable(e, () => { c.exec('haptic:selection'); act('pick', { id: o.id }); });
       e.classList.remove('pressable'); e.classList.add('p07-press');
@@ -216,6 +217,7 @@ export function renderLens(item, c) {
   let sheet = null, sheetKey = '', answerEl = null, watchdog = null;
   const closeSheet = () => { if (sheet) { const s = sheet; sheet = null; sheetKey = ''; s.close(); } clearInterval(watchdog); watchdog = null; };
   function openResult() {
+    fixOpen = false;
     const content = h('div', { class: 'p07-sheet' });
     sheet = openSheet(c.view.overlay, {
       title: '', content, detents: ['low', 'mid', 'high'], detent: 'mid', modal: false, closeButton: false,
@@ -247,13 +249,15 @@ export function renderLens(item, c) {
       return wrap;
     }
     const isCode = r.kind === 'code';
+    if (isCode && r.code && r.code.kind !== 'product') { wrap.append(codeResult(r, st)); return wrap; }
     const conf = r.conf ?? 1;
     // 名前・確信度・説明（シートの地に直接置く。カードで囲まない）
     const head = h('div', { class: 'r-title' }, h('span', { class: 'n' }, isCode ? r.product : r.title));
     if (conf < 0.85 && conf >= 0.6) head.append(h('span', { class: 'conf' }, ic('exclamationmark'), '確認してください'));
     if (r.own) head.append(h('span', { class: 'p07-own' }, ic('graduation-cap'), '自分で教えた物'));
-    if (r.picked) head.append(h('span', { class: 'p07-own plain' }, '選び直した名前'));
-    wrap.append(head, h('div', { class: 'r-text' }, isCode ? `JAN ${r.title}　${r.text}` : r.text));
+    if (r.picked) head.append(h('span', { class: 'p07-own plain' }, r.verdict === 'wrong' ? '直した名前' : '選び直した名前'));
+    else if (r.fixed) head.append(h('span', { class: 'p07-own plain' }, '前に直した名前'));
+    wrap.append(head, h('div', { class: 'r-text' }, isCode ? `JAN ${r.title}　${r.text}` : r.verdict === 'wrong' && r.guess ? `端末の推定は「${r.guess}」でした。次からこの名前で出します。` : r.text));
     // 操作: 保存（主）＋小さな副ボタン
     const acts = h('div', { class: 'p07-acts' });
     acts.append(st.saved
@@ -264,6 +268,7 @@ export function renderLens(item, c) {
     if (!isCode) acts.append(quiet('もう一度', 'arrow.clockwise', () => act('again')));
     wrap.append(acts);
     wrap.append(h('div', { class: 'p07-src' }, ic('smartphone'), isCode ? '端末内で読み取り。写真は送りません' : '端末内で推定。写真は送らず、ウェブは名前だけで検索します'));
+    if (!isCode && !r.own) wrap.append(feedbackRow(r));
     // ほかの候補（区切り線の下の段。確信度が中以下なら最初から開く）
     const cands = r.cands || [];
     if (cands.length) {
@@ -279,31 +284,93 @@ export function renderLens(item, c) {
     wrap.append(askSection(r.id, st));
     return wrap;
   }
+  // 合ってた／違ってた。違ってたら正しい名前を入れる（候補の「これにする」でも直せる）
+  let fixOpen = false;
+  function feedbackRow(r) {
+    const row = h('div', { class: 'p07-verdict' });
+    if (r.verdict === 'right') { row.append(h('span', { class: 'done' }, ic('circle-check'), '合ってたと記録しました')); return row; }
+    if (r.verdict === 'wrong') { row.append(h('span', { class: 'done' }, ic('circle-check'), '直した名前を記録しました')); return row; }
+    if (fixOpen) {
+      let val = '';
+      const f = textField({ label: '正しい名前', placeholder: '名前を入力', onChange: (v) => { val = v; } });
+      const submit = () => { const v = String(val || f.querySelector('input')?.value || '').trim(); if (!v) return; fixOpen = false; act('feedback', { verdict: 'wrong', fix: v }); c.exec('haptic:success'); };
+      f.querySelector('input')?.addEventListener('keydown', (e) => { if (e.key === 'Enter') submit(); });
+      row.classList.add('open');
+      row.append(f, h('div', { class: 'p07-acts' }, button({ label: '直す', variant: 'primary', onTap: submit }), quiet('キャンセル', null, () => { fixOpen = false; sheetKey = ''; })));
+      setTimeout(() => f.querySelector('input')?.focus({ preventScroll: true }), 60);
+      return row;
+    }
+    row.append(h('span', { class: 'q' }, 'この名前は合っていますか'),
+      quiet('合ってた', 'checkmark', () => { act('feedback', { verdict: 'right' }); c.exec('haptic:selection'); }),
+      quiet('違ってた', 'xmark', () => { fixOpen = true; sheetKey = ''; }));
+    return row;
+  }
+  // QR の中身（種類で出し分け）。URL はドメインを大きく出し、押すまで開かない
+  function codeResult(r, st) {
+    const cd = r.code;
+    const box = h('div', { class: 'p07-code' });
+    box.append(h('div', { class: 'k' }, ic('scan'), `QRコード・${CODE_KIND[cd.kind] || '文字'}`));
+    if (cd.kind === 'url') box.append(h('div', { class: 'r-title p07-domain' }, h('span', { class: 'n' }, cd.head)), cd.rest ? h('div', { class: 'p07-path' }, cd.rest) : null);
+    else box.append(h('div', { class: 'r-title' }, h('span', { class: 'n' }, cd.head)));
+    box.append(h('div', { class: 'r-text' }, cd.kind === 'url' ? '開くまでページには接続しません。ドメインが知っている所か確かめてから開いてください。' : r.text));
+    const acts = h('div', { class: 'p07-acts' });
+    if (cd.kind === 'url') acts.append(button({ label: '開く', iconName: 'external-link', variant: 'primary', onTap: () => { act('save'); c.exec(`open:${cd.value}`); showToast(c.view.overlay, { text: `${cd.head}を開きます`, iconName: 'globe' }); } }));
+    acts.append(quiet(cd.kind === 'url' ? 'URLをコピー' : 'コピー', 'copy', () => copy(cd.value, cd.kind === 'url' ? 'URLをコピーしました' : 'コピーしました')));
+    acts.append(st.saved ? quiet('保存済み', 'checkmark', () => {}) : quiet('保存', 'star', () => { act('save'); showToast(c.view.overlay, { text: '保存しました', iconName: 'checkmark.circle' }); }));
+    box.append(acts, h('div', { class: 'p07-src' }, ic('smartphone'), '端末内で読み取り。写真は送りません'));
+    box.append(askSection(r.id, st));
+    return box;
+  }
   // 質問は写真をクラウドに送る。初めての時だけ送ってよいか聞く（2 回目からは注記だけ）
   function askSection(objId, st) {
     const qs = QA[objId] || [];
     const box = h('section', { class: 'p07-ask' }, h('h3', {}, 'この写真について質問'));
-    if (!qs.length) { box.append(h('p', { class: 'p07-muted' }, 'この物にはまだ質問の例がありません')); return box; }
     const a = askNode(rt);
     const send = (q) => { a?.inst.actions.run({ q, obj: objId }); sheet?.setDetent('high'); setTimeout(() => answerEl?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 420); };
+    // 送る前に、初めての時だけ同意を聞く
+    const ask = (q, onNo) => {
+      if (consented.has(rt)) { send(q); return; }
+      openDialog(c.view.overlay, {
+        title: '写真をクラウドに送りますか？',
+        message: '質問に答えるため、この写真をクラウドに送ります。人の顔はぼかして送り、答えの後は残しません。',
+        buttons: [{ label: 'やめる', onTap: onNo }, { label: '送る', role: 'primary', onTap: () => { consented.add(rt); send(q); } }],
+      });
+    };
     let chipRow;
     const reset = () => chipRow?.querySelectorAll('[aria-pressed="true"],.on,.selected').forEach((e) => { e.classList.remove('on', 'selected'); e.setAttribute('aria-pressed', 'false'); });
     chipRow = chips(qs.map((x) => x.q), {
       kind: 'suggestion',
-      onChange: (v) => {
-        const q = v[0]; if (!q) return;
-        if (consented.has(rt)) { send(q); return; }
-        openDialog(c.view.overlay, {
-          title: '写真をクラウドに送りますか？',
-          message: '質問に答えるため、この写真をクラウドに送ります。人の顔はぼかして送り、答えの後は残しません。',
-          buttons: [{ label: 'やめる', onTap: reset }, { label: '送る', role: 'primary', onTap: () => { consented.add(rt); send(q); } }],
-        });
-      },
+      onChange: (v) => { const q = v[0]; if (q) ask(q, reset); },
     });
     chipRow.classList.add('p07-chips');
+    // 文字で質問（右の記号は送る／声で聞く。声は押してから話した 1 文を質問にする）
+    const input = h('input', { class: 'p07-ask-input', type: 'text', placeholder: '質問を入力', 'aria-label': '質問を入力', enterkeyhint: 'send' });
+    const sendBtn = h('button', { class: 'p07-ask-go', 'aria-label': '質問を送る' }, ic('arrow-up'));
+    const micBtn = h('button', { class: 'p07-ask-mic', 'aria-label': '声で質問', 'aria-pressed': 'false' }, ic('mic'));
+    const field = h('div', { class: 'p07-ask-field' }, input, micBtn, sendBtn);
+    const syncField = () => { const has = !!input.value.trim(); field.classList.toggle('has-text', has); };
+    input.addEventListener('input', syncField);
+    const submit = () => { const q = input.value.trim(); if (!q) return; input.value = ''; syncField(); input.blur(); ask(q, () => { input.value = q; syncField(); }); };
+    input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); submit(); } });
+    pressable(sendBtn, submit);
+    pressable(micBtn, () => {
+      if (rt.perm?.microphone === false) { showToast(c.view.overlay, { text: 'マイクへのアクセスがオフです。文字で質問できます', iconName: 'mic-off' }); input.focus(); return; }
+      if (listening) { stopListening(); return; }
+      listening = true; rt._p07Asking = true; micBtn.setAttribute('aria-pressed', 'true'); field.classList.add('listening');
+      input.placeholder = '聞いています…話してください';
+      c.exec('haptic:light');
+      offSpeech = rt.on('sim.speech', ({ text }) => {
+        const q = String(text || '').trim(); if (!q) return;
+        input.value = q; syncField(); stopListening();
+        setTimeout(submit, 450);
+      });
+      listenTimer = setTimeout(stopListening, 8000);
+    });
+    let listening = false, offSpeech = null, listenTimer = null;
+    function stopListening() { listening = false; rt._p07Asking = false; offSpeech?.(); offSpeech = null; clearTimeout(listenTimer); micBtn.setAttribute('aria-pressed', 'false'); field.classList.remove('listening'); input.placeholder = '質問を入力'; }
     answerEl = h('div', { class: 'p07-answer', 'aria-live': 'polite' });
     answerEl._thumb = st ? () => thumb(st.scene, st.region, 40) : null;
-    box.append(chipRow, answerEl, h('p', { class: 'p07-muted p07-consent' }, ic('cloud-upload'), '質問すると写真をクラウドに送ります。人の顔はぼかします'));
+    box.append(qs.length ? chipRow : null, field, answerEl, h('p', { class: 'p07-muted p07-consent' }, ic('cloud-upload'), '質問すると写真をクラウドに送ります。人の顔はぼかします'));
     return box;
   }
   let lastAnswer = '';
@@ -440,8 +507,13 @@ export function renderLens(item, c) {
     if (frozen && isTop) {
       if (!sheet) { openResult(); sheetKey = ''; }
       const r = st.result;
-      const key = [st.mode, st.recognizing, r?.kind, r?.id, r?.title, st.saved, (st.lines_sel || []).join(','), st.scene].join('|');
-      if (key !== sheetKey) { sheetKey = key; lastAnswer = ''; fillSheet(); }
+      const key = [st.mode, st.recognizing, r?.kind, r?.id, r?.title, r?.verdict, st.saved, (st.lines_sel || []).join(','), st.scene].join('|');
+      if (key !== sheetKey) {
+        // 名前を直した・合ってたを押した時は、直した名前が見えるよう上へ戻す
+        const top = sheetKey && sheetKey.split('|')[5] !== String(r?.verdict) && r?.verdict === 'wrong';
+        sheetKey = key; lastAnswer = ''; fillSheet();
+        if (top) sheet.body.scrollTo?.({ top: 0, behavior: 'smooth' });
+      }
       updateAnswer();
     } else if (sheet) closeSheet();
     if (!drag) drawRegion();

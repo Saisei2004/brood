@@ -128,18 +128,23 @@ ownFor('proc.distance_speed', {
   },
 });
 
-// 近くのすみかの手がかり。本物は MapKit の POI（MKPointOfInterestCategory）。模擬は街の名所と川から
+// 近くのすみかの手がかり・みちしるべ。本物は MapKit の POI（MKPointOfInterestCategory）。模擬は街の名所と川から
+//   categories: park（公園・神社）・water（川）・station（駅）・store（店・喫茶）。結果の行は {x, y, r, biome, name, kind, key}
+const CAT = { park: ['park', 'shrine'], station: ['station'], store: ['shop', 'cafe'] };
 ownFor('proc.place_search', {
   primary: 'results',
   create(api) {
     const C = city();
+    const cats = api.raw('categories') || ['park', 'water', 'station', 'store'];
+    const kinds = new Set(cats.flatMap((k) => CAT[k] || []));
     const areas = [];
     for (const p of C.places) {
-      const b = p.kind === 'park' || p.kind === 'shrine' ? 'green' : p.kind === 'station' || p.kind === 'shop' || p.kind === 'cafe' ? 'town' : null;
-      if (b) areas.push({ x: p.x, y: p.y, r: b === 'green' ? 90 : 50, biome: b, name: p.name });
+      if (!kinds.has(p.kind)) continue;
+      const b = p.kind === 'park' || p.kind === 'shrine' ? 'green' : 'town';
+      areas.push({ x: p.x, y: p.y, r: b === 'green' ? 90 : 50, biome: b, name: p.name, kind: p.kind, key: `poi_${Math.round(p.x)}_${Math.round(p.y)}` });
     }
     const rv = C.river.points;
-    for (let i = 0; i < rv.length; i += 3) if (Math.abs(rv[i].x) < 1600) areas.push({ x: rv[i].x, y: rv[i].y, r: 40, biome: 'water', name: C.river.name });
+    if (cats.includes('water')) for (let i = 0; i < rv.length; i += 3) if (Math.abs(rv[i].x) < 1600) areas.push({ x: rv[i].x, y: rv[i].y, r: 40, biome: 'water', name: C.river.name, kind: 'river', key: `river_${i}` });
     let lastKey = '';
     return {
       update() {
@@ -151,7 +156,7 @@ ownFor('proc.place_search', {
         lastKey = key;
         const max = Number(api.get('max_results') ?? 20);
         const near = areas.map((a) => ({ ...a, d: Math.hypot(a.x - loc.x, a.y - loc.y) })).filter((a) => a.d < 450).sort((a, b) => a.d - b.d).slice(0, max);
-        api.set('results', near.map(({ x, y, r, biome }) => ({ x, y, r, biome })));
+        api.set('results', near.map(({ x, y, r, biome, name, kind, key: k }) => ({ x, y, r, biome, name, kind, key: k })));
         const named = C.places.map((q) => ({ q, d: Math.hypot(q.x - loc.x, q.y - loc.y) })).sort((a, b) => a.d - b.d)[0];
         const riverD = Math.min(...rv.map((q) => Math.hypot(q.x - loc.x, q.y - loc.y)));
         api.set('place', riverD < 70 ? `${C.river.name}のそば` : named ? (named.d < 90 ? named.q.name : `${named.q.name}の近く`) : '');

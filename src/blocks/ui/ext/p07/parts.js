@@ -5,12 +5,12 @@
 //   ui.image_view   履歴の 1 件（撮った写真と選んだ範囲・訳・行）
 import { claim } from '../../../ext/p07/claim.js';
 import { h, icon } from '../../../../ui/dom.js';
-import { segment, list, emptyState } from '../../../../ui/kit.js';
+import { segment, list, emptyState, chips, button } from '../../../../ui/kit.js';
 import { renderLens } from './lens-view.js';
 import { renderTeach } from './teach-view.js';
 import { ic, lensNode, MODES, MODE_LABEL, thumb } from './common.js';
 import { cropScene } from '../../../../render/ext/p07.js';
-import { SCENES, blocksOf, linesOf, fitJa } from '../../../ext/p07/world.js';
+import { SCENES, blocksOf, linesOf, fitJa, parseCode } from '../../../ext/p07/world.js';
 
 claim('ui.camera_view', {
   render(item, c) {
@@ -51,15 +51,36 @@ const hm = (ts) => { const d = new Date(ts); return `${d.getHours()}:${String(d.
 claim('ui.list', {
   render(item, c) {
     const rt = c.rt;
+    const root = h('div', { class: 'p07-history-wrap' });
     const box = h('div', { class: 'p07-history' });
+    // 種類で絞る（すべて・調べる・文字・翻訳・保存済み）。絞り込みは開いている間だけ覚える
+    const FILTERS = ['すべて', '調べる', '文字', '翻訳', '保存済み'];
+    const MODE_OF = { 調べる: 'look', 文字: 'text', 翻訳: 'translate' };
+    let filter = rt._p07HistFilter || 'すべて';
+    let filterRow = null;
+    const makeFilter = () => {
+      const el = chips(FILTERS, { selected: [filter], onChange: (v) => { filter = v[0] || 'すべて'; rt._p07HistFilter = filter; draw(); } });
+      el.classList.add('p07-filter');
+      el.setAttribute('aria-label', '種類で絞り込む');
+      return el;
+    };
+    filterRow = makeFilter();
+    root.append(filterRow, box);
     const draw = () => {
       const q = String(rt.ui.q?.value || '').trim();
       let rows = [];
       try { rows = rt.db.select(String(item.source), rt.ctx(c.scope)); } catch (e) { rt.warnOnce(e.message); }
-      if (q) rows = rows.filter((r) => `${r.title} ${r.detail || ''}`.includes(q));
+      const any = rows.length > 0;
+      if (q) rows = rows.filter((r) => `${r.title} ${r.detail || ''} ${r.fix || ''}`.includes(q));
+      if (filter === '保存済み') rows = rows.filter((r) => r.pinned);
+      else if (MODE_OF[filter]) rows = rows.filter((r) => r.mode === MODE_OF[filter]);
+      filterRow.style.display = any ? '' : 'none';
       box.replaceChildren();
       if (!rows.length) {
-        box.append(emptyState({ iconName: q ? 'magnifyingglass' : 'camera', title: q ? `「${q}」に合う記録はありません` : 'まだ何も調べていません', body: q ? null : 'カメラで物や文字を映すと、ここに残ります' }));
+        const clear = () => { filter = 'すべて'; rt._p07HistFilter = filter; const n = makeFilter(); filterRow.replaceWith(n); filterRow = n; draw(); };
+        if (!any) box.append(emptyState({ iconName: 'camera', title: '調べた物がここに並びます', body: 'カメラで物や文字を映すと、ここに残ります' }));
+        else if (q) box.append(emptyState({ iconName: 'magnifyingglass', title: `"${q}" は見つかりませんでした`, action: filter !== 'すべて' ? button({ label: '絞り込みを外す', variant: 'tertiary', onTap: clear }) : null }));
+        else box.append(emptyState({ iconName: 'magnifyingglass', title: `${filter}の記録はまだありません`, action: button({ label: '絞り込みを外す', variant: 'tertiary', onTap: clear }) }));
         return;
       }
       const groups = new Map();
@@ -68,7 +89,7 @@ claim('ui.list', {
         box.append(list(rs.map((r) => ({
           // 右端は矢印だけ。保存済みの星は題名の前、時刻は副文の末尾
           title: r.pinned ? h('span', { class: 'p07-title' }, h('span', { class: 'p07-pin', 'aria-hidden': 'true' }, icon('star')), h('span', {}, r.title)) : r.title,
-          subtitle: [MODE_LABEL[r.mode], r.detail, hm(r.created_at)].filter(Boolean).join('・'),
+          subtitle: [MODE_LABEL[r.mode], r.verdict === 'wrong' ? '名前を直した' : r.detail, hm(r.created_at)].filter(Boolean).join('・'),
           lead: { thumb: thumb(r.scene, r.region, 56) },
           onTap: item.tap ? () => c.act(item, { row: r }) : null,
           dataset: { rowId: r.id },
@@ -79,7 +100,7 @@ claim('ui.list', {
     draw();
     c.onData((ch) => { if (!ch || ch.table === 'captures') draw(); });
     const off = rt.on('ui.q.change', () => { if (!box.isConnected) { off?.(); return; } draw(); });
-    return box;
+    return root;
   },
 });
 
@@ -128,11 +149,31 @@ claim('ui.card', {
       box.append(h('div', { class: 'd-title' }, r.title), h('div', { class: 'd-sub' }, `${MODE_LABEL[r.mode]}・${d.getMonth() + 1}月${d.getDate()}日 ${hm(r.created_at)}${r.pinned ? '・保存済み' : ''}`));
       if (r.mode === 'translate') box.append(h('div', { class: 'p07-pairs' }, blocksOf(r.scene).map((b) => h('div', { class: 'pair' }, h('div', { class: 'ja' }, b.ja), h('div', { class: 'en' }, b.src)))));
       else if (r.mode === 'text') box.append(h('div', { class: 'p07-quote' }, linesOf(r.scene).map((l) => h('p', {}, l.text))));
-      else { const o = SCENES[r.scene]?.objects.find((x) => x.id === r.obj); if (o) box.append(h('p', { class: 'd-text' }, o.text)); }
+      else {
+        const o = SCENES[r.scene]?.objects.find((x) => x.id === r.obj);
+        const cd = o?.kind === 'code' ? parseCode(SCENES[r.scene]?.code?.value, SCENES[r.scene]?.code?.sym) : null;
+        if (cd && cd.kind === 'url') {
+          box.append(h('p', { class: 'd-text' }, 'QRコードの中身（ウェブサイト）'), h('div', { class: 'p07-quote' }, h('p', {}, cd.value)));
+          box.append(h('div', { class: 'p07-acts' }, button({ label: '開く', iconName: 'external-link', variant: 'secondary', onTap: () => { c.exec(`open:${cd.value}`); rt.effect({ type: 'toast', text: `${cd.head}を開きます`, icon: 'globe' }); } })));
+        } else if (o) box.append(h('p', { class: 'd-text' }, o.text));
+        if (r.verdict === 'wrong' && r.fix) box.append(h('p', { class: 'p07-verdict-note' }, ic('pencil'), `端末の推定は「${o?.label || '別の名前'}」でした。「${r.fix}」に直しました`));
+        else if (r.verdict === 'right') box.append(h('p', { class: 'p07-verdict-note' }, ic('circle-check'), '合ってたと記録しました'));
+      }
       box.append(h('div', { class: 'p07-src' }, ic('smartphone'), r.mode === 'translate' ? '端末内で翻訳' : r.mode === 'text' ? '端末内で読み取り' : '端末内で推定'));
     };
     draw();
     c.onData((ch) => { if (!ch || ch.table === 'captures') draw(); });
     return box;
+  },
+});
+
+// ---- 削除の行（一覧の型で行になる時、土台の行は赤くならず › が付くので、削除の形にする） ----
+claim('ui.button', {
+  render(item, c, base) {
+    if (item.role === 'destructive' && (item._asRow || c.scope._asRow)) {
+      const label = String(c.val(item.label) ?? '');
+      return list([{ title: label, onTap: () => c.act(item), destructive: true, action: true, chevron: false, a11y: `この記録を${label}` }]);
+    }
+    return base ? base(item, c) : null;
   },
 });

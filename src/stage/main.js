@@ -20,6 +20,7 @@ import { h } from '../ui/dom.js';
 import { showToast, hideToast } from '../ui/overlays.js';
 import { presetPerms } from '../app/permissions.js';
 import { lintDefinition } from '../core/lint.js';
+import { Host } from '../host/host.js';
 
 const q = new URLSearchParams(location.search);
 
@@ -32,7 +33,7 @@ class Stage {
     this.logLines = [];
     // 権限の初めの状態。ask＝初めて開いた時（説明→OS の確認）／granted＝台本の場面で使う入力は許可済み／denied＝全部オフ。
     // 手で開く時の既定は ask、台本と ?app= の既定は granted（台本の頭か {perm: …} で変えられる）
-    this.permMode = q.get('perm') || (q.get('scenario') || q.get('app') ? 'granted' : 'ask');
+    this.permMode = q.get('perm') || (q.get('scenario') || q.get('app') || q.get('def') ? 'granted' : 'ask');
     this.permMemory = {};   // 一度決めた権限はアプリごとに覚える（閉じて開き直しても同じ）
     this.offline = q.get('offline') || null;
   }
@@ -65,11 +66,16 @@ class Stage {
     this.director = new Director(this);
     this.makeFlow = new MakeFlow(this);
 
-    const [schema, index, SQL] = await Promise.all([
+    const [schema, index, SQL, generated] = await Promise.all([
       fetch('/spec/app-definition.schema.json').then((r) => r.json()),
       fetch('/apps/index.json').then((r) => r.json()),
       loadSql(),
+      // 「作る」で作った小アプリ（apps/generated/index.json。PC の生成が書く）。?gen=replay の時は並べない（再生で同じ物を作るため）
+      q.get('gen') === 'replay' ? { apps: [] } : fetch('/apps/generated/index.json').then((r) => (r.ok ? r.json() : { apps: [] })).catch(() => ({ apps: [] })),
     ]);
+    // ?def=/gen/examples/water.yaml: その定義を 1 つだけ並べて開く（見本・生成物の確認用）
+    if (q.get('def')) index.apps.push({ id: '_def', definition: q.get('def'), status: 'ready' });
+    for (const g of generated.apps || []) if (!index.apps.some((a) => a.id === g.id)) index.apps.push({ ...g, generated: true });
     setSchema(schema);
     this.SQL = SQL;
     this.platform = createBrowserPlatform();
@@ -89,11 +95,17 @@ class Stage {
       onDelete: (a) => { this.apps.splice(this.apps.indexOf(a), 1); this.launcher.redraw(); showToast(this.phone.layers.overlay, { text: `${a.name}を削除しました`, iconName: 'trash' }); },
       onMake: () => this.makeFlow.open(),
       onWarn: (m) => this.note(`並び: ${m}`, 'warn'),
+      // 土台の通知・まとめて頼む・通知の設定（src/host/）
+      onBell: () => this.host?.openInbox(),
+      onAsk: () => this.host?.openCommand({ listen: true }),
+      onNotify: (a) => this.host?.openSettings(a.id),
+      searchExtras: (qq) => this.host?.searchExtras(qq) || [],
     });
     this.renderPanel();
     this.loop();
     this.phone.phone.addEventListener('disabled-reason', (e) => showToast(this.phone.layers.overlay, { text: e.detail, iconName: 'info.circle' }));
 
+    if (q.get('def')) { const a = this.apps.find((x) => x.id === '_def'); if (a?.def) { a.id = a.def.meta.id; await this.openApp(a, null, { instant: true }); } }
     if (q.get('app')) { const a = this.apps.find((x) => x.id === q.get('app')); if (a) await this.openApp(a, null, { instant: true }); }
     if (q.get('scenario')) {
       const script = await fetch(`/scenarios/${q.get('scenario')}.json`).then((r) => r.json());
@@ -104,8 +116,11 @@ class Stage {
       // hide: ランチャーに並べない小アプリ（「作る」で同じ物を作る場面など）。make: 「作る」の模擬でできる物 { app, name?, question? }
       if (script.hide) { for (const id of script.hide) { const i = this.apps.findIndex((a) => a.id === id); if (i >= 0) this.apps.splice(i, 1); } this.launcher.redraw(); }
       if (script.make) this.makeConfig = script.make;
+      if (script.command) this.commandMode = script.command;   // まとめて頼むの解釈: replay（録った物）| live | auto
+      this.ensureHost();
       this.director.play(script.steps || script);
     }
+    this.ensureHost();
     window.__stage = this;
     window.__ready = true;
   }
@@ -123,7 +138,7 @@ class Stage {
       replay = await fetch(url).then((r) => (r.ok ? r.json() : null)).then((d) => (d ? normalizeRec(d) : null)).catch(() => null);
     }
     const perms = this.permMemory[def.meta.id] || presetPerms(def, this.permMode);
-    const rt = new Runtime({ def, SQL: this.SQL, platform: this.platform, replay, startedAt: demoClock(), perms });
+    const rt = new Runtime({ def, SQL: this.SQL, platform: this.platform, replay, startedAt: this.host ? this.host.now() : demoClock(), perms });
     this.permMemory[def.meta.id] = rt.perm;
     rt.on('warning', (m) => this.note(m, 'warn'));
     await rt.init();
@@ -137,7 +152,10 @@ class Stage {
     }
     this.phone.layers.app.append(win);
     this.win = win;
-    this.view = new AppView({ rt, host: win, overlay: this.phone.layers.overlay, theme: this.theme, offline: this.offline, onEffect: (e) => this.onEffect(e), onNav: () => this.renderPanel() });
+    // 土台の設定で表示を固定した小アプリ（まとめて頼むの「ダークに」）
+    const theme = this.host?.appearance[def.meta.id] || this.theme;
+    this.phone.setTheme(theme);
+    this.view = new AppView({ rt, host: win, overlay: this.phone.layers.overlay, theme, offline: this.offline, onEffect: (e) => this.onEffect(e), onNav: () => this.renderPanel() });
     rt.start();
     this.renderPanel();
   }
@@ -154,8 +172,17 @@ class Stage {
     if (instant) { view.dispose(); win.remove(); }
     else { win.classList.add('closing'); setTimeout(() => { view.dispose(); win.remove(); }, 320); }
     this.phone.setOnMedia(false);
+    this.phone.setTheme(this.theme);
     this.launcher.redraw();
     this.renderPanel();
+  }
+  /** 土台（通知・リマインダー・まとめて頼む）。台本の clock を決めた後に作る */
+  ensureHost() {
+    if (this.host) return this.host;
+    this.host = new Host(this, { clock: demoClock });
+    this.host.commandMode = q.get('cmd') || this.commandMode || 'auto';
+    this.host.changed();
+    return this.host;
   }
   goHome() { this.closeApp(false); }
 
@@ -176,7 +203,8 @@ class Stage {
         const m = top?._onMedia;
         // 権限の説明・拒否の面が出ている間は、明るい地なので黒
         this.phone.setOnMedia(!!(typeof m === 'function' ? m() : m) && !v.rt.nav.sheet && !top?.querySelector(":scope > .perm-gate"));
-      } else this.phone.setTime(demoClock() + performance.now());
+      } else this.phone.setTime(this.host ? this.host.now() : demoClock() + performance.now());
+      this.host?.tick(this.paused || this.ffBusy ? 0 : dt);
       this.recordMode.frame();
       if (now - panelT > 250) { panelT = now; this.updatePanelLive(); }
       requestAnimationFrame(tick);
@@ -203,6 +231,7 @@ class Stage {
     const m = /^screen\s*==\s*'?([\w.]+)'?$/.exec(expr.trim());
     if (m) return v?.currentScreen() === m[1];
     if (expr.trim() === 'home') return !v;
+    if (expr.trim().startsWith('host.')) return !!this.host?.check(expr);
     const mk = /^make\s*==\s*'?(\w+)'?$/.exec(expr.trim());
     if (mk) return this.makeFlow.state === mk[1];
     if (!v) return false;
@@ -225,6 +254,7 @@ class Stage {
   onEffect(e) {
     if (e.type === 'speak') this.caption(e.text, 'アプリの声', Math.max(1200, 220 * [...String(e.text)].length));
     if (e.type === 'haptic') this.phone.haptic();
+    if (e.type === 'notify' && this.app) this.host?.fromEffect(this.app.id, e);   // 小アプリの通知は土台の通知に集める
     const label = { speak: '声', sound: '音', haptic: '振動', toast: '表示', light: '明るさ', health: 'ヘルスケア', export: '書き出し' }[e.type] || e.type;
     const text = e.text ?? e.clip ?? e.kind ?? e.target ?? e.arg ?? '';
     this.log(e.type, `${label}　${text}`, e.t);

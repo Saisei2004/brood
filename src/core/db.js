@@ -81,6 +81,7 @@ export class AppDB {
     if (s.type === 'json') return typeof v === 'string' ? v : JSON.stringify(v);
     if (s.type === 'bool') return v ? 1 : 0;
     if (s.type === 'ts' && typeof v === 'string') return Date.parse(v);
+    if (typeof v === 'object') return JSON.stringify(v);   // 撮った絵などを文字の列へ入れる時（そのままでは入らない）
     return v;
   }
   #fromRow(table, row) {

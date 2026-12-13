@@ -3,6 +3,7 @@
 //   fixtures/rec/home_control/taps.json            機器のタイルを押した録画（連打・応答なし・失敗して戻るを含む）
 //   fixtures/rec/home_control/scene_undo.json      場面「おやすみ」を押して 2 秒後に取り消した録画
 //   fixtures/rec/home_control/bedroom_cooling.json 寝室の室温が下がっていく 30 分の記録（途中で一度戻る）
+//   fixtures/rec/home_control/voice.json           声の操作（送る 2・曖昧 1・聞く 1・確かめの要る操作 1）
 //   shared/home/house_v1.json                      模擬の家（機器・場面・自動実行・履歴の初期の行）
 import { mkdirSync, writeFileSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -71,6 +72,22 @@ function bedroomCooling() {
     format: 'dodai-rec/1', app: APP, name: 'bedroom_cooling', started_at: started, duration_ms: 30 * 60 * 1000,
     streams: { climate: { kind: 'climate', samples } },
     labels: [{ t: 18.5 * 60000, text: '寒くなったので暖房が入った', kind: 'auto_fire' }],
+  };
+}
+
+/** 声の操作の録画。家の中で話した 5 つの文（端末内の文字起こしの結果） */
+function voice() {
+  const lines = [
+    [1000, '寝室のエアコン25度にして'],   // 送る（止まっているので暖房25℃で入れる）
+    [5000, '照明つけて'],                 // どの部屋か分からない → 聞き返す（送らない）
+    [8000, '寝室は何度？'],               // 状態を答える（送らない）
+    [11000, '玄関の鍵を開けて'],          // 解錠は声では送らない
+    [14000, 'おやすみ'],                  // 場面を実行
+  ];
+  return {
+    format: 'dodai-rec/1', app: APP, name: 'voice', started_at: started, duration_ms: 20000,
+    streams: { speech: { kind: 'speech', samples: lines.map(([t, text]) => ({ t, text })) } },
+    labels: lines.map(([t, text]) => ({ t, text, kind: 'speech' })),
   };
 }
 
@@ -147,6 +164,7 @@ export default function makeP10() {
   writeRec('taps', taps());
   writeRec('scene_undo', sceneUndo());
   writeRec('bedroom_cooling', bedroomCooling());
+  writeRec('voice', voice());
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) makeP10();

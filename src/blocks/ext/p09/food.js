@@ -129,3 +129,25 @@ export function seedLearning(db, now) {
     db.insert('data_requests', { food: 'karaage', name: '鶏のから揚げ', need: 6, got: 0, status: 'open', created_at: now - 6 * 86400000 });
   }
 }
+
+/** 前回の同じ食事（date より前の日で、同じ区分の食事がある最後の日）。{date, items} か null */
+export function lastSlotMeal(db, slot, beforeDate) {
+  const m = db.all('SELECT date FROM meals WHERE slot = ? AND date < ? ORDER BY date DESC LIMIT 1', [slot, beforeDate])[0];
+  if (!m) return null;
+  const ids = db.all('SELECT id FROM meals WHERE slot = ? AND date = ? ORDER BY at', [slot, m.date]).map((r) => r.id);
+  const items = db.all(`SELECT * FROM meal_items WHERE meal_id IN (${ids.map(() => '?').join(',')}) ORDER BY created_at`, ids, 'meal_items');
+  return items.length ? { date: m.date, items } : null;
+}
+/** 栄養を g に合わせて直す。食品の表に無い物（バーコードの商品など）は元の行の比で */
+export function rescale(row, food, grams) {
+  if (food) return nutrientsOf(food, grams);
+  const k = row.grams ? grams / row.grams : 1;
+  return { kcal: Math.round(row.kcal * k), p: r1(row.p * k), f: r1(row.f * k), c: r1(row.c * k), salt: r1(row.salt * k) };
+}
+
+/** 見本の商品表に無い包装（栄養成分表示を撮って足す見本）。値は架空。描画（render/ext/p09.js）と読み取りが同じ値を見る */
+export const LABEL_SAMPLES = {
+  '2099990000014': { barcode: '2099990000014', name: '見本 ミルクプリン', short: '見本 ミルクプリン', serving: '1個', serving_g: 85, kcal: 112, p: 3.1, f: 4.2, c: 15.6, salt: 0.1, band: '#2f4f7a' },
+};
+/** 栄養成分表示の枠（包装の上の位置。0..1） */
+export const LABEL_BOX = [0.155, 0.37, 0.385, 0.25];

@@ -1,0 +1,157 @@
+{
+ "format": "dodai-gen/1",
+ "id": "c60b17a2",
+ "at": "2026-12-13T16:51:59.453Z",
+ "request": "寝た時刻と起きた時刻を記録して、睡眠時間の平均を知りたい",
+ "plan": {
+  "name": "睡眠記録",
+  "summary": "就寝・起床時刻を記録し平均睡眠時間を集計・確認できる"
+ },
+ "questions": [
+  {
+   "text": "睡眠の質や体調も一緒に記録しますか？",
+   "choices": [
+    "時間のみ",
+    "質も記録する"
+   ]
+  }
+ ],
+ "answers": [
+  "時間のみ"
+ ],
+ "models": {
+  "build": "gemini-3.8-flash",
+  "understand": "gemini-3.8-flash"
+ },
+ "thinking": "low",
+ "prompt": {
+  "hash": "f6f2ba50f4",
+  "bytes": 33024,
+  "file": "out/gen/prompts/f6f2ba50f4.md"
+ },
+ "calls": [
+  {
+   "phase": "understand",
+   "model": "gemini-3.8-flash",
+   "usage": {
+    "prompt": 259,
+    "output": 92,
+    "thinking": 0,
+    "cached": 0
+   },
+   "ms": 2546
+  },
+  {
+   "phase": "build",
+   "model": "gemini-3.8-flash",
+   "usage": {
+    "prompt": 9908,
+    "output": 642,
+    "thinking": 0,
+    "cached": 0
+   },
+   "ms": 5211
+  }
+ ],
+ "tokens": {
+  "prompt": 10167,
+  "output": 734,
+  "thinking": 0
+ },
+ "usd": 0.0104,
+ "jpy": 1.61,
+ "seconds": 8.2,
+ "repairs": 0,
+ "ok": true,
+ "checks": [
+  {
+   "ok": true,
+   "errors": [],
+   "size": {
+    "raw": 1.8,
+    "gz": 0.8
+   }
+  }
+ ],
+ "size": {
+  "raw": 1.8,
+  "gz": 0.8
+ },
+ "result": {
+  "ok": true,
+  "app": {
+   "id": "sleep_tracker",
+   "name": "睡眠",
+   "icon": "bed.double",
+   "accent": "indigo",
+   "about": "就寝と起床の時刻を記録し、平均睡眠時間を集計します"
+  },
+  "reason": null,
+  "detail": null
+ },
+ "yaml": "spec: dodai/1\nmeta:\n  id: sleep_tracker\n  name: 睡眠\n  version: 1\n  icon: bed.double\n  accent: indigo\n  description: 就寝と起床の時刻を記録し、平均睡眠時間を集計します\n  entry: home\n\ndata:\n  tables:\n    sleep_logs:\n      slept_at: ts\n      woke_at: ts\n      duration_h: real\n\nnodes:\n  avg_sleep:\n    type: proc.aggregate\n    source: sleep_logs\n    op: avg\n    field: duration_h\n  streak:\n    type: proc.aggregate\n    source: sleep_logs\n    op: consecutive_days\n  history:\n    type: recipe.history\n    table: sleep_logs\n    date: woke_at\n    value: duration_h\n\nscreens:\n  home:\n    type: tabs\n    tabs:\n      - {screen: main, label: 今日, icon: bed.double}\n      - {screen: history, label: 履歴, icon: chart.bar}\n      - {screen: settings, label: 設定, icon: gearshape}\n  main:\n    title: 睡眠\n    body:\n      - {type: ui.metric, label: 平均睡眠（時間）, value: \"${round(avg_sleep.value, 1)}\", prominence: hero}\n      - {type: ui.text, text: \"${streak.value}日続けて記録しています\", when: \"streak.value > 1\"}\n      - {type: ui.list, source: \"sleep_logs order by woke_at desc limit 7\", row: {title: \"${round(duration_h, 1)}時間\", subtitle: \"${date(woke_at)}（${hm(slept_at)} - ${hm(woke_at)}）\"}, swipe: [delete], empty: 記録がここに並びます}\n      - {type: ui.button, label: 記録, icon: plus, role: primary, tap: \"sheet:add_sleep\"}\n  add_sleep:\n    type: sheet\n    title: 睡眠の記録\n    body:\n      - type: ui.form\n        bind: sleep_logs\n        fields:\n          - {bind: slept_at, label: 就寝時刻, kind: datetime, default: \"${now - 28800000}\"}\n          - {bind: woke_at, label: 起床時刻, kind: datetime, default: \"${now}\"}\n          - {bind: duration_h, label: 睡眠（時間）, kind: number, step: 0.1, default: \"${round((now - (now - 28800000)) / 3600000, 1)}\"}\n        submit: \"write:sleep_logs\"\n",
+ "events": [
+  {
+   "t": 0,
+   "type": "stage",
+   "stage": 0,
+   "label": "理解"
+  },
+  {
+   "t": 2546,
+   "type": "plan",
+   "name": "睡眠記録",
+   "summary": "就寝・起床時刻を記録し平均睡眠時間を集計・確認できる"
+  },
+  {
+   "t": 2546,
+   "type": "questions",
+   "questions": [
+    {
+     "text": "睡眠の質や体調も一緒に記録しますか？",
+     "choices": [
+      "時間のみ",
+      "質も記録する"
+     ]
+    }
+   ]
+  },
+  {
+   "t": 2546,
+   "type": "answers",
+   "answers": [
+    "時間のみ"
+   ]
+  },
+  {
+   "t": 2546,
+   "type": "stage",
+   "stage": 1,
+   "label": "組み立て"
+  },
+  {
+   "t": 7761,
+   "type": "stage",
+   "stage": 2,
+   "label": "検査"
+  },
+  {
+   "t": 8211,
+   "type": "stage",
+   "stage": 3,
+   "label": "配置"
+  },
+  {
+   "t": 8211,
+   "type": "done",
+   "app": {
+    "id": "sleep_tracker",
+    "name": "睡眠",
+    "icon": "bed.double",
+    "accent": "indigo",
+    "about": "就寝と起床の時刻を記録し、平均睡眠時間を集計します"
+   },
+   "yaml": "spec: dodai/1\nmeta:\n  id: sleep_tracker\n  name: 睡眠\n  version: 1\n  icon: bed.double\n  accent: indigo\n  description: 就寝と起床の時刻を記録し、平均睡眠時間を集計します\n  entry: home\n\ndata:\n  tables:\n    sleep_logs:\n      slept_at: ts\n      woke_at: ts\n      duration_h: real\n\nnodes:\n  avg_sleep:\n    type: proc.aggregate\n    source: sleep_logs\n    op: avg\n    field: duration_h\n  streak:\n    type: proc.aggregate\n    source: sleep_logs\n    op: consecutive_days\n  history:\n    type: recipe.history\n    table: sleep_logs\n    date: woke_at\n    value: duration_h\n\nscreens:\n  home:\n    type: tabs\n    tabs:\n      - {screen: main, label: 今日, icon: bed.double}\n      - {screen: history, label: 履歴, icon: chart.bar}\n      - {screen: settings, label: 設定, icon: gearshape}\n  main:\n    title: 睡眠\n    body:\n      - {type: ui.metric, label: 平均睡眠（時間）, value: \"${round(avg_sleep.value, 1)}\", prominence: hero}\n      - {type: ui.text, text: \"${streak.value}日続けて記録しています\", when: \"streak.value > 1\"}\n      - {type: ui.list, source: \"sleep_logs order by woke_at desc limit 7\", row: {title: \"${round(duration_h, 1)}時間\", subtitle: \"${date(woke_at)}（${hm(slept_at)} - ${hm(woke_at)}）\"}, swipe: [delete], empty: 記録がここに並びます}\n      - {type: ui.button, label: 記録, icon: plus, role: primary, tap: \"sheet:add_sleep\"}\n  add_sleep:\n    type: sheet\n    title: 睡眠の記録\n    body:\n      - type: ui.form\n        bind: sleep_logs\n        fields:\n          - {bind: slept_at, label: 就寝時刻, kind: datetime, default: \"${now - 28800000}\"}\n          - {bind: woke_at, label: 起床時刻, kind: datetime, default: \"${now}\"}\n          - {bind: duration_h, label: 睡眠（時間）, kind: number, step: 0.1, default: \"${round((now - (now - 28800000)) / 3600000, 1)}\"}\n        submit: \"write:sleep_logs\"\n"
+  }
+ ]
+}

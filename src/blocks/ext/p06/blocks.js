@@ -1,7 +1,8 @@
 // p06 ひび帳が使う処理系の部品（声で書く・探す・位置・地名・天気・写真を選ぶ・表を読む・集計・端末内 AI）。
 // どれも共有の型名だが、claim() でひび帳のときだけこの実装が働く（他の小アプリは元の実装のまま）。
 import { claim } from './claim.js';
-import { J, T, A, getEntry, ensureDraft, punctuate, search, geocode, simWeather, HOME, dayKey, aiQuestion, aiDigest, aiWeekly, timeFields, entryTitle, jDate, hm, weatherText } from './journal.js';
+import { defineLayoutRule } from '../../../app/infer.js';
+import { J, T, A, getEntry, ensureDraft, punctuate, search, geocode, simWeather, HOME, dayKey, aiQuestion, aiDigest, aiWeekly, timeFields, entryTitle, jDate, hm, weatherText, exportPlan } from './journal.js';
 
 // ---- 声で書く（録音＋逐次の文字起こしを本文へ流し込み、止めたら音声を添付に残す） ----
 claim('recipe.voice_note', {
@@ -268,4 +269,49 @@ claim('proc.ask_ai', {
   },
 });
 
+// ---- 書き出し（personas/06 C9・S6-10）。期間・形式・写真と声を含めるかを選び、ファイルを作る（模擬: 中身は作らず、件数と大きさを見積もる） ----
+// 設定（T09）の「記録を書き出す」は土台では export:all の効果（トースト）だけなので、ひび帳ではこの画面を開く。
+claim('output.export', {
+  primary: 'state',
+  create(api) {
+    const rt = api.runtime, o = api.out, id = api.id;
+    const formats = api.raw('formats') || ['pdf', 'markdown', 'json_zip'];
+    Object.assign(o, { state: 'idle', period: 'year', format: formats[0], files: api.raw('include_files') !== false, done_n: 0, total: 0, file: null });
+    const base = rt.effect.bind(rt);
+    rt.effect = (e) => (e?.type === 'export' && (e.arg === 'all' || e.arg == null) ? (reset(), rt.navigate(id)) : base(e));
+    let t0 = 0;
+    function reset() { Object.assign(o, { state: 'idle', done_n: 0, total: 0, file: null, saved: false }); }
+    function run() {
+      if (o.state === 'working') return;
+      const p = exportPlan(rt, o);
+      if (!p.rows.length) return;
+      Object.assign(o, { state: 'working', done_n: 0, total: p.rows.length, plan: p, file: null });
+      t0 = rt.t;
+      api.signal('started', { n: p.rows.length });
+    }
+    return {
+      update() {
+        if (o.state !== 'working') return;
+        const el = rt.t - t0, dur = 1600 + Math.min(1600, o.total * 40);
+        o.done_n = Math.min(o.total, Math.floor((el / dur) * o.total));
+        if (el >= dur + 300) { o.state = 'done'; o.file = { name: o.plan.name, bytes: o.plan.bytes }; api.signal('done', o.file); }
+      },
+      actions: {
+        run, reset,
+        cancel: () => { if (o.state === 'working') reset(); },
+        set: (sc = {}) => { for (const k of ['period', 'format', 'files']) if (sc[k] != null) o[k] = sc[k]; if (o.state === 'done') reset(); },
+        save: () => { if (o.state !== 'done') return; o.saved = true; rt.effect({ type: 'toast', text: 'ファイルに保存しました', icon: 'checkmark.circle' }); },
+      },
+      screens: () => ({ [id]: { type: 'stack', template: 'T01', title: '書き出し', body: [
+        { type: 'ui._p06_export', node: id, formats },
+        { type: 'ui.button', label: '書き出す', role: 'primary', icon: 'square.and.arrow.up', tap: `call:${id}.run`, when: `${id}.state == 'idle'` },
+        { type: 'ui.button', label: 'ファイルに保存', role: 'primary', tap: `call:${id}.save`, when: `${id}.state == 'done' && !${id}.saved` },
+      ] } }),
+    };
+  },
+});
+
 export { timeFields };
+
+// ---- 画面の型: 「記録の数字」は数字のカード（kind: numbers）だが、運動の結果（T11）ではなく、大見出しの一覧（T01）で読む ----
+defineLayoutRule((sd) => ((sd.body || []).some((b) => b.type === 'ui.card' && b.kind === 'numbers' && /^entries\b/.test(String(b.source || ''))) ? { template: 'T01' } : null), { app: 'journal' });

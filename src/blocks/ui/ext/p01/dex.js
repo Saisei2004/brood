@@ -9,6 +9,7 @@ import { ownFor } from '../../../ext/p01/own.js';
 import { creatureSVG, ballSVG, snackSVG } from '../../../../render/ext/p01.js';
 import { speciesRow, goneKeys } from './game_map.js';
 import { glyph } from './glyphs.js';
+import { spinCard, hatchCard, mineCard, cocoonList, cocoonSVG, dustSVG } from './play.js';
 
 const BIOME = { water: 'みず', green: 'みどり', town: 'まち', night: 'よる' };
 const RARE = ['', 'よく見る', 'ときどき', 'めずらしい'];
@@ -43,7 +44,7 @@ ownFor('ui.photo_grid', {
       const kinds = view === 'kinds';
       head.style.display = bioBox.style.display = grid.style.display = kinds ? '' : 'none';
       mine.style.display = kinds ? 'none' : '';
-      if (!kinds) { if (!mine.firstChild) mine.append(creatureList({ source: 'creatures order by id desc', tap: item.tap, empty: '捕まえたノラリがここに並びます' }, c)); return; }
+      if (!kinds) { if (!mine.firstChild) mine.append(creatureList({ source: 'creatures order by created_at desc', tap: 'go:creature', empty: '捕まえたノラリがここに並びます' }, c)); return; }
       const rows = (rt.db.select(item.source, rt.ctx(c.scope)) || []);
       const { caught, seen } = stats(rt);
       const nC = rows.filter((r) => caught.has(r.no)).length, nS = rows.filter((r) => seen.has(r.no) || caught.has(r.no)).length;
@@ -80,6 +81,9 @@ ownFor('ui.photo_grid', {
 // ---------- カード ----------
 ownFor('ui.card', {
   render(item, c, prev) {
+    if (item.id === 'spin') return spinCard(item, c);
+    if (item.id === 'hatch') return hatchCard(item, c);
+    if (item.id === 'mine') return mineCard(item, c);
     if (item.kind === 'numbers') return caughtCard(item, c);
     if (item.kind === 'header') return speciesHead(item, c);
     return prev ? prev(item, c) : null;
@@ -181,6 +185,7 @@ ownFor('ui.list', {
     if (src === 'world.visible') return nearbyList(item, c);
     if (/^creatures\b/.test(src)) return creatureList(item, c);
     if (/^items\b/.test(src)) return itemList(item, c);
+    if (/^cocoons\b/.test(src)) return cocoonList(item, c);
     return prev ? prev(item, c) : null;
   },
 });
@@ -260,26 +265,21 @@ function itemList(item, c) {
     const box = h('div', { class: 'inset', role: 'list' });
     for (const r of rows) {
       const th = h('span', { class: 'lead thumb p01-item' });
-      th.innerHTML = r.key === 'amidama' ? ballSVG({ size: 40 }) : r.key === 'snack' ? snackSVG(40) : cocoon();
-      const sub = { amidama: 'ノラリに投げて捕まえる', snack: '次の 1 回を捕まえやすくする' }[r.key] || '';
+      th.innerHTML = r.key === 'amidama' ? ballSVG({ size: 40 }) : r.key === 'snack' ? snackSVG(40) : r.key === 'stardust' ? dustSVG(40) : cocoonSVG(40);
+      const sub = { amidama: 'ノラリに投げて捕まえる', snack: '次の1回を捕まえやすくする', stardust: 'ノラリをつよくする' }[r.key] || '';
       const el = h('div', { class: 'row media', role: 'listitem', 'aria-label': `${r.name}、${r.count}個` },
-        th, h('span', { class: 'main' }, h('span', { class: 'title' }, r.name), h('span', { class: 'subtitle' }, sub)), h('span', { class: 'value num' }, String(r.count)));
+        th, h('span', { class: 'main' }, h('span', { class: 'title' }, r.name), h('span', { class: 'subtitle' }, sub)), h('span', { class: 'value num' }, Number(r.count).toLocaleString('ja-JP')));
       el.style.setProperty('--sep-left', '88px');
       box.append(el);
     }
     // 今日歩いた距離（地図の上には出さない。§12.3 の 1〜3 番の情報ではないため）
-    const km = (Number(rt.ref('walk.distance_m') ?? 0) / 1000).toFixed(2);
+    const km = (Number(rt.ref('pedo.today_m') ?? rt.ref('walk.distance_m') ?? 0) / 1000).toFixed(2);
     const walked = h('div', { class: 'inset', role: 'list' }, h('div', { class: 'row', role: 'listitem', 'aria-label': `今日歩いた距離、${km}キロメートル` },
       h('span', { class: 'lead circle-sym p01-walk' }, glyph('footsteps', { size: 18 })),
       h('span', { class: 'main' }, h('span', { class: 'title' }, '今日歩いた')), h('span', { class: 'value num' }, `${km}km`)));
     walked.firstChild.style.setProperty('--sep-left', '62px');
-    wrap.replaceChildren(section(box), section(walked, { footer: '乗り物に乗っている間の距離は数えません' }));
+    wrap.replaceChildren(section(box), section(walked, { footer: '閉じていた間の歩数計の距離も足します。乗り物の間は数えません' }));
   };
   draw(); c.onData(draw);
   return wrap;
-}
-function cocoon() {
-  return `<svg viewBox="0 0 40 40" width="40" height="40" aria-hidden="true"><defs><radialGradient id="p01cc" cx="38%" cy="32%" r="70%"><stop offset="0" stop-color="#FFF8E8"/><stop offset="1" stop-color="#D9C9A6"/></radialGradient></defs>
-  <ellipse cx="20" cy="35" rx="10" ry="2.4" fill="rgba(0,0,0,.14)"/><path d="M20 5c7 0 11 8 11 16s-5 13-11 13S9 29 9 21 13 5 20 5Z" fill="url(#p01cc)" stroke="#B9A57E" stroke-width="1"/>
-  <path d="M11 17c5 2 13 2 18 0M10 24c6 2 14 2 20 0" fill="none" stroke="#C5B28A" stroke-width="1.2" stroke-linecap="round"/></svg>`;
 }

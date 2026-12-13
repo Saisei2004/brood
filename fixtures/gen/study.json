@@ -1,0 +1,229 @@
+{
+ "format": "dodai-gen/1",
+ "id": "f75d3b0f",
+ "at": "2026-12-13T16:52:11.064Z",
+ "request": "勉強の時間を計るタイマーがほしい。25分集中したら記録して、今日の合計を見たい",
+ "plan": {
+  "name": "勉強タイマー",
+  "summary": "25分集中して記録し、今日の合計勉強時間を確認できる"
+ },
+ "questions": [
+  {
+   "text": "科目や内容も分けて記録しますか？",
+   "choices": [
+    "科目も分ける",
+    "時間だけでよい"
+   ]
+  },
+  {
+   "text": "25分後の休憩タイマーも連動させますか？",
+   "choices": [
+    "休憩も計る",
+    "集中時間のみ"
+   ]
+  }
+ ],
+ "answers": [
+  "科目も分ける",
+  "休憩も計る"
+ ],
+ "models": {
+  "build": "gemini-3.8-flash",
+  "understand": "gemini-3.8-flash"
+ },
+ "thinking": "low",
+ "prompt": {
+  "hash": "f6f2ba50f4",
+  "bytes": 33024,
+  "file": "out/gen/prompts/f6f2ba50f4.md"
+ },
+ "calls": [
+  {
+   "phase": "understand",
+   "model": "gemini-3.8-flash",
+   "usage": {
+    "prompt": 265,
+    "output": 78,
+    "thinking": 0,
+    "cached": 0
+   },
+   "ms": 3979
+  },
+  {
+   "phase": "build",
+   "model": "gemini-3.8-flash",
+   "usage": {
+    "prompt": 9943,
+    "output": 1066,
+    "thinking": 0,
+    "cached": 0
+   },
+   "ms": 6014
+  },
+  {
+   "phase": "repair1",
+   "model": "gemini-3.8-flash",
+   "usage": {
+    "prompt": 11054,
+    "output": 1028,
+    "thinking": 0,
+    "cached": 7796
+   },
+   "ms": 5443
+  },
+  {
+   "phase": "repair2",
+   "model": "gemini-3.8-flash",
+   "usage": {
+    "prompt": 12202,
+    "output": 1051,
+    "thinking": 0,
+    "cached": 9722
+   },
+   "ms": 6263
+  }
+ ],
+ "tokens": {
+  "prompt": 33464,
+  "output": 3223,
+  "thinking": 0
+ },
+ "usd": 0.0372,
+ "jpy": 5.76,
+ "seconds": 22.7,
+ "repairs": 2,
+ "ok": true,
+ "checks": [
+  {
+   "ok": false,
+   "errors": [
+    "yaml||YAML として読めません: bad indentation of a sequence entry (50:15)"
+   ]
+  },
+  {
+   "ok": false,
+   "errors": [
+    "schema||rules/0/do: [{'write': 'study_logs', 'values': {'subject': '${settings.subject}', 'minutes': '${settings.study_minutes}'}}, 'haptic:success', {'notify': '集中時間が終わりました。休憩に入ります'}, 'start:break_timer'] is not valid u",
+    "loader|$.rules[0].do[0].values|模擬のローダー: [object Object]"
+   ],
+   "size": {
+    "raw": 3.1,
+    "gz": 1.2
+   }
+  },
+  {
+   "ok": true,
+   "errors": [],
+   "size": {
+    "raw": 3.1,
+    "gz": 1.2
+   }
+  }
+ ],
+ "size": {
+  "raw": 3.1,
+  "gz": 1.2
+ },
+ "result": {
+  "ok": true,
+  "app": {
+   "id": "study_timer",
+   "name": "勉強タイマー",
+   "icon": "timer",
+   "accent": "indigo",
+   "about": "25分の集中と休憩を交互に計り、科目ごとの勉強時間を記録します"
+  },
+  "reason": null,
+  "detail": null
+ },
+ "yaml": "spec: dodai/1\nmeta:\n  id: study_timer\n  name: 勉強タイマー\n  version: 1\n  icon: timer\n  accent: indigo\n  description: 25分の集中と休憩を交互に計り、科目ごとの勉強時間を記録します\n  permissions:\n    - {kind: notifications, optional: true, reason: 集中や休憩の終わりを知らせます}\n  entry: home\n\nsettings:\n  subject: {type: \"enum(国語|数学|英語|理科|社会|その他)\", default: 数学, label: 科目}\n  study_minutes: {type: int, default: 25, min: 5, max: 60, label: 集中時間（分）}\n  break_minutes: {type: int, default: 5, min: 1, max: 30, label: 休憩時間（分）}\n\ndata:\n  tables:\n    study_logs:\n      subject: text\n      minutes: int\n\nnodes:\n  study_timer:\n    type: input.timer\n    once_after: \"${settings.study_minutes * 60}\"\n  break_timer:\n    type: input.timer\n    once_after: \"${settings.break_minutes * 60}\"\n  log_writer:\n    type: data.write\n    from: study_timer.done\n    table: study_logs\n    values:\n      subject: \"${settings.subject}\"\n      minutes: \"${settings.study_minutes}\"\n  today_total:\n    type: proc.aggregate\n    source: \"study_logs where created_at >= ${today}\"\n    op: sum\n    field: minutes\n  history:\n    type: recipe.history\n    table: study_logs\n    date: created_at\n    value: minutes\n\nrules:\n  - when: study_timer.done\n    do:\n      - haptic:success\n      - {notify: 集中時間が終わりました。休憩に入ります}\n      - start:break_timer\n  - when: break_timer.done\n    do:\n      - haptic:success\n      - {notify: 休憩が終わりました。次の学習を始められます}\n\nscreens:\n  home:\n    type: tabs\n    tabs:\n      - {screen: timer_screen, label: 計測, icon: timer}\n      - {screen: history, label: 履歴, icon: chart.bar}\n      - {screen: settings, label: 設定, icon: gearshape}\n  timer_screen:\n    title: 勉強タイマー\n    body:\n      - type: ui.choice\n        items: [国語, 数学, 英語, 理科, 社会, その他]\n        bind: settings.subject\n        when: \"study_timer.state != 'running' && break_timer.state != 'running'\"\n      - type: ui.metric\n        label: 今日の合計（分）\n        value: \"${today_total.value || 0}\"\n        when: \"study_timer.state != 'running' && break_timer.state != 'running'\"\n      - type: ui.timer\n        seconds: \"${study_timer.left_s}\"\n        when: \"study_timer.state == 'running'\"\n      - type: ui.timer\n        seconds: \"${break_timer.left_s}\"\n        when: \"break_timer.state == 'running'\"\n      - type: ui.text\n        text: 休憩中\n        when: \"break_timer.state == 'running'\"\n      - type: ui.button\n        label: 始める\n        icon: play.fill\n        role: primary\n        tap: start:study_timer\n        when: \"study_timer.state != 'running' && break_timer.state != 'running'\"\n      - type: ui.button\n        label: 止める\n        icon: stop.fill\n        tap: stop:study_timer\n        when: \"study_timer.state == 'running'\"\n      - type: ui.button\n        label: 休憩終了\n        icon: stop.fill\n        tap: stop:break_timer\n        when: \"break_timer.state == 'running'\"\n      - type: ui.list\n        source: \"study_logs where created_at >= ${today} order by created_at desc limit 5\"\n        row:\n          title: \"${subject}\"\n          subtitle: \"${minutes}分・${hm(created_at)}\"\n        empty: 今日の記録がここに並びます\n        when: \"study_timer.state != 'running' && break_timer.state != 'running'\"\n",
+ "events": [
+  {
+   "t": 0,
+   "type": "stage",
+   "stage": 0,
+   "label": "理解"
+  },
+  {
+   "t": 3979,
+   "type": "plan",
+   "name": "勉強タイマー",
+   "summary": "25分集中して記録し、今日の合計勉強時間を確認できる"
+  },
+  {
+   "t": 3979,
+   "type": "questions",
+   "questions": [
+    {
+     "text": "科目や内容も分けて記録しますか？",
+     "choices": [
+      "科目も分ける",
+      "時間だけでよい"
+     ]
+    },
+    {
+     "text": "25分後の休憩タイマーも連動させますか？",
+     "choices": [
+      "休憩も計る",
+      "集中時間のみ"
+     ]
+    }
+   ]
+  },
+  {
+   "t": 3979,
+   "type": "answers",
+   "answers": [
+    "科目も分ける",
+    "休憩も計る"
+   ]
+  },
+  {
+   "t": 3979,
+   "type": "stage",
+   "stage": 1,
+   "label": "組み立て"
+  },
+  {
+   "t": 9996,
+   "type": "stage",
+   "stage": 2,
+   "label": "検査"
+  },
+  {
+   "t": 9996,
+   "type": "retry",
+   "n": 1,
+   "errors": [
+    "YAML として読めません: bad indentation of a sequence entry (50:15)"
+   ]
+  },
+  {
+   "t": 15882,
+   "type": "retry",
+   "n": 2,
+   "errors": [
+    "rules/0/do: [{'write': 'study_logs', 'values': {'subject': '${settings.subject}', 'minutes': '${settings.study_minutes}'}}, 'haptic:success', {'notify': '集中時間が終わりました。休憩に入ります'}, 'start:break_timer'] is not valid u",
+    "模擬のローダー: [object Object]"
+   ]
+  },
+  {
+   "t": 22673,
+   "type": "stage",
+   "stage": 3,
+   "label": "配置"
+  },
+  {
+   "t": 22673,
+   "type": "done",
+   "app": {
+    "id": "study_timer",
+    "name": "勉強タイマー",
+    "icon": "timer",
+    "accent": "indigo",
+    "about": "25分の集中と休憩を交互に計り、科目ごとの勉強時間を記録します"
+   },
+   "yaml": "spec: dodai/1\nmeta:\n  id: study_timer\n  name: 勉強タイマー\n  version: 1\n  icon: timer\n  accent: indigo\n  description: 25分の集中と休憩を交互に計り、科目ごとの勉強時間を記録します\n  permissions:\n    - {kind: notifications, optional: true, reason: 集中や休憩の終わりを知らせます}\n  entry: home\n\nsettings:\n  subject: {type: \"enum(国語|数学|英語|理科|社会|その他)\", default: 数学, label: 科目}\n  study_minutes: {type: int, default: 25, min: 5, max: 60, label: 集中時間（分）}\n  break_minutes: {type: int, default: 5, min: 1, max: 30, label: 休憩時間（分）}\n\ndata:\n  tables:\n    study_logs:\n      subject: text\n      minutes: int\n\nnodes:\n  study_timer:\n    type: input.timer\n    once_after: \"${settings.study_minutes * 60}\"\n  break_timer:\n    type: input.timer\n    once_after: \"${settings.break_minutes * 60}\"\n  log_writer:\n    type: data.write\n    from: study_timer.done\n    table: study_logs\n    values:\n      subject: \"${settings.subject}\"\n      minutes: \"${settings.study_minutes}\"\n  today_total:\n    type: proc.aggregate\n    source: \"study_logs where created_at >= ${today}\"\n    op: sum\n    field: minutes\n  history:\n    type: recipe.history\n    table: study_logs\n    date: created_at\n    value: minutes\n\nrules:\n  - when: study_timer.done\n    do:\n      - haptic:success\n      - {notify: 集中時間が終わりました。休憩に入ります}\n      - start:break_timer\n  - when: break_timer.done\n    do:\n      - haptic:success\n      - {notify: 休憩が終わりました。次の学習を始められます}\n\nscreens:\n  home:\n    type: tabs\n    tabs:\n      - {screen: timer_screen, label: 計測, icon: timer}\n      - {screen: history, label: 履歴, icon: chart.bar}\n      - {screen: settings, label: 設定, icon: gearshape}\n  timer_screen:\n    title: 勉強タイマー\n    body:\n      - type: ui.choice\n        items: [国語, 数学, 英語, 理科, 社会, その他]\n        bind: settings.subject\n        when: \"study_timer.state != 'running' && break_timer.state != 'running'\"\n      - type: ui.metric\n        label: 今日の合計（分）\n        value: \"${today_total.value || 0}\"\n        when: \"study_timer.state != 'running' && break_timer.state != 'running'\"\n      - type: ui.timer\n        seconds: \"${study_timer.left_s}\"\n        when: \"study_timer.state == 'running'\"\n      - type: ui.timer\n        seconds: \"${break_timer.left_s}\"\n        when: \"break_timer.state == 'running'\"\n      - type: ui.text\n        text: 休憩中\n        when: \"break_timer.state == 'running'\"\n      - type: ui.button\n        label: 始める\n        icon: play.fill\n        role: primary\n        tap: start:study_timer\n        when: \"study_timer.state != 'running' && break_timer.state != 'running'\"\n      - type: ui.button\n        label: 止める\n        icon: stop.fill\n        tap: stop:study_timer\n        when: \"study_timer.state == 'running'\"\n      - type: ui.button\n        label: 休憩終了\n        icon: stop.fill\n        tap: stop:break_timer\n        when: \"break_timer.state == 'running'\"\n      - type: ui.list\n        source: \"study_logs where created_at >= ${today} order by created_at desc limit 5\"\n        row:\n          title: \"${subject}\"\n          subtitle: \"${minutes}分・${hm(created_at)}\"\n        empty: 今日の記録がここに並びます\n        when: \"study_timer.state != 'running' && break_timer.state != 'running'\"\n"
+  }
+ ]
+}

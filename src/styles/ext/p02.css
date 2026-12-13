@@ -177,3 +177,10 @@
 @keyframes t02-wave { 0%, 100% { height: 6px; } 50% { height: 18px; } }
 @media (prefers-reduced-motion: reduce) { .t02-listen .l-wave i { animation: none; height: 12px; } }
 .t02-listen-stop { min-height: 36px; padding: 0 var(--space-4); border-radius: var(--radius-full); background: var(--surface-raised); color: var(--accent); font-size: var(--type-footnote); font-weight: var(--w-semibold); }
+
+/* 共有のシート: 送る文の見本（1 行目が見出し、残りは改行のまま） */
+.p02-share { padding: var(--space-5); }
+.p02-share-t { font-size: var(--type-headline); font-weight: var(--w-semibold); color: var(--label-primary); }
+.p02-share-b { margin-top: var(--space-2); white-space: pre-line; font-size: var(--type-subhead); line-height: var(--lh-subhead); color: var(--label-secondary); }
+.section:has(> .p02-share) { padding-bottom: var(--space-4); }
+.section:has(> .p02-share) + .btn-row { padding: 0 var(--gutter); }

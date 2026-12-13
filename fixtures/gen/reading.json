@@ -1,0 +1,157 @@
+{
+ "format": "dodai-gen/1",
+ "id": "b4e1326c",
+ "at": "2026-12-13T16:51:51.494Z",
+ "request": "読んだ本のメモを残したい。題名と著者と感想と、読み終わった日",
+ "plan": {
+  "name": "読書ノート",
+  "summary": "読んだ本の題名や著者、感想、読了日を記録して一覧で振り返る。"
+ },
+ "questions": [
+  {
+   "text": "星評価（おすすめ度）もつけますか？",
+   "choices": [
+    "つける",
+    "つけない"
+   ]
+  }
+ ],
+ "answers": [
+  "つける"
+ ],
+ "models": {
+  "build": "gemini-3.8-flash",
+  "understand": "gemini-3.8-flash"
+ },
+ "thinking": "low",
+ "prompt": {
+  "hash": "f6f2ba50f4",
+  "bytes": 33024,
+  "file": "out/gen/prompts/f6f2ba50f4.md"
+ },
+ "calls": [
+  {
+   "phase": "understand",
+   "model": "gemini-3.8-flash",
+   "usage": {
+    "prompt": 262,
+    "output": 55,
+    "thinking": 0,
+    "cached": 0
+   },
+   "ms": 2243
+  },
+  {
+   "phase": "build",
+   "model": "gemini-3.8-flash",
+   "usage": {
+    "prompt": 9916,
+    "output": 343,
+    "thinking": 0,
+    "cached": 0
+   },
+   "ms": 3428
+  }
+ ],
+ "tokens": {
+  "prompt": 10178,
+  "output": 398,
+  "thinking": 0
+ },
+ "usd": 0.0091,
+ "jpy": 1.41,
+ "seconds": 6.2,
+ "repairs": 0,
+ "ok": true,
+ "checks": [
+  {
+   "ok": true,
+   "errors": [],
+   "size": {
+    "raw": 1,
+    "gz": 0.6
+   }
+  }
+ ],
+ "size": {
+  "raw": 1,
+  "gz": 0.6
+ },
+ "result": {
+  "ok": true,
+  "app": {
+   "id": "book_note",
+   "name": "読書ノート",
+   "icon": "books.vertical",
+   "accent": "orange",
+   "about": "読んだ本の題名や著者、感想、読了日を記録します"
+  },
+  "reason": null,
+  "detail": null
+ },
+ "yaml": "spec: dodai/1\nmeta:\n  id: book_note\n  name: 読書ノート\n  version: 1\n  icon: books.vertical\n  accent: orange\n  description: 読んだ本の題名や著者、感想、読了日を記録します\n  entry: home\n\ndata:\n  tables:\n    books:\n      title: text\n      author: text\n      rating: int\n      read_at: date\n      impression: text?\n\nnodes:\n  books:\n    type: recipe.crud_list\n    table: books\n    title: \"${title}\"\n    subtitle: \"${author}・星${rating}・${date(read_at)}\"\n    order: read_at desc, created_at desc\n    fields:\n      - {bind: title, label: 題名}\n      - {bind: author, label: 著者}\n      - {bind: rating, label: 評価（点）, kind: stepper, default: 5, min: 1, max: 5}\n      - {bind: read_at, label: 読了日, kind: date}\n      - {bind: impression, label: 感想, kind: multiline, optional: true}\n    empty: 読んだ本がここに並びます\n\nscreens:\n  home:\n    type: tabs\n    tabs:\n      - {screen: books.list, label: 本棚, icon: books.vertical}\n      - {screen: settings, label: 設定, icon: gearshape}\n",
+ "events": [
+  {
+   "t": 0,
+   "type": "stage",
+   "stage": 0,
+   "label": "理解"
+  },
+  {
+   "t": 2244,
+   "type": "plan",
+   "name": "読書ノート",
+   "summary": "読んだ本の題名や著者、感想、読了日を記録して一覧で振り返る。"
+  },
+  {
+   "t": 2244,
+   "type": "questions",
+   "questions": [
+    {
+     "text": "星評価（おすすめ度）もつけますか？",
+     "choices": [
+      "つける",
+      "つけない"
+     ]
+    }
+   ]
+  },
+  {
+   "t": 2244,
+   "type": "answers",
+   "answers": [
+    "つける"
+   ]
+  },
+  {
+   "t": 2244,
+   "type": "stage",
+   "stage": 1,
+   "label": "組み立て"
+  },
+  {
+   "t": 5674,
+   "type": "stage",
+   "stage": 2,
+   "label": "検査"
+  },
+  {
+   "t": 6170,
+   "type": "stage",
+   "stage": 3,
+   "label": "配置"
+  },
+  {
+   "t": 6170,
+   "type": "done",
+   "app": {
+    "id": "book_note",
+    "name": "読書ノート",
+    "icon": "books.vertical",
+    "accent": "orange",
+    "about": "読んだ本の題名や著者、感想、読了日を記録します"
+   },
+   "yaml": "spec: dodai/1\nmeta:\n  id: book_note\n  name: 読書ノート\n  version: 1\n  icon: books.vertical\n  accent: orange\n  description: 読んだ本の題名や著者、感想、読了日を記録します\n  entry: home\n\ndata:\n  tables:\n    books:\n      title: text\n      author: text\n      rating: int\n      read_at: date\n      impression: text?\n\nnodes:\n  books:\n    type: recipe.crud_list\n    table: books\n    title: \"${title}\"\n    subtitle: \"${author}・星${rating}・${date(read_at)}\"\n    order: read_at desc, created_at desc\n    fields:\n      - {bind: title, label: 題名}\n      - {bind: author, label: 著者}\n      - {bind: rating, label: 評価（点）, kind: stepper, default: 5, min: 1, max: 5}\n      - {bind: read_at, label: 読了日, kind: date}\n      - {bind: impression, label: 感想, kind: multiline, optional: true}\n    empty: 読んだ本がここに並びます\n\nscreens:\n  home:\n    type: tabs\n    tabs:\n      - {screen: books.list, label: 本棚, icon: books.vertical}\n      - {screen: settings, label: 設定, icon: gearshape}\n"
+  }
+ ]
+}

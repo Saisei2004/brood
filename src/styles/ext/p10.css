@@ -165,3 +165,60 @@
 .p10-draft .r-src { display: flex; align-items: center; gap: var(--space-2); font-size: var(--type-footnote); color: var(--label-secondary); }
 .p10-draft .r-src .icon { width: 14px; height: 14px; }
 .p10-draft .segment { width: 100%; }
+
+/* ---- 場面（一覧と編集） ---- */
+.p10-scenes .p10-add .title, .p10-sceneed .p10-add .title { color: var(--accent); }
+.p10-icons { display: flex; gap: var(--space-3); }
+.p10-icon { width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; background: var(--fill-quiet); color: var(--label-secondary); }
+.p10-icon .icon { width: 22px; height: 22px; }
+.p10-icon.on { background: var(--accent-container); color: var(--accent); box-shadow: inset 0 0 0 2px var(--accent); }
+.p10-step .main { min-width: 0; }
+.p10-step.wait .title { color: var(--label-secondary); }
+.p10-mini { flex: none; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; color: var(--label-secondary); }
+.p10-mini .icon { width: 18px; height: 18px; }
+.p10-mini.del { color: var(--state-danger); }
+.p10-mini.ghost { visibility: hidden; }
+.p10-back { align-self: flex-start; display: inline-flex; align-items: center; gap: var(--space-1); padding: 0; min-height: 44px; color: var(--accent); }
+.p10-back .icon { width: 18px; height: 18px; }
+.p10-pickwrap { border-bottom: 0.5px solid var(--separator); }
+.p10-opts { display: flex; flex-wrap: wrap; gap: var(--space-2); padding: 0 var(--space-5) var(--space-4) 58px; }
+.p10-sceneed .p10-field .chips { margin-top: var(--space-1); }
+.p10-delete .row.destructive .title { color: var(--state-danger); }
+
+/* ---- 温湿度計: 24 時間／7 日 ---- */
+.p10-chart { display: flex; flex-direction: column; gap: var(--space-3); }
+
+/* ---- 声で操作 ---- */
+.p10-voice { display: flex; flex-direction: column; gap: var(--space-5); padding: 0 var(--gutter); }
+.p10-vstate { display: flex; flex-direction: column; align-items: center; gap: var(--space-3); padding-top: var(--space-4); text-align: center; }
+.p10-vstate .p10-sub { max-width: 300px; }
+.p10-vtitle { font-size: var(--type-headline); line-height: var(--lh-headline); font-weight: var(--w-semibold); color: var(--label-primary); }
+.p10-vq { font-size: var(--type-title3); line-height: var(--lh-title3); }
+.p10-mic { position: relative; width: 72px; height: 72px; border-radius: 50%; display: grid; place-items: center; background: var(--accent-d); color: #000; margin-bottom: var(--space-2); }
+.p10-mic .icon { position: relative; width: 30px; height: 30px; }
+.p10-mic.off { background: var(--fill-quiet); color: var(--label-secondary); }
+/* 聞いている間だけ、外へ広がる輪（状態の変化を示す動き。§2.6） */
+.p10-mic.on i { position: absolute; inset: 0; border-radius: 50%; border: 2px solid var(--accent-d); opacity: 0; animation: p10-ripple 1.6s var(--ease-fade-fast, ease-out) infinite; }
+.p10-mic.on i + i { animation-delay: 0.8s; }
+@keyframes p10-ripple { from { transform: scale(1); opacity: 0.55; } to { transform: scale(1.7); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .p10-mic.on i { animation: none; opacity: 0.35; transform: scale(1.25); } }
+.p10-heard { display: flex; align-items: flex-start; gap: var(--space-3); font-size: var(--type-body); line-height: var(--lh-body); color: var(--label-primary); }
+.p10-heard .icon { flex: none; width: 18px; height: 18px; margin-top: 3px; color: var(--accent); }
+.p10-vcard { display: grid; grid-template-columns: 48px 1fr; gap: var(--space-4); align-items: start; padding: var(--space-5); border-radius: var(--radius-l); background: var(--fill-quiet); }
+.p10-vico { width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; background: var(--accent-d); color: #000; }
+.p10-vico .icon { width: 24px; height: 24px; }
+.p10-vico.warn { background: color-mix(in srgb, var(--state-warning) 18%, transparent); color: var(--state-warning); }
+.p10-vwhat { font-size: var(--type-title2); line-height: var(--lh-title2); font-weight: var(--w-semibold); color: var(--label-primary); margin-top: var(--space-1); }
+.p10-vcard .p10-sub { margin-top: var(--space-2); }
+.p10-voice .inset { margin: 0; background: var(--fill-quiet); }
+.p10-vnum { flex: none; display: flex; align-items: baseline; gap: 2px; font-size: var(--type-title2); font-weight: var(--w-semibold); }
+.p10-vnum small { font-size: var(--type-subhead); color: var(--label-secondary); font-weight: var(--w-regular); }
+.p10-vhum { margin-left: var(--space-3); font-size: var(--type-subhead); color: var(--label-secondary); font-weight: var(--w-regular); }
+.p10-pick.dead .title, .p10-pick.dead .subtitle { color: var(--label-tertiary); }
+.p10-voice-foot { width: 100%; }
+.p10-voice-foot .btn { flex: 1; }
+/* 送るボタンの左の輪: 1.5 秒で一周したら送る */
+.p10-autoring { position: relative; width: 18px; height: 18px; margin-right: var(--space-2); border-radius: 50%; box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--on-accent) 35%, transparent); }
+.p10-autoring i { position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(var(--on-accent) var(--p10-p, 0%), transparent 0); -webkit-mask: radial-gradient(circle, transparent 6px, #000 6.5px); mask: radial-gradient(circle, transparent 6px, #000 6.5px); animation: p10-fill 1.5s linear forwards; }
+@property --p10-p { syntax: '<percentage>'; inherits: false; initial-value: 0%; }
+@keyframes p10-fill { to { --p10-p: 100%; } }

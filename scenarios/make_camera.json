@@ -1,0 +1,99 @@
+{
+  "about": "作るところ（カメラと AI を使う小アプリ・本物の生成の再生）: 「名刺を撮って読み取りたい」と頼む → 質問 1 つ（画像も残すか）に答えて組み立て・検査・配置 → できた名刺帳を開き、撮影 → 読み取り（AI）→ 確かめて保存 → 一覧に戻る。再生する記録は fixtures/gen/card.json（持ち帰り試験 12 件の 1 つ。gemini-3.8-flash の実際の生成）",
+  "hide": [
+    "meal_log_wip"
+  ],
+  "make": {
+    "fixture": "card"
+  },
+  "clock": "10:15",
+  "steps": [
+    {
+      "wait": 900
+    },
+    {
+      "tap": "launcher.make"
+    },
+    {
+      "wait": 900
+    },
+    {
+      "say": "もらった名刺をカメラで撮って、名前と会社と電話番号を読み取って残したい"
+    },
+    {
+      "wait": 700
+    },
+    {
+      "shot": "01-ask"
+    },
+    {
+      "tap": "button:頼む",
+      "note": "作成中のアイコン。押すと今の段が見える"
+    },
+    {
+      "until": "make == asking",
+      "timeout": 15000,
+      "note": "理解の段で質問が 1 つ（名刺の画像も残すか）"
+    },
+    {
+      "tap": "css:.l-app.building",
+      "note": "押すとシートで段階と質問"
+    },
+    {
+      "wait": 1100
+    },
+    {
+      "tap": "text:画像も残す"
+    },
+    {
+      "until": "make == done",
+      "timeout": 30000
+    },
+    {
+      "wait": 1600
+    },
+    {
+      "shot": "02-done"
+    },
+    {
+      "tap": "launcher.icon:business_cards",
+      "note": "できた名刺帳を開く（カメラの許可は定義の permissions から）"
+    },
+    {
+      "wait": 1400
+    },
+    {
+      "shot": "03-open"
+    },
+    {
+      "tap": "button:撮影"
+    },
+    {
+      "wait": 1600
+    },
+    {
+      "shot": "04-camera"
+    },
+    {
+      "tap": "button:読み取り",
+      "note": "撮った絵を AI に読ませる（模擬では見本の名前・会社・電話）"
+    },
+    {
+      "wait": 2600,
+      "note": "確かめるシート。読めた値が入っている"
+    },
+    {
+      "shot": "05-confirm"
+    },
+    {
+      "tap": "button:保存"
+    },
+    {
+      "wait": 2000,
+      "note": "保存したら一覧に戻る（規則 data.cards.insert → back）"
+    },
+    {
+      "shot": "06-saved"
+    }
+  ]
+}

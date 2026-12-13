@@ -7,26 +7,31 @@
 //   - 自動実行（automations）: 時刻・帰宅・室温（下回って N 分続いたら）を見て動かす。動いた理由を履歴に残す
 //   - 録画の touch（dev:<slug> / scene:<slug> / undo）を押した事として再生する（試験用）
 //   - リモコンの写真から操作画面を作る流れ（撮る → ぼかす → 送る → ボタンを読む → 命令と照合 → 下書き）
-// 出口: pending / flash / sent / failed / ignored / unreachable_taps / undone / auto_runs / lit / last_scene / scan / state
-// 動作（call:<id>.<名前>）: tap send scene undo retry auto_toggle auto_save auto_delete arrive scan_start scan_shoot scan_save scan_cancel
+//   - 声の操作: 画面（ui の声のシート）が意図を確かめてから send する。録画の speech は試験用にそのまま意図に直して送る
+//     （確認の要る操作・曖昧な指示は送らない）
+//   - PC のスリープ・シャットダウンは 5 秒待ってから送る（その間に取り消せる。PC 側にも数え下げが出る想定）
+// 出口: pending / flash / sent / failed / ignored / unreachable_taps / undone / auto_runs / lit / last_scene / scan / state /
+//       countdown / voice_sent / voice_unclear / voice_asked / voice_refused
+// 動作（call:<id>.<名前>）: tap send scene undo retry timer auto_toggle auto_save arrive scene_save scan_start scan_shoot scan_save scan_cancel
 import { registerBlock } from '../../../core/registry.js';
-import { kindOf, describe, fullName, route, ROUTE, latencyOf, sceneCommands, triggerText } from './model.js';
+import { kindOf, describe, fullName, route, ROUTE, latencyOf, sceneCommands, triggerText, parseVoice } from './model.js';
 
 const STAGGER = 300;
 const FAIL_MS = 1600;
 const DAYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
+const COUNTDOWN = 5000;
 
 registerBlock('output.device_control', {
   primary: 'state',
   create(api) {
     const db = () => api.db;
     const out = api.out;
-    Object.assign(out, { state: 'idle', pending: {}, flash: {}, sent: 0, failed: 0, ignored: 0, unreachable_taps: 0, undone: 0, auto_runs: 0, lit: 0, last_scene: null, scan: null, version: 0, timers: {} });
+    Object.assign(out, { state: 'idle', pending: {}, flash: {}, sent: 0, failed: 0, ignored: 0, unreachable_taps: 0, undone: 0, auto_runs: 0, lit: 0, last_scene: null, scan: null, version: 0, timers: {}, countdown: {}, voice_sent: 0, voice_unclear: 0, voice_asked: 0, voice_refused: 0 });
     const waiters = {};       // slug -> [{set, meta}]（送信中に来た詳細の操作・場面・取り消し）
     const fails = {};         // slug -> 失敗させた回数
     let queue = [];           // 場面のずらし送り [{at, slug, set, meta, sceneKey}]
     const episodes = {};      // 自動実行 id -> {since, fired}
-    let lastWall = null, lastAutoCheck = -1e9, touchIdx = 0;
+    let lastWall = null, lastAutoCheck = -1e9, touchIdx = 0, speechIdx = 0;
 
     const devs = () => db().all('SELECT * FROM "devices" ORDER BY pos', [], 'devices');
     const dev = (slug) => db().all('SELECT * FROM "devices" WHERE slug = ?', [slug], 'devices')[0] || null;
@@ -94,7 +99,7 @@ registerBlock('output.device_control', {
       const key = `${sc.slug}:${api.now()}`;
       const skipped = cmds.filter((c) => c.dev.reach === 'unreachable');
       out.last_scene = { key, slug: sc.slug, name: sc.name, t: api.now(), done: [], undone: false, skipped: skipped.map((c) => fullName(c.dev)), total: cmds.length };
-      cmds.forEach((c, i) => queue.push({ at: api.now() + i * STAGGER, slug: c.dev.slug, set: c.set, meta: { ...meta, source: meta.source || 'scene', scene: sc.name, sceneKey: key } }));
+      cmds.forEach((c, i) => queue.push({ at: api.now() + i * STAGGER + (c.delay || 0) * 1000, slug: c.dev.slug, set: c.set, meta: { ...meta, source: meta.source || 'scene', scene: sc.name, sceneKey: key } }));
       api.signal('scene', { name: sc.name, count: cmds.length, skipped: out.last_scene.skipped });
       bump();
     }
@@ -126,9 +131,11 @@ registerBlock('output.device_control', {
       api.effect({ type: 'notify', text: `${a.name}: ${result}` });
       // 画面を見ていても気づけるよう、なぜ・何をしたかの 1 文をトーストでも出す（通知は設定でオンにした時だけ）
       const tr = a.trigger || {};
-      // トーストは 2 行に収める: 部屋が同じなら機器名だけ（「寝室が18℃を下回ったので、エアコンを暖房20℃で入れました」）
+      // トーストは 2 行に収める: 部屋が同じなら機器名だけ（「寝室が冷えたので、エアコンを暖房20℃で入れました」）
       const sd = tr.kind === 'temp' ? dev(tr.dev) : null;
-      const because = sd ? `${sd.room || sd.name}が${tr.below ?? tr.above}℃を${tr.below != null ? '下回った' : '上回った'}ので、` : tr.kind === 'time' ? `${tr.at}になったので、` : tr.kind === 'arrive' ? '家に近づいたので、' : '';
+      // 右上のボタンが 2 つあるとトーストは狭い。しきい値の数字は履歴に任せ、ここは「冷えたので」の 1 語にする
+      const feel = tr.metric === 'hum' ? (tr.below != null ? '乾いた' : '湿ってきた') : tr.below != null ? '冷えた' : '暑くなった';
+      const because = sd ? `${sd.room || sd.name}が${feel}ので、` : tr.kind === 'time' ? `${tr.at}になったので、` : tr.kind === 'arrive' ? '家に近づいたので、' : '';
       const td = act.dev ? dev(act.dev) : null;
       const short = td && sd && td.room === sd.room ? `${td.name}を${describe(td, act.set)}` : result;
       api.effect({ type: 'toast', text: `${because}${past(short)}`, icon: 'clock' });
@@ -142,14 +149,16 @@ registerBlock('output.device_control', {
         const tr = a.trigger || {};
         if (tr.kind === 'temp') {
           const s = dev(tr.dev)?.state;
-          if (s?.temp == null) continue;
-          const cond = tr.below != null ? s.temp < tr.below : s.temp > tr.above;
+          const val = tr.metric === 'hum' ? s?.hum : s?.temp;
+          if (val == null) continue;
+          const cond = tr.below != null ? val < tr.below : val > tr.above;
           const ep = (episodes[a.id] ||= { since: null, fired: false });
           if (!cond) { ep.since = null; ep.fired = false; continue; }
           if (ep.since == null) ep.since = api.now();
           if (!ep.fired && api.now() - ep.since >= tr.for_min * 60000) {
             ep.fired = true;
-            fire(a, `${dev(tr.dev)?.name}が${tr.below ?? tr.above}℃を${tr.below != null ? '下回って' : '上回って'}${tr.for_min}分続いた（${s.temp.toFixed(1)}℃）`);
+            const u = tr.metric === 'hum' ? '%' : '℃';
+            fire(a, `${dev(tr.dev)?.name}${tr.metric === 'hum' ? 'の湿度' : ''}が${tr.below ?? tr.above}${u}を${tr.below != null ? '下回って' : '上回って'}${tr.for_min}分続いた（${tr.metric === 'hum' ? Math.round(val) : val.toFixed(1)}${u}）`);
           }
         } else if (tr.kind === 'time' && lastWall != null) {
           const [hh, mm] = String(tr.at).split(':').map(Number);
@@ -207,8 +216,42 @@ registerBlock('output.device_control', {
           else if (kind === 'undo') undo();
         }
       }
+      // 録画の speech（試験）: 話した文を意図に直し、確かめの要らない操作だけ送る
+      const sp = api.replay('speech');
+      if (sp?.samples) while (speechIdx < sp.samples.length && sp.samples[speechIdx].t <= now) voiceRun(sp.samples[speechIdx++].text, { auto: true });
       if (now - lastAutoCheck >= 1000) { lastAutoCheck = now; checkAutos(); }
     }
+
+    /** 声の意図を実行する。返り値は parseVoice の結果（画面が確かめ・聞き返しに使う） */
+    function voiceRun(text, { auto = false, slug = null } = {}) {
+      const all = devs();
+      const scenes = db().all('SELECT * FROM "scenes" ORDER BY pos', [], 'scenes');
+      const r = parseVoice(text, slug ? all.filter((d) => d.slug === slug) : all, scenes);
+      if (r.type === 'set') { startOrCount(r.dev.slug, r.set, { source: 'voice', what: r.what, why: `「${text}」` }); out.voice_sent++; }
+      else if (r.type === 'scene') { runScene(r.scene, { source: 'voice', why: `「${text}」` }); out.voice_sent++; }
+      else if (r.type === 'ask') out.voice_asked++;
+      else if (r.type === 'danger') out.voice_refused++;
+      else out.voice_unclear++;
+      if (!auto) bump();
+      return r;
+    }
+
+    /** PC を寝かせる・切る時は 5 秒待つ（取り消せる）。それ以外はすぐ送る */
+    function startOrCount(slug, set, meta) {
+      const d = dev(slug);
+      if (d?.kind === 'pc' && (set.power === 'sleep' || set.power === 'off') && d.reach !== 'unreachable' && !out.pending[slug]) {
+        if (out.countdown[slug]) return 'busy';
+        const token = Math.random();
+        const verb = set.power === 'off' ? 'シャットダウン' : 'スリープ';
+        out.countdown[slug] = { until: api.now() + COUNTDOWN, set, verb, token };
+        api.after(COUNTDOWN, () => { if (out.countdown[slug]?.token !== token) return; delete out.countdown[slug]; issue(slug, set, meta); });
+        api.effect({ type: 'toast', text: `5秒後に${verb}します`, icon: 'moon', undo: () => cancelCount(slug) });
+        bump();
+        return 'countdown';
+      }
+      return issue(slug, set, meta);
+    }
+    function cancelCount(slug) { if (!out.countdown[slug]) return false; delete out.countdown[slug]; bump(); return true; }
 
     const slugOf = (s) => s?.slug || s?.row?.slug || s?.dev || null;
     const actions = {
@@ -216,16 +259,27 @@ registerBlock('output.device_control', {
       tap(scope) {
         const d = dev(slugOf(scope));
         if (!d) return 'none';
+        if (cancelCount(d.slug)) return 'cancelled';   // 数え下げ中にもう一度押したら取り消す
         const p = kindOf(d).primary(d.state || {});
         if (!p) return 'detail';
-        return issue(d.slug, p.set, { source: 'tap', what: p.what });
+        return startOrCount(d.slug, p.set, { source: 'tap', what: p.what });
       },
       /** 詳細の操作。scope.set に変える値 */
-      send(scope) { return issue(slugOf(scope), scope.set, { source: scope.source || 'detail', what: scope.what }); },
+      send(scope) { return startOrCount(slugOf(scope), scope.set, { source: scope.source || 'detail', what: scope.what, why: scope.why || null }); },
+      cancel_countdown(scope) { cancelCount(slugOf(scope)); },
       scene(scope) {
         const slug = slugOf(scope);
         const sc = db().all('SELECT * FROM "scenes" WHERE slug = ?', [slug], 'scenes')[0];
-        runScene(sc);
+        runScene(sc, scope?.source ? { source: scope.source, why: scope.why || null } : {});
+      },
+      /** 声: 話した文を意図に直して送る（画面で確かめた後）。scope.slug があればその機器に絞る（聞き返しの答え） */
+      voice(scope) { return voiceRun(scope.text, { slug: scope.slug || null }); },
+      /** 場面を保存（scope.draft に id があれば上書き） */
+      scene_save(scope) {
+        const s = scope.draft || scope;
+        if (s.id) db().update('scenes', s.id, { name: s.name, icon: s.icon, actions: s.actions });
+        else db().insert('scenes', { pos: db().count('scenes') + 1, slug: `scene_${Math.round(api.now())}_${db().count('scenes') + 1}`, name: s.name, icon: s.icon, actions: s.actions });
+        bump();
       },
       undo,
       /** 応答なしの機器につなぎ直す／失敗した命令を送り直す */
@@ -260,11 +314,11 @@ registerBlock('output.device_control', {
       auto_toggle(scope) { const a = scope.row || scope; db().update('automations', a.id, { enabled: !a.enabled }); bump(); },
       auto_save(scope) {
         const a = scope.draft || scope;
+        if (a.id) { db().update('automations', a.id, { name: a.name, trigger: a.trigger, action: a.action }); delete episodes[a.id]; bump(); return; }
         const pos = db().count('automations') + 1;
         db().insert('automations', { pos, name: a.name, trigger: a.trigger, action: a.action, enabled: true });
         bump();
       },
-      auto_delete(scope) { db().remove('automations', (scope.row || scope).id, { soft: false }); bump(); },
       /** 家に近づいた（位置情報の模擬） */
       arrive() { for (const a of db().all('SELECT * FROM "automations" WHERE enabled = 1', [], 'automations')) if (a.trigger?.kind === 'arrive') fire(a, '家に近づいた（200m）'); },
       scan_start() { out.scan = { phase: 'aim', token: Math.random() }; bump(); },
@@ -283,6 +337,7 @@ registerBlock('output.device_control', {
     // この部品が作る画面（レシピの画面と同じ扱い。中身の部品は src/blocks/ui/ext/p10/ が描く）
     const screens = () => ({
       autos: { title: '自動', template: 'T01', toolbar: [{ label: '追加', icon: 'plus', tap: 'emit:p10_auto_new' }], body: [{ type: 'ui.p10_autos', node: api.id }] },
+      scenes: { title: '場面', template: 'T01', toolbar: [{ label: '追加', icon: 'plus', tap: 'emit:p10_scene_new' }], body: [{ type: 'ui.p10_scenes', node: api.id }] },
       log: { title: '履歴', template: 'T01', body: [{ type: 'ui.p10_log', node: api.id }] },
       remote_scan: { type: 'camera', template: 'T03', title: 'リモコンを撮る', body: [{ type: 'ui.p10_scan', node: api.id }], on_open: `call:${api.id}.scan_start` },
     });

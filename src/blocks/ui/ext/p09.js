@@ -4,3 +4,4 @@ import './p09/camera.js';
 import './p09/today.js';
 import './p09/lists.js';
 import './p09/weight.js';
+import './p09/days.js';

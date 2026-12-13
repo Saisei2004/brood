@@ -119,9 +119,9 @@ function buildWorld(seed) {
     },
     openState: (p, wall) => openState(p, wall),
     /** 手段ごとの候補（最大 3 本）。now は壁時計の ms */
-    plan(from, to, mode = 'walk', now = Date.now()) {
+    plan(from, to, mode = 'walk', now = Date.now(), { avoidMajor = false } = {}) {
       if (mode === 'transit') return planTransit(world, from, to, now);
-      return planRoad(world, from, to, mode, now);
+      return planRoad(world, from, to, mode, now, avoidMajor);
     },
     /** 1 本の経路（徒歩）。指示つき */
     route(from, to, mode = 'walk') { const r = G.shortest(from, to, mode); return r ? finishPath(G, r, mode) : null; },
@@ -365,13 +365,15 @@ function overlap(a, b) {
   return (() => { for (const e of a.edges) { all++; if (sb.has(e)) shared++; } return all ? shared / all : 1; })();
 }
 
-function planRoad(world, from, to, mode, now) {
+function planRoad(world, from, to, mode, now, avoidMajor = false) {
   const G = world.graph;
-  const first = G.shortest(from, to, mode);
+  // 大通りを避ける（車）: 大通りの辺を 4 倍に重くして探す。所要時間は本当の速さで数える
+  const avoid = avoidMajor ? new Map(G.E.map((e, i) => [i, e.cls === 'major' ? 4 : 1]).filter(([, k]) => k > 1)) : null;
+  const first = G.shortest(from, to, mode, avoid);
   if (!first) return [];
   const base = finishPath(G, first, mode);
   const got = [base];
-  const penalty = new Map();
+  const penalty = new Map(avoid || []);
   const bump = (r) => { for (const e of r.edges) penalty.set(e, (penalty.get(e) || 1) * 1.6); };
   bump(base);
   // 別の候補は「同じくらいの時間で、本当に違う道」だけ。遠回りの輪・曲がり角の多い階段の道は出さない

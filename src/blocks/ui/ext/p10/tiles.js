@@ -7,7 +7,8 @@ import { showToast } from '../../../../ui/overlays.js';
 import { button, segment, slider, holdToConfirm, spinner, toggle } from '../../../../ui/kit.js';
 import { chart } from '../../../../ui/chart.js';
 import { runQuery } from '../../_shared.js';
-import { kindOf, fullName, fmtTemp, MODES, ROUTE, route, latencyOf, triggerText } from '../../../ext/p10/model.js';
+import { kindOf, fullName, fmtTemp, MODES, ROUTE, route, latencyOf, triggerText, syntheticWeek, freshness } from '../../../ext/p10/model.js';
+import { openVoice } from './voice.js';
 
 export const nodeOf = (rt, type = 'output.device_control') => [...rt.nodes.values()].find((n) => n.cfg.type === type) || null;
 const devRow = (rt, slug) => rt.db.all('SELECT * FROM "devices" WHERE slug = ?', [slug], 'devices')[0] || null;
@@ -32,6 +33,10 @@ defineTileAdapter('ui.device_card', { empty: (item, c) => ({ icon: 'house', titl
   const sense = nodeOf(rt, 'input.device_event');
   const nodeId = nodeOf(rt)?.id || 'home';
   failToasts(c, rows);
+  // 右上の「声で操作」（emit:p10_voice）。家の画面を描くたびに、今の描き先を覚えておく
+  rt._p10HomeC = c;
+  if (!rt._p10VoiceHooked) { rt._p10VoiceHooked = true; rt.on('ev.p10_voice', () => rt._p10HomeC && openVoice(rt._p10HomeC)); }
+  const cd = nodeOf(rt)?.out.countdown || {};
   return rows.map((d) => {
     const k = kindOf(d);
     const { s, status, flash } = viewState(rt, d);
@@ -46,17 +51,22 @@ defineTileAdapter('ui.device_card', { empty: (item, c) => ({ icon: 'house', titl
     // 自動実行・予定で動いた直後（30 分）は、それと分かるように
     const lastCmd = rt.db.all('SELECT * FROM "commands" WHERE dev = ? ORDER BY created_at DESC LIMIT 1', [d.slug], 'commands')[0];
     if (status === 'idle' && lastCmd?.source === 'auto' && lastCmd.status === 'ok' && rt.now() - lastCmd.created_at < 30 * 60000) t.state += '・自動';
+    // PC: スリープ・シャットダウンの数え下げ中（もう一度押すと取り消す）
+    if (cd[d.slug]) { t.state = `${Math.max(1, Math.ceil((cd[d.slug].until - rt.t) / 1000))}秒後に${cd[d.slug].verb}`; t.a11y = `${fullName(d)}、${t.state}。押して取り消す`; }
     const p = k.primary(s);
     if (p && d.kind !== 'sensor') t.tap = () => c.exec(`call:${nodeId}.tap`, { slug: d.slug });
     if (d.kind === 'sensor') {
       const ser = sense?.out.series?.[d.slug] || [];
       t.icon = 'thermometer'; t.value = s.temp == null ? '—' : s.temp.toFixed(1); t.unit = '℃';
-      t.state = `湿度 ${s.hum == null ? '—' : Math.round(s.hum)}%`;
+      // 値がいつ届いたか（嘘の状態を出さない）。30 分を超えたら「古い値」と分かるように
+      const fr = freshness(sense?.out.seen?.[d.slug], rt.now());
+      t.state = `湿度 ${s.hum == null ? '—' : Math.round(s.hum)}%・${fr.text}`;
+      if (fr.stale) t.tag = '古い値';
       // タイルは軸なしの小さな線だけ（§10 P10 の sparkline）。目盛りのあるグラフは詳細のシートに置く
       t.size = 'w';
       t.bodyKey = ser.map((x) => x.temp).join(',');
       t.body = () => sparkline(ser.map((x) => x.temp));
-      t.a11y = `${fullName(d)}、${t.value}度、${t.state}。押して詳細`;
+      t.a11y = `${fullName(d)}、${t.value}度、湿度${s.hum == null ? '不明' : Math.round(s.hum)}%、${fr.text === '今' ? 'たった今' : fr.text}の値。押して詳細`;
     }
     return t;
   });
@@ -117,7 +127,7 @@ function detailView(slug, api) {
     const v = viewState(rt, d);
     root.replaceChildren(...build(d, v, { send, c, rt, setBusy: (b) => { holdBusy = b; } }));
   };
-  const sigOf = () => { const d = devRow(rt, slug); const v = d && viewState(rt, d); return JSON.stringify([d?.state, d?.reach, !!v?.pending, v?.flash?.text, rt.db.versions.commands]); };
+  const sigOf = () => { const d = devRow(rt, slug); const v = d && viewState(rt, d); return JSON.stringify([d?.state, d?.reach, !!v?.pending, v?.flash?.text, rt.db.versions.commands, !!nodeOf(rt)?.out.countdown?.[slug]]); };
   draw(); sig = sigOf();
   api.live(() => { if (holdBusy) return; const s = sigOf(); if (s !== sig) { sig = s; draw(); } });
   return root;
@@ -145,7 +155,7 @@ function build(d, v, ctx) {
   }
   if (d.spec?.est && rt.settings.show_estimated !== false) out.push(h('p', { class: 'p10-note' }, icon('info.circle'), '赤外線の機器は状態を返さないため、表示は最後に送った設定です。本体のリモコンで操作すると合わなくなります'));
   out.push(infoRows(d));
-  out.push(historyView(d, rt));
+  if (d.kind !== 'sensor') out.push(historyView(d, rt));   // 温湿度計は送る操作が無い
   return out;
 }
 
@@ -255,8 +265,16 @@ function lockView(d, v, { send }) {
 function actTile(ic, label, onTap) { const b = h('button', { class: 'p10-act' }, icon(ic), h('span', {}, label)); pressable(b, onTap); return b; }
 
 // PC: スリープ・画面ロック・音量・シャットダウン（長押し）
-function pcView(d, v, { send, setBusy }) {
+function pcView(d, v, { send, setBusy, rt, c }) {
   const s = v.s, awake = s.power === 'on';
+  const n = nodeOf(rt), cd = n?.out.countdown?.[d.slug];
+  // 数え下げ中: PC の画面にも同じ数え下げが出ている。ここで取り消せる
+  if (cd) {
+    return h('div', { class: 'p10-pc' },
+      h('div', { class: 'p10-state-big on' }, icon('moon'), `まもなく${cd.verb}します`),
+      bigPower('取り消す', () => c.exec(`call:${n.id}.cancel_countdown`, { slug: d.slug }), true),
+      h('p', { class: 'p10-note' }, icon('info.circle'), `5秒待ってから${cd.verb}します。PCの画面にも同じ数え下げが出ます`));
+  }
   const vol = slider({ value: s.vol ?? 30, min: 0, max: 100, label: '音量', onChange: (x) => { setBusy(true); clearTimeout(vol._t); vol._t = setTimeout(() => { setBusy(false); send({ vol: Math.round(x) }); }, 500); } });
   return h('div', { class: 'p10-pc' },
     h('div', { class: `p10-state-big ${awake ? 'on' : ''}` }, icon(awake ? 'desktopcomputer' : 'desktopcomputer.slash'), kindOf(d).text(s)),
@@ -268,6 +286,23 @@ function pcView(d, v, { send, setBusy }) {
     h('p', { class: 'p10-note' }, icon('info.circle'), '止まっている時は、PCを起こしてから送ります'));
 }
 
+// 24 時間の線 と 7 日の幅（日ごとの最低〜最高）を切り替える
+function rangeChart(d, ser, rt) {
+  const box = h('div', { class: 'p10-chart' });
+  const plot = h('div');
+  const show = (v) => {
+    if (v === '7日') {
+      const wk = syntheticWeek(d.slug, rt.now(), d.state);
+      plot.replaceChildren(chart({ kind: 'range', data: wk, width: 350, height: 170, format: 'num1', a11y: `7日間の室温。${wk.map((x) => `${x.label}${x.lo}度から${x.hi}度`).join('、')}` }));
+    } else plot.replaceChildren(dayChart(ser, 350, 170));
+    rt._p10Range = v;
+  };
+  const seg = segment(['24時間', '7日'], { value: rt._p10Range || '24時間', a11y: 'グラフの期間', onChange: (v) => show(v) });
+  box.append(h('div', { class: 'p10-chart-head' }, seg), plot);
+  show(rt._p10Range || '24時間');
+  return box;
+}
+
 // 温湿度計: 今の値・24 時間のグラフ・この値を見ている自動実行
 function sensorView(d, v, { rt }) {
   const ser = nodeOf(rt, 'input.device_event')?.out.series?.[d.slug] || [];
@@ -275,7 +310,8 @@ function sensorView(d, v, { rt }) {
   return h('div', { class: 'p10-sensor' },
     h('div', { class: 'p10-pair' }, h('div', {}, h('div', { class: 'p10-label' }, '室温'), h('div', { class: 'p10-temp num' }, (v.s.temp ?? 0).toFixed(1), h('small', {}, '℃'))),
       h('div', {}, h('div', { class: 'p10-label' }, '湿度'), h('div', { class: 'p10-temp num' }, String(Math.round(v.s.hum ?? 0)), h('small', {}, '%')))),
-    ser.length > 1 ? h('div', { class: 'p10-chart' }, h('div', { class: 'p10-label' }, '24時間'), dayChart(ser, 350, 170)) : null,
+    h('p', { class: 'p10-sub num' }, (() => { const at = nodeOf(rt, 'input.device_event')?.out.seen?.[d.slug]; const fr = freshness(at, rt.now()); return at ? `${hm(at)}に届いた値（${fr.text === '今' ? 'たった今' : fr.text}）・1分ごとに届きます` : '値が届いていません'; })()),
+    ser.length > 1 ? rangeChart(d, ser, rt) : null,
     autos.length ? h('div', { class: 'p10-field' }, h('div', { class: 'p10-label' }, 'この値で動く自動実行'), h('div', { class: 'inset', role: 'list' }, autos.map((a) => h('div', { class: 'row', role: 'listitem' }, h('span', { class: 'main' }, h('span', { class: 'title' }, a.name), h('span', { class: 'subtitle' }, triggerText(a.trigger, (s) => devRow(rt, s)?.name || s))), h('span', { class: 'value' }, a.enabled ? 'オン' : 'オフ'))))) : null);
 }
 
@@ -308,7 +344,7 @@ function infoRows(d) {
   return box;
 }
 
-const SRC = { tap: '家の画面から', detail: 'この画面から', scene: '場面', auto: '自動', undo: '取り消し', retry: '送り直し' };
+const SRC = { tap: '家の画面から', detail: 'この画面から', scene: '場面', auto: '自動', undo: '取り消し', retry: '送り直し', voice: '声で' };
 function historyView(d, rt) {
   const rows = rt.db.all('SELECT * FROM "commands" WHERE dev = ? ORDER BY created_at DESC LIMIT 4', [d.slug], 'commands');
   if (!rows.length) return h('div', { class: 'p10-field' }, h('div', { class: 'p10-label' }, '最近の操作'), h('p', { class: 'p10-sub' }, 'まだ操作していません。上のボタンで送ると、ここに届いたかどうかが残ります'));

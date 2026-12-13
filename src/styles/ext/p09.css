@@ -184,3 +184,64 @@
 .p09-kg-in { flex: none; width: 2.5em; border: 0; background: transparent; padding: 0; font-family: var(--font-display); font-size: var(--type-title1); line-height: var(--lh-title1); font-weight: var(--w-bold); color: var(--label-primary); font-variant-numeric: tabular-nums; outline: none; }
 .p09-kg-in:focus { color: var(--accent); }
 .p09-kg-u { font-size: var(--type-body); color: var(--label-secondary); }
+
+/* 今日の画面: 日付の行（大見出しの下。左に日付＝暦を開く、右に前後の日）。前の日を見ている間は「今日」に戻るボタン */
+.p09-daynav { display: flex; align-items: center; gap: var(--space-1); margin: calc(var(--space-3) * -1) var(--gutter) var(--space-3); min-height: 44px; }
+.p09-dn-pick { display: inline-flex; align-items: center; gap: var(--space-1); min-height: 44px; padding: 0 var(--space-1); font-size: var(--type-headline); font-weight: var(--w-semibold); color: var(--label-primary); font-variant-numeric: tabular-nums; }
+.p09-dn-pick .icon { width: 16px; height: 16px; color: var(--label-secondary); }
+.p09-daynav.past .p09-dn-pick { color: var(--accent); }
+.p09-daynav .dn-sp { flex: 1; }
+.p09-dn-today { min-height: 32px; padding: 0 var(--space-4); border-radius: var(--radius-full); background: var(--accent-container); color: var(--accent); font-size: var(--type-subhead); font-weight: var(--w-semibold); margin-right: var(--space-1); }
+.p09-dn-today[hidden] { display: none; }
+.p09-dn-step { width: 44px; height: 44px; display: grid; place-items: center; color: var(--accent); border-radius: 50%; }
+.p09-dn-step .icon { width: 20px; height: 20px; }
+.p09-dn-step:disabled { color: var(--label-quaternary, var(--label-tertiary)); opacity: 0.5; }
+
+/* 月の暦（まとめ・日付のシート）: 記録のある日の下に丸。目標内＝アクセント、超えた日＝警告の色。今日は輪、見ている日は塗り */
+.p09-cal { margin-bottom: var(--space-5); }
+.p09-cal .pc-card { padding: var(--space-2) var(--space-4) var(--space-4); }
+.p09-cal.pick .pc-card { padding: 0 var(--gutter); }
+.pc-head { display: flex; align-items: center; min-height: 44px; padding-left: var(--space-1); }
+.pc-month { flex: 1; font-size: var(--type-headline); font-weight: var(--w-semibold); font-variant-numeric: tabular-nums; }
+.pc-grid { display: grid; grid-template-columns: repeat(7, 1fr); text-align: center; row-gap: var(--space-1); }
+.pc-grid .wd { font-size: var(--type-caption); color: var(--label-secondary); padding: var(--space-2) 0; font-weight: var(--w-semibold); }
+.pc-grid .d { height: 46px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: var(--type-callout); font-variant-numeric: tabular-nums; color: var(--label-primary); }
+.pc-grid .d .n { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; }
+.pc-grid .d i { width: 6px; height: 6px; border-radius: 50%; background: transparent; }
+.pc-grid .d.ok i { background: var(--accent); }
+.pc-grid .d.over i { background: var(--state-warning); }
+.pc-grid .d.today .n { box-shadow: inset 0 0 0 1.5px var(--accent); color: var(--accent); font-weight: var(--w-semibold); }
+.pc-grid .d.sel .n { background: var(--accent); color: var(--on-accent); font-weight: var(--w-semibold); box-shadow: none; }
+.pc-grid .d.future { color: var(--label-tertiary); }
+.pc-legend { display: flex; gap: var(--space-5); margin-top: var(--space-3); padding-left: var(--space-1); font-size: var(--type-caption); color: var(--label-secondary); }
+.pc-legend span { display: inline-flex; align-items: center; gap: var(--space-2); }
+.pc-legend i { width: 6px; height: 6px; border-radius: 50%; }
+.pc-legend .ok i { background: var(--accent); }
+.pc-legend .over i { background: var(--state-warning); }
+.pc-sum { display: flex; gap: var(--space-5); margin-top: var(--space-3); padding: var(--space-3) var(--space-1) 0; border-top: 0.5px solid var(--separator); font-size: var(--type-footnote); color: var(--label-secondary); font-variant-numeric: tabular-nums; }
+.pc-sum strong { font-size: var(--type-headline); color: var(--label-primary); font-weight: var(--w-semibold); }
+.p09-cal .p09-sample-note { padding-left: var(--space-1); }
+
+/* 食事の中身: 直した品の印 */
+.p09-fixed { font-size: var(--type-caption); color: var(--label-secondary); }
+.p09-fixed::before { content: "・"; }
+.p09-fixed[hidden] { display: none; }
+
+/* 前回と同じ（手入力のシートの上） */
+.p09-again .row .value { color: var(--label-secondary); }
+
+/* 栄養成分表示を読んだ数字（欄を押すと直せる） */
+.lb-card { padding: 0; }
+.lb-row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); min-height: 48px; padding: 0 var(--space-5); position: relative; }
+.lb-row + .lb-row::before { content: ""; position: absolute; top: 0; left: var(--space-5); right: 0; border-top: 0.5px solid var(--separator); }
+.lb-row .k { font-size: var(--type-body); color: var(--label-primary); flex: none; }
+.lb-row .v { display: inline-flex; align-items: baseline; gap: var(--space-1); font-variant-numeric: tabular-nums; }
+.lb-row .v.plain { font-size: var(--type-body); color: var(--label-secondary); }
+.lb-row .v small { font-size: var(--type-subhead); color: var(--label-secondary); min-width: 2.6em; }
+.lb-in, .lb-name { border: 0; background: transparent; padding: 0; outline: none; text-align: right; font: inherit; font-size: var(--type-body); color: var(--accent); }
+.lb-in { width: 4.5em; font-weight: var(--w-semibold); font-variant-numeric: tabular-nums; }
+.lb-name { flex: 1; min-width: 0; }
+.lb-in:focus, .lb-name:focus { color: var(--label-primary); }
+.p09-dish.nolead .d-qty, .p09-dish.nolead .d-cands { padding-left: var(--space-5); }
+.p09-dish + .p09-dish.nolead::before { left: var(--space-5); }
+.p09-detail .p09-dish .d-name { white-space: normal; }

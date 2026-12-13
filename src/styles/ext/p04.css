@@ -78,3 +78,27 @@
 .p04-cam.is-ready .cam-top .cam-top-row { align-self: flex-start; }
 .p04-cam.is-ready .cam-count { display: none; }
 [data-screen="menus_ui.detail"] .ui-list .section-h, [data-screen="menus_ui.detail"] [data-part="ui.list"] { margin-top: var(--space-5); }
+
+/* ---------- カメラ: プランクの残り秒（回数と同じ右上の札）---------- */
+.p04-hold .p04-hold-bar { height: 4px; margin-top: var(--space-2); border-radius: 2px; background: rgba(255, 255, 255, 0.22); overflow: hidden; }
+.p04-hold .p04-hold-bar i { display: block; height: 100%; background: #fff; border-radius: 2px; transition: width var(--dur-fade-fast) linear; }
+.p04-hold.stop { box-shadow: inset 0 0 0 2px var(--overlay-fix); }
+.p04-hold.stop .c-label { color: var(--overlay-fix); }
+.p04-hold.stop .p04-hold-bar i { background: var(--overlay-fix); }
+
+/* ---------- カメラ: 置き方（種目の最初のセット）---------- */
+.p04-guide-k { font-size: var(--type-subhead); font-weight: var(--w-semibold); color: rgba(255, 255, 255, 0.78); }
+.p04-guide-p { display: flex; align-items: flex-start; gap: var(--space-3); width: 100%; padding-bottom: var(--space-4); margin-bottom: var(--space-2); border-bottom: 0.5px solid rgba(255, 255, 255, 0.22); text-align: left; font-size: var(--type-headline); line-height: var(--lh-headline); font-weight: var(--w-semibold); }
+.p04-guide-p .icon { flex: none; width: 22px; height: 22px; margin-top: 1px; }
+.p04-guide.placing { box-shadow: inset 0 0 0 2px #fff; }
+
+/* ---------- セットの結果: 自動で休憩に入るまで ---------- */
+.p04-auto { margin: var(--space-5) var(--gutter) 0; }
+.p04-auto-row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); font-size: var(--type-subhead); color: var(--label-secondary); }
+.p04-auto-t { font-variant-numeric: tabular-nums; }
+.p04-auto-x { all: unset; cursor: pointer; min-height: 44px; padding: 0 var(--space-2); color: var(--accent); font-size: var(--type-subhead); font-weight: var(--w-semibold); }
+.p04-auto-bar { height: 3px; border-radius: 2px; background: var(--fill-quiet-2); overflow: hidden; }
+.p04-auto-bar i { display: block; height: 100%; width: 0; background: var(--accent); transition: width 1s linear; }
+
+/* ---------- メニューを終えた時のまとめ ---------- */
+.p04-done-sub { margin-top: var(--space-1); font-size: var(--type-subhead); color: var(--label-secondary); font-variant-numeric: tabular-nums; }

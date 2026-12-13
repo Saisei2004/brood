@@ -1,6 +1,6 @@
 {
   "phrases": {
-    "set_summary": "${sets.set.reps}回でした",
+    "set_summary": "${sets.ex.kind == 'hold' ? sets.set.hold_ms / 1000 + '秒' : sets.set.reps + '回'}でした",
     "too_dark": "暗くて体が見えにくいです",
     "rest": "休憩です",
     "next": "次は${sets.next_label}です"

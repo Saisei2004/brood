@@ -6,3 +6,4 @@ import './p06/timeline.js';
 import './p06/editor.js';
 import './p06/media.js';
 import './p06/search.js';
+import './p06/export.js';

@@ -180,3 +180,38 @@
 .p07-detail .d-sub { margin-top: calc(var(--space-3) * -1); font-size: var(--type-subhead); color: var(--label-secondary); }
 .p07-detail .d-text { margin: 0; font-size: var(--type-body); line-height: var(--lh-body-para); }
 .p07-detail .p07-quote { max-height: none; }
+
+/* ---- 合ってた／違ってた ---- */
+.p07-verdict { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; padding-top: var(--space-3); border-top: 0.5px solid var(--separator); margin-top: var(--space-2); }
+.p07-verdict .q { flex: 1 1 auto; font-size: var(--type-subhead); color: var(--label-secondary); }
+.p07-verdict .done { display: inline-flex; align-items: center; gap: var(--space-2); font-size: var(--type-subhead); color: var(--label-secondary); min-height: 36px; }
+.p07-verdict .done .icon { width: 16px; height: 16px; color: var(--accent); }
+.p07-verdict.open { flex-direction: column; align-items: stretch; }
+.p07-verdict.open .p07-acts { margin-top: 0; }
+.p07-verdict-note { margin: 0; display: flex; gap: var(--space-2); align-items: flex-start; font-size: var(--type-subhead); line-height: var(--lh-footnote); color: var(--label-secondary); }
+.p07-verdict-note .icon { width: 15px; height: 15px; flex: none; margin-top: 2px; }
+
+/* ---- QR の中身 ---- */
+.p07-code { display: flex; flex-direction: column; gap: var(--space-3); }
+.p07-code .k { display: inline-flex; align-items: center; gap: var(--space-2); font-size: var(--type-subhead); font-weight: var(--w-semibold); color: var(--label-secondary); }
+.p07-code .k .icon { width: 16px; height: 16px; }
+.p07-code .r-title { font-size: var(--type-title2); line-height: var(--lh-title2); font-weight: var(--w-bold); word-break: break-all; }
+.p07-path { margin-top: calc(var(--space-3) * -1); font-size: var(--type-callout); color: var(--label-secondary); word-break: break-all; font-variant-numeric: tabular-nums; }
+.p07-code .r-text { font-size: var(--type-callout); line-height: var(--lh-callout); color: var(--label-secondary); }
+.p07-code .p07-ask { margin-top: var(--space-3); }
+
+/* ---- 文字・声で質問 ---- */
+.p07-ask-field { display: flex; align-items: center; gap: var(--space-1); min-height: 44px; padding: 0 var(--space-1) 0 var(--space-5); border-radius: var(--radius-full); background: var(--fill-quiet); }
+.p07-ask-input { flex: 1 1 auto; min-width: 0; height: 44px; border: 0; background: transparent; color: var(--label-primary); font: inherit; font-size: var(--type-body); outline: none; }
+.p07-ask-input::placeholder { color: var(--label-secondary); }
+.p07-ask-mic, .p07-ask-go { width: 36px; height: 36px; flex: none; display: grid; place-items: center; border-radius: var(--radius-full); color: var(--accent); }
+.p07-ask-mic .icon, .p07-ask-go .icon { width: 20px; height: 20px; }
+.p07-ask-go { display: none; background: var(--accent); color: var(--on-accent); }
+.p07-ask-field.has-text .p07-ask-go { display: grid; }
+.p07-ask-field.has-text .p07-ask-mic { display: none; }
+.p07-ask-field.listening { box-shadow: inset 0 0 0 1.5px var(--accent); }
+.p07-ask-field.listening .p07-ask-mic { background: var(--accent); color: var(--on-accent); }
+
+/* ---- 履歴の絞り込み ---- */
+.p07-filter { padding: 0 var(--gutter) var(--space-2); overflow-x: auto; flex-wrap: nowrap; scrollbar-width: none; }
+.p07-filter::-webkit-scrollbar { display: none; }

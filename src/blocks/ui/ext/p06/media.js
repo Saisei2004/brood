@@ -84,9 +84,18 @@ function player(c, a, s) {
   function play(from = 0) { p = { from, t0: performance.now() }; rc(btn, icon('pause.fill')); btn.setAttribute('aria-label', '一時停止'); }
   function pause() { p = null; rc(btn, icon('play.fill')); btn.setAttribute('aria-label', '再生'); }
   pressable(btn, () => (p ? pause() : play(0)));
+  // 検索で声の文字に当たって開いた時は、その発言の少し前から再生し、見える所まで送る（1 回だけ）
+  const sk = c.scope?.seek;
+  let wrap = null;
+  if (sk && sk.aid === a.id && s.seekDone !== sk.q) {
+    s.seekDone = sk.q;
+    // 当たった発言は、再生が来る前から印を付けておく
+    segEls.forEach((el, i) => el.classList.toggle('hit', segs[i].s === sk.s));
+    setTimeout(() => { play(sk.ms); wrap?.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 450);
+  }
   c.live(() => { if (!p) return; const ms = p.from + (performance.now() - p.t0); if (ms >= dur) { pause(); set(0); return; } set(ms); });
-  return h('div', { class: 'p06-pl' },
+  return (wrap = h('div', { class: 'p06-pl' },
     h('div', { class: 'p06-pl-row' }, btn, h('div', { class: 'p06-pl-bar', 'aria-hidden': 'true' }, fill), time),
     segs.length ? h('div', { class: 'p06-segs' }, segEls) : h('p', { class: 'p06-ai-note' }, '声が聞き取れませんでした。音声は残しています'),
-    h('p', { class: 'p06-pl-note' }, '文字を押すと、その少し前から再生します'));
+    h('p', { class: 'p06-pl-note' }, '文字を押すと、その少し前から再生します')));
 }

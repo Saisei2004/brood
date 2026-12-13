@@ -1,0 +1,39 @@
+/* 土台の共通部品（生成した小アプリが使う形）: 入力欄の束（ui.form）・目盛り（ui.gauge の輪と棒）。値はトークンだけ */
+.gen-form .row.gf-row { cursor: text; }
+.gen-form .row.gf-col { flex-direction: column; align-items: stretch; gap: var(--space-3); }
+.gen-form .row.gf-col .main { flex: none; }
+.gen-form .gf-line { display: flex; align-items: center; gap: var(--space-3); }
+.gen-form .gf-line .main { flex: 1; }
+.gen-form .gf-num, .gen-form .gf-date { flex: none; min-width: 0; width: 132px; height: 36px; border: 0; outline: none; border-radius: var(--radius-s); background: var(--fill-quiet); color: var(--label-primary); font: inherit; font-size: var(--type-body); text-align: right; padding: 0 var(--space-3); }
+.gen-form .gf-date { width: auto; text-align: left; color-scheme: light dark; }
+.gen-form .gf-num::placeholder, .gen-form .gf-text::placeholder { color: var(--label-tertiary); }
+.gen-form .gf-unit { flex: none; color: var(--label-secondary); font-size: var(--type-subhead); min-width: 1.5em; }
+.gen-form .gf-big { display: flex; align-items: baseline; gap: var(--space-1); color: var(--label-primary); font-size: var(--type-title3); font-weight: var(--w-semibold); min-width: 40px; justify-content: flex-end; }
+.gen-form .gf-text { width: 100%; border: 0; outline: none; background: transparent; color: var(--label-primary); font: inherit; font-size: var(--type-body); padding: 0; resize: none; }
+.gen-form .gf-text.multi { min-height: 72px; line-height: var(--lh-body); }
+.gen-form .chips { padding: 0; flex-wrap: wrap; overflow: visible; }
+.gen-form .seg { width: 100%; }
+.gen-form .slider { margin: var(--space-2) 0; }
+
+.gen-gauge.ring { display: grid; place-items: center; padding: var(--space-6) 0 var(--space-5); background: var(--surface-card-on-grouped); border-radius: var(--radius-l); margin: 0 var(--gutter); }
+.screen:not(.grouped) .gen-gauge.ring { background: var(--surface-card); }
+.gen-gauge .gg-ring { position: relative; width: 168px; height: 168px; }
+.gen-gauge .gg-ring .ring .fg { stroke: var(--accent); }
+.gen-gauge .gg-ring .ring .bg { stroke: var(--fill-quiet); }
+.gen-gauge .gg-in { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; }
+.gen-gauge .gg-val { font-size: var(--type-title1); font-weight: var(--w-bold); line-height: 1.1; color: var(--label-primary); }
+.gen-gauge .gg-sub { font-size: var(--type-subhead); color: var(--label-secondary); margin-top: var(--space-1); }
+.gen-gauge.bar { margin: 0 var(--gutter); padding: var(--space-4) var(--space-5); background: var(--surface-card-on-grouped); border-radius: var(--radius-l); }
+.screen:not(.grouped) .gen-gauge.bar { background: var(--surface-card); }
+.gen-gauge .gg-line { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: var(--space-3); }
+.gen-gauge .gg-line .gg-val { font-size: var(--type-headline); display: inline; }
+.gen-gauge .gg-line .gg-sub { display: inline; margin-left: var(--space-1); }
+.gen-gauge .gg-label { font-size: var(--type-body); color: var(--label-primary); }
+.gen-gauge .gg-bar { height: 8px; border-radius: var(--radius-full); background: var(--fill-quiet); overflow: hidden; }
+.gen-gauge .gg-bar i { display: block; height: 100%; background: var(--accent); border-radius: inherit; transition: width var(--dur-spring-standard) var(--ease-spring-standard); }
+.gen-gauge .gg-val .gg-u { font-size: var(--type-subhead); font-weight: var(--w-semibold); color: var(--label-secondary); margin-left: 2px; }
+
+/* T11（集中・結果）で主役以外から始まる画面: 上の帯の下から並べる */
+.screen .scroll.pad-top { padding-top: calc(var(--nav-top) + 44px + var(--space-2)); }
+.gen-form .gf-attached { display: inline-flex; align-items: center; gap: var(--space-2); color: var(--label-secondary); font-size: var(--type-subhead); }
+.gen-form .gf-attached svg { width: 16px; height: 16px; }

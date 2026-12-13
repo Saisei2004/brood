@@ -1,275 +1,287 @@
 {
- "about": "ノラリさんぽの種類パック（24 種）。絵は src/render/ext/p01/creatures.js が番号から描く",
- "version": 1,
- "tables": {
-  "species": [
-   {
-    "no": 1,
-    "name": "シズクモ",
-    "biome": "water",
-    "rarity": 1,
-    "evolves_to": 2,
-    "evolve_cost": 25,
-    "text": "水たまりに浮かぶ雲のような子。晴れた日は小さくしぼむ。",
-    "power_max": 600
-   },
-   {
-    "no": 2,
-    "name": "アマグモリ",
-    "biome": "water",
-    "rarity": 2,
-    "evolves_to": null,
-    "evolve_cost": null,
-    "text": "雨の日に大きくなる。眠そうに見えて、雨の音をよく聞いている。",
-    "power_max": 900
-   },
-   {
-    "no": 3,
-    "name": "ヨシカワズ",
-    "biome": "water",
-    "rarity": 1,
-    "evolves_to": 4,
-    "evolve_cost": 25,
-    "text": "葦の根元で鳴く。頭の葉で風向きを読む。",
-    "power_max": 600
-   },
-   {
-    "no": 4,
-    "name": "ヨシノオウ",
-    "biome": "water",
-    "rarity": 3,
-    "evolves_to": null,
-    "evolve_cost": null,
-    "text": "川べりの主。めったに姿を見せない。",
-    "power_max": 1400
-   },
-   {
-    "no": 5,
-    "name": "ミナモドリ",
-    "biome": "water",
-    "rarity": 2,
-    "evolves_to": null,
-    "evolve_cost": null,
-    "text": "水面を滑る小鳥の形。波紋で仲間と話す。",
-    "power_max": 900
-   },
-   {
-    "no": 6,
-    "name": "アワツブ",
-    "biome": "water",
-    "rarity": 1,
-    "evolves_to": null,
-    "evolve_cost": null,
-    "text": "泡でできた子。驚くとすぐ逃げる。",
-    "power_max": 600
-   },
-   {
-    "no": 7,
-    "name": "コケマル",
-    "biome": "green",
-    "rarity": 1,
-    "evolves_to": 8,
-    "evolve_cost": 25,
-    "text": "苔の玉。木陰の湿った所を転がって移る。",
-    "power_max": 600
-   },
-   {
-    "no": 8,
-    "name": "コケヤマ",
-    "biome": "green",
-    "rarity": 2,
-    "evolves_to": null,
-    "evolve_cost": null,
-    "text": "背中に小さな森がある。じっとしている時間が長い。",
-    "power_max": 900
-   },
-   {
-    "no": 9,
-    "name": "ドングリン",
-    "biome": "green",
-    "rarity": 1,
-    "evolves_to": 10,
-    "evolve_cost": 50,
-    "text": "どんぐりの帽子をかぶる。秋は数が増える。",
-    "power_max": 600
-   },
-   {
-    "no": 10,
-    "name": "カシノモリ",
-    "biome": "green",
-    "rarity": 3,
-    "evolves_to": null,
-    "evolve_cost": null,
-    "text": "大きな木の精。公園の古い木のそばに出る。",
-    "power_max": 1400
-   },
-   {
-    "no": 11,
-    "name": "ハッパネ",
-    "biome": "green",
-    "rarity": 1,
-    "evolves_to": null,
-    "evolve_cost": null,
-    "text": "葉っぱの耳で遠くの足音を聞く。",
-    "power_max": 600
-   },
-   {
-    "no": 12,
-    "name": "ツタノコ",
-    "biome": "green",
-    "rarity": 2,
-    "evolves_to": null,
-    "evolve_cost": null,
-    "text": "柵に絡まって眠る。起こすと少し機嫌が悪い。",
-    "power_max": 900
-   },
-   {
-    "no": 13,
-    "name": "カンバンネコ",
-    "biome": "town",
-    "rarity": 1,
-    "evolves_to": 14,
-    "evolve_cost": 25,
-    "text": "看板の裏に住む。首の札は拾い物。",
-    "power_max": 600
-   },
-   {
-    "no": 14,
-    "name": "ネオンネコ",
-    "biome": "town",
-    "rarity": 2,
-    "evolves_to": null,
-    "evolve_cost": null,
-    "text": "夜に光る看板の主。模様が少し光る。",
-    "power_max": 900
-   },
-   {
-    "no": 15,
-    "name": "レンガメ",
-    "biome": "town",
-    "rarity": 1,
-    "evolves_to": null,
-    "evolve_cost": null,
-    "text": "レンガ模様の甲羅。古い塀のそばが好き。",
-    "power_max": 600
-   },
-   {
-    "no": 16,
-    "name": "ポストン",
-    "biome": "town",
-    "rarity": 1,
-    "evolves_to": 17,
-    "evolve_cost": 50,
-    "text": "郵便受けに似た子。紙の音に寄ってくる。",
-    "power_max": 600
-   },
-   {
-    "no": 17,
-    "name": "ポストオー",
-    "biome": "town",
-    "rarity": 3,
-    "evolves_to": null,
-    "evolve_cost": null,
-    "text": "手紙を運ぶ。羽は紙でできているらしい。",
-    "power_max": 1400
-   },
-   {
-    "no": 18,
-    "name": "ハシラドリ",
-    "biome": "town",
-    "rarity": 2,
-    "evolves_to": null,
-    "evolve_cost": null,
-    "text": "電柱にとまる。縞の羽で仲間を見分ける。",
-    "power_max": 900
-   },
-   {
-    "no": 19,
-    "name": "トモシビ",
-    "biome": "night",
-    "rarity": 1,
-    "evolves_to": 20,
-    "evolve_cost": 25,
-    "text": "街灯の下の灯。人の足音で明るくなる。",
-    "power_max": 600
-   },
-   {
-    "no": 20,
-    "name": "トモシビオ",
-    "biome": "night",
-    "rarity": 2,
-    "evolves_to": null,
-    "evolve_cost": null,
-    "text": "灯をたくさん連れて歩く。",
-    "power_max": 900
-   },
-   {
-    "no": 21,
-    "name": "ヨミズク",
-    "biome": "night",
-    "rarity": 2,
-    "evolves_to": null,
-    "evolve_cost": null,
-    "text": "夜だけ鳴く。額に小さな月の模様。",
-    "power_max": 900
-   },
-   {
-    "no": 22,
-    "name": "カゲボウシ",
-    "biome": "night",
-    "rarity": 1,
-    "evolves_to": 23,
-    "evolve_cost": 50,
-    "text": "影の帽子。日が傾くと影から出てくる。",
-    "power_max": 600
-   },
-   {
-    "no": 23,
-    "name": "カゲノキミ",
-    "biome": "night",
-    "rarity": 3,
-    "evolves_to": null,
-    "evolve_cost": null,
-    "text": "影から出てこない。帽子の帯が目印。",
-    "power_max": 1400
-   },
-   {
-    "no": 24,
-    "name": "ホシナガレ",
-    "biome": "night",
-    "rarity": 3,
-    "evolves_to": null,
-    "evolve_cost": null,
-    "text": "晴れた夜にだけ流れる。尾は少しずつ色が変わる。",
-    "power_max": 1400
-   }
-  ],
-  "items": [
-   {
-    "key": "amidama",
-    "name": "あみだま",
-    "count": 30,
-    "pos": 1
-   },
-   {
-    "key": "snack",
-    "name": "おやつ",
-    "count": 6,
-    "pos": 2
-   }
-  ]
- },
- "labels": {
-  "power": "つよさ",
-  "place": "場所",
-  "caught_at": "捕まえた日時",
-  "no": "番号",
-  "biome": "すみか"
- },
- "biomes": {
-  "water": "みず",
-  "green": "みどり",
-  "town": "まち",
-  "night": "よる"
- }
+  "about": "ノラリさんぽの種類パック（24 種）と、入れた時の持ち物（あみだま・おやつ・ほしつぶ）・はじめのまゆ 1 個。絵は src/render/ext/p01/creatures.js が番号から描く",
+  "version": 1,
+  "tables": {
+    "species": [
+      {
+        "no": 1,
+        "name": "シズクモ",
+        "biome": "water",
+        "rarity": 1,
+        "evolves_to": 2,
+        "evolve_cost": 25,
+        "text": "水たまりに浮かぶ雲のような子。晴れた日は小さくしぼむ。",
+        "power_max": 600
+      },
+      {
+        "no": 2,
+        "name": "アマグモリ",
+        "biome": "water",
+        "rarity": 2,
+        "evolves_to": null,
+        "evolve_cost": null,
+        "text": "雨の日に大きくなる。眠そうに見えて、雨の音をよく聞いている。",
+        "power_max": 900
+      },
+      {
+        "no": 3,
+        "name": "ヨシカワズ",
+        "biome": "water",
+        "rarity": 1,
+        "evolves_to": 4,
+        "evolve_cost": 25,
+        "text": "葦の根元で鳴く。頭の葉で風向きを読む。",
+        "power_max": 600
+      },
+      {
+        "no": 4,
+        "name": "ヨシノオウ",
+        "biome": "water",
+        "rarity": 3,
+        "evolves_to": null,
+        "evolve_cost": null,
+        "text": "川べりの主。めったに姿を見せない。",
+        "power_max": 1400
+      },
+      {
+        "no": 5,
+        "name": "ミナモドリ",
+        "biome": "water",
+        "rarity": 2,
+        "evolves_to": null,
+        "evolve_cost": null,
+        "text": "水面を滑る小鳥の形。波紋で仲間と話す。",
+        "power_max": 900
+      },
+      {
+        "no": 6,
+        "name": "アワツブ",
+        "biome": "water",
+        "rarity": 1,
+        "evolves_to": null,
+        "evolve_cost": null,
+        "text": "泡でできた子。驚くとすぐ逃げる。",
+        "power_max": 600
+      },
+      {
+        "no": 7,
+        "name": "コケマル",
+        "biome": "green",
+        "rarity": 1,
+        "evolves_to": 8,
+        "evolve_cost": 25,
+        "text": "苔の玉。木陰の湿った所を転がって移る。",
+        "power_max": 600
+      },
+      {
+        "no": 8,
+        "name": "コケヤマ",
+        "biome": "green",
+        "rarity": 2,
+        "evolves_to": null,
+        "evolve_cost": null,
+        "text": "背中に小さな森がある。じっとしている時間が長い。",
+        "power_max": 900
+      },
+      {
+        "no": 9,
+        "name": "ドングリン",
+        "biome": "green",
+        "rarity": 1,
+        "evolves_to": 10,
+        "evolve_cost": 50,
+        "text": "どんぐりの帽子をかぶる。秋は数が増える。",
+        "power_max": 600
+      },
+      {
+        "no": 10,
+        "name": "カシノモリ",
+        "biome": "green",
+        "rarity": 3,
+        "evolves_to": null,
+        "evolve_cost": null,
+        "text": "大きな木の精。公園の古い木のそばに出る。",
+        "power_max": 1400
+      },
+      {
+        "no": 11,
+        "name": "ハッパネ",
+        "biome": "green",
+        "rarity": 1,
+        "evolves_to": null,
+        "evolve_cost": null,
+        "text": "葉っぱの耳で遠くの足音を聞く。",
+        "power_max": 600
+      },
+      {
+        "no": 12,
+        "name": "ツタノコ",
+        "biome": "green",
+        "rarity": 2,
+        "evolves_to": null,
+        "evolve_cost": null,
+        "text": "柵に絡まって眠る。起こすと少し機嫌が悪い。",
+        "power_max": 900
+      },
+      {
+        "no": 13,
+        "name": "カンバンネコ",
+        "biome": "town",
+        "rarity": 1,
+        "evolves_to": 14,
+        "evolve_cost": 25,
+        "text": "看板の裏に住む。首の札は拾い物。",
+        "power_max": 600
+      },
+      {
+        "no": 14,
+        "name": "ネオンネコ",
+        "biome": "town",
+        "rarity": 2,
+        "evolves_to": null,
+        "evolve_cost": null,
+        "text": "夜に光る看板の主。模様が少し光る。",
+        "power_max": 900
+      },
+      {
+        "no": 15,
+        "name": "レンガメ",
+        "biome": "town",
+        "rarity": 1,
+        "evolves_to": null,
+        "evolve_cost": null,
+        "text": "レンガ模様の甲羅。古い塀のそばが好き。",
+        "power_max": 600
+      },
+      {
+        "no": 16,
+        "name": "ポストン",
+        "biome": "town",
+        "rarity": 1,
+        "evolves_to": 17,
+        "evolve_cost": 50,
+        "text": "郵便受けに似た子。紙の音に寄ってくる。",
+        "power_max": 600
+      },
+      {
+        "no": 17,
+        "name": "ポストオー",
+        "biome": "town",
+        "rarity": 3,
+        "evolves_to": null,
+        "evolve_cost": null,
+        "text": "手紙を運ぶ。羽は紙でできているらしい。",
+        "power_max": 1400
+      },
+      {
+        "no": 18,
+        "name": "ハシラドリ",
+        "biome": "town",
+        "rarity": 2,
+        "evolves_to": null,
+        "evolve_cost": null,
+        "text": "電柱にとまる。縞の羽で仲間を見分ける。",
+        "power_max": 900
+      },
+      {
+        "no": 19,
+        "name": "トモシビ",
+        "biome": "night",
+        "rarity": 1,
+        "evolves_to": 20,
+        "evolve_cost": 25,
+        "text": "街灯の下の灯。人の足音で明るくなる。",
+        "power_max": 600
+      },
+      {
+        "no": 20,
+        "name": "トモシビオ",
+        "biome": "night",
+        "rarity": 2,
+        "evolves_to": null,
+        "evolve_cost": null,
+        "text": "灯をたくさん連れて歩く。",
+        "power_max": 900
+      },
+      {
+        "no": 21,
+        "name": "ヨミズク",
+        "biome": "night",
+        "rarity": 2,
+        "evolves_to": null,
+        "evolve_cost": null,
+        "text": "夜だけ鳴く。額に小さな月の模様。",
+        "power_max": 900
+      },
+      {
+        "no": 22,
+        "name": "カゲボウシ",
+        "biome": "night",
+        "rarity": 1,
+        "evolves_to": 23,
+        "evolve_cost": 50,
+        "text": "影の帽子。日が傾くと影から出てくる。",
+        "power_max": 600
+      },
+      {
+        "no": 23,
+        "name": "カゲノキミ",
+        "biome": "night",
+        "rarity": 3,
+        "evolves_to": null,
+        "evolve_cost": null,
+        "text": "影から出てこない。帽子の帯が目印。",
+        "power_max": 1400
+      },
+      {
+        "no": 24,
+        "name": "ホシナガレ",
+        "biome": "night",
+        "rarity": 3,
+        "evolves_to": null,
+        "evolve_cost": null,
+        "text": "晴れた夜にだけ流れる。尾は少しずつ色が変わる。",
+        "power_max": 1400
+      }
+    ],
+    "items": [
+      {
+        "key": "amidama",
+        "name": "あみだま",
+        "count": 30,
+        "pos": 1
+      },
+      {
+        "key": "snack",
+        "name": "おやつ",
+        "count": 6,
+        "pos": 2
+      },
+      {
+        "key": "stardust",
+        "name": "ほしつぶ",
+        "count": 0,
+        "pos": 3
+      }
+    ],
+    "cocoons": [
+      {
+        "goal_m": 2000,
+        "progress_m": 0
+      }
+    ]
+  },
+  "labels": {
+    "power": "つよさ",
+    "place": "場所",
+    "caught_at": "捕まえた日時",
+    "no": "番号",
+    "biome": "すみか"
+  },
+  "biomes": {
+    "water": "みず",
+    "green": "みどり",
+    "town": "まち",
+    "night": "よる"
+  }
 }

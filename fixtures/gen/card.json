@@ -1,0 +1,157 @@
+{
+ "format": "dodai-gen/1",
+ "id": "7f29bf0b",
+ "at": "2026-12-13T16:52:05.331Z",
+ "request": "もらった名刺をカメラで撮って、名前と会社と電話番号を読み取って残したい",
+ "plan": {
+  "name": "名刺帳",
+  "summary": "名刺を撮って連絡先を読み取り一覧で記録"
+ },
+ "questions": [
+  {
+   "text": "名刺の画像自体も保存しますか？",
+   "choices": [
+    "画像も残す",
+    "文字情報のみ"
+   ]
+  }
+ ],
+ "answers": [
+  "画像も残す"
+ ],
+ "models": {
+  "build": "gemini-3.8-flash",
+  "understand": "gemini-3.8-flash"
+ },
+ "thinking": "low",
+ "prompt": {
+  "hash": "f6f2ba50f4",
+  "bytes": 33024,
+  "file": "out/gen/prompts/f6f2ba50f4.md"
+ },
+ "calls": [
+  {
+   "phase": "understand",
+   "model": "gemini-3.8-flash",
+   "usage": {
+    "prompt": 265,
+    "output": 89,
+    "thinking": 0,
+    "cached": 0
+   },
+   "ms": 2838
+  },
+  {
+   "phase": "build",
+   "model": "gemini-3.8-flash",
+   "usage": {
+    "prompt": 9910,
+    "output": 711,
+    "thinking": 0,
+    "cached": 0
+   },
+   "ms": 5535
+  }
+ ],
+ "tokens": {
+  "prompt": 10175,
+  "output": 800,
+  "thinking": 0
+ },
+ "usd": 0.0106,
+ "jpy": 1.65,
+ "seconds": 8.8,
+ "repairs": 0,
+ "ok": true,
+ "checks": [
+  {
+   "ok": true,
+   "errors": [],
+   "size": {
+    "raw": 2.1,
+    "gz": 1
+   }
+  }
+ ],
+ "size": {
+  "raw": 2.1,
+  "gz": 1
+ },
+ "result": {
+  "ok": true,
+  "app": {
+   "id": "business_cards",
+   "name": "名刺帳",
+   "icon": "person.crop.rectangle",
+   "accent": "blue",
+   "about": "名刺を撮影して名前や会社名を読み取り、一覧で残します"
+  },
+  "reason": null,
+  "detail": null
+ },
+ "yaml": "spec: dodai/1\nmeta:\n  id: business_cards\n  name: 名刺帳\n  version: 1\n  icon: person.crop.rectangle\n  accent: blue\n  description: 名刺を撮影して名前や会社名を読み取り、一覧で残します\n  permissions:\n    - {kind: camera, reason: 名刺を撮影して文字を読み取るために使います}\n  entry: home\n\ndata:\n  tables:\n    cards:\n      name: text\n      company: text?\n      phone: text?\n      photo_uri: text?\n\nnodes:\n  cam:\n    type: input.camera\n    facing: back\n  reader:\n    type: proc.ask_ai\n    engine: on_device_then_cloud\n    prompt: 名刺の画像から名前、会社名、電話番号を読み取ってください\n    input:\n      image: \"${cam.still}\"\n    output:\n      name: str\n      company: str\n      phone: str\n\nrules:\n  - when: reader.result\n    do: \"sheet:confirm_sheet\"\n  - when: data.cards.insert\n    do: back\n\nscreens:\n  home:\n    type: tabs\n    tabs:\n      - {screen: cards_screen, label: 一覧, icon: list.bullet}\n      - {screen: settings, label: 設定, icon: gearshape}\n\n  cards_screen:\n    title: 名刺\n    body:\n      - type: ui.list\n        source: \"cards order by created_at desc\"\n        row:\n          title: \"${name}\"\n          subtitle: \"${company ? company : ''}${company && phone ? '・' : ''}${phone ? phone : ''}\"\n        swipe: [delete]\n        empty: 保存した名刺がここに並びます\n      - type: ui.button\n        label: 撮影\n        icon: camera\n        role: primary\n        tap: \"go:scan_screen\"\n\n  scan_screen:\n    type: camera\n    title: 撮影\n    body:\n      - type: ui.camera_view\n        source: cam\n      - type: ui.text\n        text: 読み取っています\n        when: \"reader.state == 'thinking'\"\n      - type: ui.button\n        label: 読み取り\n        icon: text.viewfinder\n        role: primary\n        tap: \"run:reader\"\n        when: \"reader.state != 'thinking'\"\n\n  confirm_sheet:\n    type: sheet\n    title: 内容の確認\n    body:\n      - type: ui.form\n        bind: cards\n        fields:\n          - {bind: name, label: 名前, default: \"${reader.result.name}\"}\n          - {bind: company, label: 会社名, optional: true, default: \"${reader.result.company}\"}\n          - {bind: phone, label: 電話番号, optional: true, default: \"${reader.result.phone}\"}\n          - {bind: photo_uri, label: 画像, optional: true, default: \"${cam.still}\"}\n        submit: \"write:cards\"\n",
+ "events": [
+  {
+   "t": 0,
+   "type": "stage",
+   "stage": 0,
+   "label": "理解"
+  },
+  {
+   "t": 2838,
+   "type": "plan",
+   "name": "名刺帳",
+   "summary": "名刺を撮って連絡先を読み取り一覧で記録"
+  },
+  {
+   "t": 2838,
+   "type": "questions",
+   "questions": [
+    {
+     "text": "名刺の画像自体も保存しますか？",
+     "choices": [
+      "画像も残す",
+      "文字情報のみ"
+     ]
+    }
+   ]
+  },
+  {
+   "t": 2838,
+   "type": "answers",
+   "answers": [
+    "画像も残す"
+   ]
+  },
+  {
+   "t": 2838,
+   "type": "stage",
+   "stage": 1,
+   "label": "組み立て"
+  },
+  {
+   "t": 8376,
+   "type": "stage",
+   "stage": 2,
+   "label": "検査"
+  },
+  {
+   "t": 8838,
+   "type": "stage",
+   "stage": 3,
+   "label": "配置"
+  },
+  {
+   "t": 8838,
+   "type": "done",
+   "app": {
+    "id": "business_cards",
+    "name": "名刺帳",
+    "icon": "person.crop.rectangle",
+    "accent": "blue",
+    "about": "名刺を撮影して名前や会社名を読み取り、一覧で残します"
+   },
+   "yaml": "spec: dodai/1\nmeta:\n  id: business_cards\n  name: 名刺帳\n  version: 1\n  icon: person.crop.rectangle\n  accent: blue\n  description: 名刺を撮影して名前や会社名を読み取り、一覧で残します\n  permissions:\n    - {kind: camera, reason: 名刺を撮影して文字を読み取るために使います}\n  entry: home\n\ndata:\n  tables:\n    cards:\n      name: text\n      company: text?\n      phone: text?\n      photo_uri: text?\n\nnodes:\n  cam:\n    type: input.camera\n    facing: back\n  reader:\n    type: proc.ask_ai\n    engine: on_device_then_cloud\n    prompt: 名刺の画像から名前、会社名、電話番号を読み取ってください\n    input:\n      image: \"${cam.still}\"\n    output:\n      name: str\n      company: str\n      phone: str\n\nrules:\n  - when: reader.result\n    do: \"sheet:confirm_sheet\"\n  - when: data.cards.insert\n    do: back\n\nscreens:\n  home:\n    type: tabs\n    tabs:\n      - {screen: cards_screen, label: 一覧, icon: list.bullet}\n      - {screen: settings, label: 設定, icon: gearshape}\n\n  cards_screen:\n    title: 名刺\n    body:\n      - type: ui.list\n        source: \"cards order by created_at desc\"\n        row:\n          title: \"${name}\"\n          subtitle: \"${company ? company : ''}${company && phone ? '・' : ''}${phone ? phone : ''}\"\n        swipe: [delete]\n        empty: 保存した名刺がここに並びます\n      - type: ui.button\n        label: 撮影\n        icon: camera\n        role: primary\n        tap: \"go:scan_screen\"\n\n  scan_screen:\n    type: camera\n    title: 撮影\n    body:\n      - type: ui.camera_view\n        source: cam\n      - type: ui.text\n        text: 読み取っています\n        when: \"reader.state == 'thinking'\"\n      - type: ui.button\n        label: 読み取り\n        icon: text.viewfinder\n        role: primary\n        tap: \"run:reader\"\n        when: \"reader.state != 'thinking'\"\n\n  confirm_sheet:\n    type: sheet\n    title: 内容の確認\n    body:\n      - type: ui.form\n        bind: cards\n        fields:\n          - {bind: name, label: 名前, default: \"${reader.result.name}\"}\n          - {bind: company, label: 会社名, optional: true, default: \"${reader.result.company}\"}\n          - {bind: phone, label: 電話番号, optional: true, default: \"${reader.result.phone}\"}\n          - {bind: photo_uri, label: 画像, optional: true, default: \"${cam.still}\"}\n        submit: \"write:cards\"\n"
+  }
+ ]
+}

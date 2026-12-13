@@ -59,6 +59,7 @@ export class Director {
     if (s.speed) st.speed = s.speed;
     if (s.perm) st.setPermMode(s.perm);
     if (s.offline !== undefined) st.setOffline(s.offline);
+    if (s.host) await st.host?.step(s.host);   // 土台: {host: {open: 'inbox'|'reminders'|'settings'|'command', clock: '21:00', advance: ms, notify: {...}, arrive: '自宅'}}
     if (s.shot) await this.shot(s.shot);
   }
 
@@ -192,6 +193,7 @@ export class Director {
       return;
     }
     if (st.recordMode.active) { st.recordMode.hear(text); await this.sleep(300); return; }
+    if (st.host?.listening) { await st.host.hear(text, s); await this.sleep(Math.min(ms, 900)); return; }
     if (st.makeFlow?.listening) { st.makeFlow.hear(text); await this.sleep(Math.min(ms, 1400)); return; }
     st.view?.rt.hear(text);
     await this.sleep(Math.min(ms, 900));

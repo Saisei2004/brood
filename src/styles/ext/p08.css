@@ -210,3 +210,27 @@
 .p08-t-prog-bar i { flex: 1; height: 4px; border-radius: 2px; background: var(--fill-quiet-2); }
 .p08-t-prog-bar i.done { background: var(--accent); }
 .p08-t-prog-bar i.now { background: color-mix(in srgb, var(--accent) 45%, var(--fill-quiet-2)); }
+
+/* 照合待ち・見つからなかった曲（ジャケットの代わりの印） */
+.p08-pend-art { display: inline-flex; align-items: center; justify-content: center; border-radius: var(--radius-s); background: var(--fill-quiet-2); color: var(--label-secondary); flex: none; }
+.p08-pend-art .icon { width: 40%; height: 40%; }
+.p08-pend-art.none { background: var(--fill-quiet); color: var(--label-tertiary); }
+.t10-thumb .p08-pend-art { width: 44px; height: 44px; }
+.p08-h-row.nomatch .title { color: var(--label-secondary); }
+
+/* 選んでまとめて削除: 選んでいる間はタブバーを下げ、下の段に「すべて選択・件数・削除」 */
+.tabs-root.p08-selecting > .tabbar { transform: translateY(160%); transition: transform var(--dur-spring-standard) var(--ease-spring-standard); }
+.p08-history .p08-h-selbar { display: none; }
+.p08-history.selecting .p08-h-selbar { display: flex; }
+.p08-history.selecting { --bottom-h: 96px; }
+.p08-h-selrow { display: flex; align-items: center; gap: var(--space-4); min-height: 50px; }
+.p08-h-selall { background: none; border: 0; padding: 0 var(--space-2); min-height: 44px; font: inherit; font-size: var(--type-body); color: var(--accent); }
+.p08-h-seln { flex: 1; text-align: center; font-size: var(--type-subhead); color: var(--label-secondary); }
+.p08-h-selrow .btn { min-height: 44px; padding: 0 var(--space-5); }
+
+.p08-h-check { flex: none; width: 24px; height: 24px; border-radius: 50%; border: 1.5px solid var(--label-tertiary); display: inline-flex; align-items: center; justify-content: center; }
+.p08-h-check.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.p08-h-check .icon { width: 14px; height: 14px; }
+.p08-h-sel.media { --sep-left: 128px !important; }
+.p08-history .p08-h-selbtn { min-width: 0; }
+.p08-h-row .lead.thumb .p08-pend-art svg, .t10-thumb .p08-pend-art svg { width: 22px; height: 22px; }

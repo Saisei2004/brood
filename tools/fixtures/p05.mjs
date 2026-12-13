@@ -1,5 +1,6 @@
 // ペルソナ 05 写真編集の録画（dodai-rec/1）。流れ 'edit' に編集の操作を時刻つきで並べる。
 //   op: open（写真を開く）・say（声）・strength・accept・reject・undo・redo・auto・adjust・filter・toggle・remove・export
+//       edit_step（index・patch: 途中の手順の値を直す）・curve（points）・text（text・style・font）
 // proc.image_pipeline が Node の試験（run-test.mjs）でこれを順に行う。
 const rec = (name, duration_ms, samples, labels = []) => ({
   format: 'dodai-rec/1', app: 'photo_editor', name, started_at: '2026-12-13T07:40:00+09:00', duration_ms,
@@ -34,5 +35,19 @@ export default function makeP05(out) {
     { t: 1200, op: 'erase' },
     { t: 2200, op: 'straighten' },
     { t: 3200, op: 'export', format: 'jpeg', size: 'full', keepOriginal: true },
+  ]));
+  // 明るさ → フィルム → 3 つ前に戻らず 1 つ目の明るさだけを直す（後のフィルムは残る）
+  out('photo_editor', 'reedit_step', rec('reedit_step', 5000, [
+    { t: 400, op: 'open', photo: 'beach_portrait' },
+    { t: 1000, op: 'adjust', key: 'exposure', value: 20 },
+    { t: 1800, op: 'filter', name: 'film', amount: 0.8 },
+    { t: 2600, op: 'edit_step', index: 0, patch: { value: 40 } },
+  ]));
+  // 文字を入れて、トーンカーブで中間を明るくし、書き出す
+  out('photo_editor', 'text_curve', rec('text_curve', 5000, [
+    { t: 400, op: 'open', photo: 'beach_portrait' },
+    { t: 1000, op: 'text', text: '2026 夏 由比ヶ浜', style: 'outline' },
+    { t: 1800, op: 'curve', points: [[0, 0], [0.25, 0.2], [0.5, 0.58], [0.75, 0.8], [1, 1]] },
+    { t: 3000, op: 'export', format: 'jpeg', size: 's', keepOriginal: true },
   ]));
 }

@@ -162,9 +162,10 @@ export class AppView {
       const bb = content.querySelector(':scope > .bottom-bar');
       if (bb) { footer.push(...bb.children); bb.remove(); content.classList.remove('has-bottom'); }
       const handle = openSheet(this.overlay, {
-        title: content._title || sd.title || TITLES[s.screen] || '',
+        title: content._title || (sd.title ? String(this.rt.resolveSafe(sd.title, s.scope) ?? '') : '') || TITLES[s.screen] || '',
         titleCenter: true, footer, cancel: !!content._cancel,
-        content, detents: ['mid', 'high'], detent: 'mid',
+        // 欄の多い入力（土台の ui.form で 4 欄以上）は高い段で開く（下の欄が隠れないように）
+        content, detents: ['mid', 'high'], detent: content.querySelectorAll('.gen-form > .row').length > 3 ? 'high' : 'mid',
         onClose: () => { if (this.sheet?.handle === handle) { this.sheet = null; if (this.rt.nav.sheet) this.rt.exec('close'); } },
       });
       this.sheet = { key: s.key, handle, el: content };
@@ -201,6 +202,7 @@ export class AppView {
 
   #effect(e) {
     // トースト: e.undo（関数）があれば「取り消す」で実際に戻す。記号は e.icon（無ければ完了の印）
+    if (e.type === 'notify') showToast(this.overlay, { text: `${this.rt.def.meta?.name ?? ''}　${e.text ?? ''}`.trim(), iconName: 'bell' });
     if (e.type === 'toast') showToast(this.overlay, { text: e.text, iconName: e.icon || 'checkmark.circle', action: typeof e.undo === 'function' ? { label: '取り消す', onTap: () => e.undo() } : null });
     if (e.type === 'confirm') openDialog(this.overlay, { title: String(e.arg ?? '実行しますか？'), buttons: [{ label: 'キャンセル', role: 'cancel' }, { label: '実行', role: 'primary' }] });
     if (e.type === 'export') showToast(this.overlay, { text: '書き出しを用意しました', iconName: 'square.and.arrow.up' });

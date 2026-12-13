@@ -3,7 +3,7 @@ import { h, svg, pressable } from '../../../../ui/dom.js';
 import { P05_ICONS } from './icons.js';
 import { createRenderer } from './gl.js';
 import { getPhoto } from '../../../../render/ext/p05.js';
-import { compose } from '../../../ext/p05/recipe.js';
+import { compose, TEXT_FONTS, TEXT_COLORS } from '../../../ext/p05/recipe.js';
 
 /** lucide の記号（kit に無い物） */
 export function pi(name, { size = 22, cls = '' } = {}) {
@@ -39,13 +39,18 @@ export function renderThumb(photoId, stepsOrState, { long = 240, square = false,
   const ar = s.r.outAspect(st);
   s.cv.width = ar >= 1 ? long : Math.round(long * ar); s.cv.height = ar >= 1 ? Math.round(long / ar) : long;
   s.r.draw(st);
+  const W = s.cv.width, H = s.cv.height;
   if (square) {
-    const n = Math.min(s.cv.width, s.cv.height);
+    const n = Math.min(W, H);
     dst.width = n; dst.height = n;
-    dst.getContext('2d').drawImage(s.cv, (s.cv.width - n) / 2, (s.cv.height - n) / 2, n, n, 0, 0, n, n);
+    const g = dst.getContext('2d');
+    g.drawImage(s.cv, (W - n) / 2, (H - n) / 2, n, n, 0, 0, n, n);
+    drawTexts(g, st.texts, -(W - n) / 2, -(H - n) / 2, W, H);
   } else {
-    dst.width = s.cv.width; dst.height = s.cv.height;
-    dst.getContext('2d').drawImage(s.cv, 0, 0);
+    dst.width = W; dst.height = H;
+    const g = dst.getContext('2d');
+    g.drawImage(s.cv, 0, 0);
+    drawTexts(g, st.texts, 0, 0, W, H);
   }
   return dst;
 }
@@ -117,3 +122,36 @@ export function dial({ min = -100, max = 100, step = 1, value = 0, pxPerStep = 3
 
 export const fmtSigned = (v) => (Math.round(v) === 0 ? '0' : `${v > 0 ? '+' : '−'}${Math.abs(Math.round(v))}`);
 export const fmtDeg = (v) => (Math.abs(v) < 0.05 ? '0°' : `${v > 0 ? '+' : '−'}${Math.abs(v).toFixed(1)}°`);
+
+// ---- 文字（手順 text）の見た目。写真の上の DOM と縮小の 2D 描画で同じ値を使う ----
+export const fontOf = (t) => TEXT_FONTS.find((f) => f.key === t.font) || TEXT_FONTS[0];
+export const colorOf = (t) => TEXT_COLORS.find((c) => c.key === t.color) || TEXT_COLORS[0];
+/** 地の色が明るい文字か（縁・影の色を決める） */
+const isLight = (hex) => { const n = parseInt(hex.slice(1), 16); return ((n >> 16) * 0.299 + ((n >> 8) & 255) * 0.587 + (n & 255) * 0.114) > 140; };
+/** 写真の上の文字の要素に効かせる style（px は文字の大きさ） */
+export function textStyle(t, px) {
+  const f = fontOf(t), col = colorOf(t).css, edge = isLight(col) ? 'rgba(0,0,0,0.78)' : 'rgba(255,255,255,0.9)';
+  const st = { fontFamily: f.css, fontWeight: String(f.weight), fontSize: `${px}px`, color: col, textShadow: '', webkitTextStroke: '', background: '', padding: '' };
+  if (t.style === 'outline') { st.webkitTextStroke = `${Math.max(1, px * 0.22)}px ${edge}`; st.paintOrder = 'stroke fill'; }
+  if (t.style === 'shadow') st.textShadow = `0 ${px * 0.05}px ${px * 0.22}px rgba(0,0,0,0.6)`;
+  if (t.style === 'band') { st.background = isLight(col) ? 'rgba(0,0,0,0.5)' : 'rgba(255,255,255,0.78)'; st.padding = `${px * 0.12}px ${px * 0.35}px`; }
+  return st;
+}
+/** 縮小の canvas に文字を描く（x0, y0 は出力の左上のずれ、W, H は出力の大きさ） */
+export function drawTexts(g, texts, x0, y0, W, H) {
+  if (!texts?.length) return;
+  for (const t of texts) {
+    const px = t.size * Math.min(W, H), f = fontOf(t), col = colorOf(t).css, light = isLight(col);
+    const x = x0 + t.x * W, y = y0 + t.y * H;
+    g.save();
+    g.font = `${f.weight} ${px}px ${f.css}`; g.textAlign = 'center'; g.textBaseline = 'middle';
+    if (t.style === 'band') {
+      const w = g.measureText(t.text).width + px * 0.7, hh = px * 1.24;
+      g.fillStyle = light ? 'rgba(0,0,0,0.5)' : 'rgba(255,255,255,0.78)'; g.fillRect(x - w / 2, y - hh / 2, w, hh);
+    }
+    if (t.style === 'shadow') { g.shadowColor = 'rgba(0,0,0,0.6)'; g.shadowBlur = px * 0.22; g.shadowOffsetY = px * 0.05; }
+    if (t.style === 'outline') { g.lineJoin = 'round'; g.lineWidth = Math.max(1, px * 0.24); g.strokeStyle = light ? 'rgba(0,0,0,0.78)' : 'rgba(255,255,255,0.9)'; g.strokeText(t.text, x, y); }
+    g.fillStyle = col; g.fillText(t.text, x, y);
+    g.restore();
+  }
+}

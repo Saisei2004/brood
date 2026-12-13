@@ -168,3 +168,8 @@
 .make-foot { padding: 0 var(--gutter); }
 /* 作成中で AI が答えを待っている */
 .l-name .l-sub.asking { color: var(--accent); font-weight: var(--w-semibold); }
+.l-name .l-sub.failed { color: var(--state-warning); }
+.make-input { display: block; width: 100%; margin-top: var(--space-6); min-height: 64px; border: 0; outline: none; resize: none; border-radius: var(--radius-m); background: var(--fill-quiet); color: var(--label-primary); font: inherit; font-size: var(--type-body); line-height: var(--lh-body); padding: var(--space-3) var(--space-4); }
+.make-input::placeholder { color: var(--label-tertiary); }
+.fail-words { color: var(--label-secondary); margin-top: var(--space-3); }
+.fail-foot { display: flex; flex-direction: column; gap: var(--space-3); }

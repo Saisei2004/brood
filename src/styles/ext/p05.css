@@ -197,3 +197,57 @@
 /* 始まりの画面: 説明文の左の線をサムネイルの左（gutter）に揃える（C13） */
 .p05-home .section-f { padding-left: var(--gutter); padding-right: var(--gutter); }
 .p05-home .section-h { padding-left: var(--gutter); }
+
+/* ---- 途中の手順を直している時の見出し ---- */
+.p05-edit-head { display: flex; align-items: center; gap: var(--space-3); padding: 0 var(--space-3) 0 var(--gutter); min-height: 44px; }
+.p05-edit-t { flex: 1; min-width: 0; font-size: var(--type-subhead); line-height: var(--lh-subhead); color: var(--label-secondary); }
+.p05-edit-t b { color: var(--accent); font-weight: var(--w-semibold); margin-right: var(--space-2); }
+.p05-edit-done { color: var(--accent); background: var(--fill-quiet); }
+.p05-hrow .p05-hmain { text-align: left; display: flex; flex-direction: column; align-self: stretch; justify-content: center; }
+.p05-hrow button.p05-hmain .title { color: var(--label-primary); }
+
+/* ---- 文字 ---- */
+.p05-texts { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.p05-txt { position: absolute; transform: translate(-50%, -50%); white-space: nowrap; line-height: 1.12; border-radius: 3px; user-select: none; -webkit-user-select: none; }
+.p05-texts.live .p05-txt { pointer-events: auto; cursor: move; touch-action: none; }
+.p05-txt.sel { outline: 1.5px dashed rgba(255, 255, 255, 0.95); outline-offset: 6px; box-shadow: 0 0 0 7px rgba(0, 0, 0, 0.001); }
+.p05-text-row { display: flex; align-items: center; gap: var(--space-1); padding: 0 var(--space-3) 0 var(--gutter); }
+.p05-text-row .p05-ask { flex: 1; margin: 0; padding-right: var(--space-5); }
+.p05-text-keys { flex: none; }
+.p05-font { min-height: 36px; font-size: var(--type-subhead); }
+.p05-colors { display: flex; gap: var(--space-2); padding: 0 var(--gutter); }
+.p05-color { width: 44px; height: 44px; display: grid; place-items: center; border-radius: var(--radius-full); }
+.p05-color i { width: 30px; height: 30px; border-radius: var(--radius-full); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.28); }
+.p05-color.on { box-shadow: inset 0 0 0 2px var(--accent); }
+.p05-seg { margin: 0 var(--gutter); }
+
+/* ---- トーンカーブ（写真の上の半透明のグラフ） ---- */
+.p05-curve { position: absolute; inset: 0; display: none; }
+.p05-curve.show { display: block; touch-action: none; cursor: ns-resize; background: rgba(0, 0, 0, 0.16); }
+.p05-curve svg { position: absolute; inset: 0; overflow: visible; }
+.p05-curve .g { stroke: rgba(255, 255, 255, 0.32); stroke-width: 1; }
+.p05-curve .ref { stroke: rgba(255, 255, 255, 0.45); stroke-width: 1; stroke-dasharray: 4 5; }
+.p05-curve .shade { fill: none; stroke: rgba(0, 0, 0, 0.42); stroke-width: 5; }
+.p05-curve .line { fill: none; stroke: #fff; stroke-width: 2.2; }
+.p05-curve .pt { fill: #fff; stroke: var(--accent); stroke-width: 3; }
+.p05-curve-l { position: absolute; left: var(--space-3); right: var(--space-3); bottom: var(--space-2); display: flex; justify-content: space-between; font-size: var(--type-caption); color: #fff; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.7); pointer-events: none; }
+.p05-curve-note { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); padding: 0 var(--space-3) 0 var(--gutter); font-size: var(--type-subhead); color: var(--label-secondary); }
+.p05-curve-note .btn { min-height: 44px; }
+
+/* ---- ヒストグラム（調整の間だけ、写真の左上の暗いガラス） ---- */
+.p05-histo { position: absolute; top: var(--space-3); left: var(--space-3); display: none; flex-direction: column; gap: 2px; padding: var(--space-2); border-radius: var(--radius-s); background: rgba(20, 20, 22, 0.42); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.22); pointer-events: none; }
+.p05-histo.show { display: flex; }
+.p05-histo canvas { width: 112px; height: 36px; display: block; }
+.p05-histo-w { font-size: var(--type-caption); line-height: 14px; color: #fff; font-weight: var(--w-semibold); }
+.p05-histo-w:empty { display: none; }
+.p05-histo.warn .p05-histo-w::before { content: ""; display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--state-warning); margin-right: 5px; vertical-align: 1px; }
+
+/* ---- 編集の記録（始まりの画面の右上から） ---- */
+.p05-journal { display: flex; flex-direction: column; gap: var(--space-4); padding-bottom: var(--space-6); }
+.p05-jsum { display: flex; flex-direction: column; gap: var(--space-1); padding: 0 var(--gutter); }
+.p05-jsum-h { font-size: var(--type-footnote); color: var(--label-secondary); font-weight: var(--w-semibold); }
+.p05-jsum-v { font-size: var(--type-title3, 20px); line-height: 1.3; font-weight: var(--w-semibold); }
+.p05-jsum-s { font-size: var(--type-subhead); color: var(--label-secondary); }
+.p05-jthumb canvas { width: 100%; height: 100%; display: block; }
+.p05-journal .section { margin: 0; }
+.p05-journal .section-h, .p05-journal .section-f { padding-left: var(--gutter); padding-right: var(--gutter); }

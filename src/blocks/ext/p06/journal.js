@@ -200,9 +200,10 @@ function count(hay, needle) { if (!hay || !needle) return 0; let n = 0, i = 0; w
 const clock = () => (globalThis.performance?.now?.() ?? Date.now());
 /** 抜粋: 当たった所の前後を原文から切り出し、強調の範囲を返す（正規化は 1 文字ずつなので位置がずれない） */
 export function snippet(rt, e, terms) {
-  const tr = attachmentsOf(rt, e.id, 'audio').map((a) => (a.transcript || []).map((x) => x.text).join('')).join(' ');
-  const sources = [['body', String(e.body || '').replace(/^#+\s*/gm, '').replace(/\n+/g, ' ')], ['transcript', tr], ['title', e.title || '']];
-  for (const [field, text] of sources) {
+  // 声の文字に当たったら、声の方を先に見せる（押すとその発言の少し前から再生する。personas/06 B5・S5-3）
+  const auds = attachmentsOf(rt, e.id, 'audio');
+  const sources = [...auds.map((a) => ['transcript', (a.transcript || []).map((x) => x.text).join(''), a]), ['body', String(e.body || '').replace(/^#+\s*/gm, '').replace(/\n+/g, ' ')], ['title', e.title || '']];
+  for (const [field, text, au] of sources) {
     if (!text) continue;
     const chars = [...text];
     const nchars = chars.map((c) => norm(c));
@@ -215,7 +216,9 @@ export function snippet(rt, e, terms) {
     marks.sort((a, b) => a[0] - b[0]);
     const first = marks[0]?.[0] ?? 0;
     const from = Math.max(0, first - 14), to = Math.min(chars.length, from + 64);
-    return { field, text: (from > 0 ? '…' : '') + chars.slice(from, to).join('') + (to < chars.length ? '…' : ''), marks: marks.filter((m) => m[0] >= from && m[1] <= to).map(([s, x]) => [s - from + (from > 0 ? 1 : 0), x - from + (from > 0 ? 1 : 0)]) };
+    let at = null;
+    if (au && terms.length) { const seg = (au.transcript || []).find((x) => terms.some((t) => norm(x.text).includes(t))); if (seg) at = { aid: au.id, s: seg.s }; }
+    return { field, at, text: (from > 0 ? '…' : '') + chars.slice(from, to).join('') + (to < chars.length ? '…' : ''), marks: marks.filter((m) => m[0] >= from && m[1] <= to).map(([s, x]) => [s - from + (from > 0 ? 1 : 0), x - from + (from > 0 ? 1 : 0)]) };
   }
   return { field: 'body', text: entryExcerpt(e).slice(0, 64), marks: [] };
 }
@@ -241,8 +244,14 @@ export function aiQuestion(body, hour, seq = 0) {
   return cands[seq % cands.length];
 }
 /** 見出し案（25 字以内。本文にない事実を足さない＝最初の文を縮めるだけ） */
-export function aiTitle(body) {
-  const s = String(body || '').replace(/^#+.*$/gm, '').split(/[。\n]/).map((x) => x.trim()).find((x) => x.length >= 4) || '';
+export function aiTitle(body, words = []) {
+  // 本文の文から 1 つ選んで縮める（本文にない言葉は足さない）。出来事の文（〜た）で、場所やタグの言葉を含む物を選び、
+  // 書き出しの「今日は」などは落とす。本文の最初の文そのままだと、読む画面で題名と本文の頭が重なるので、2 文以上あれば避ける
+  const sents = String(body || '').replace(/^#+.*$/gm, '').split(/[。\n]/).map((x) => x.trim()).filter((x) => x.length >= 4);
+  if (!sents.length) return '';
+  const score = (x, i) => (/(た|だ)$/.test(x) ? 2 : 0) + words.filter((w) => w && x.includes(w)).length * 2 + (i === 0 && sents.length > 1 ? -3 : 0) - Math.abs(x.length - 18) / 12;
+  let s = sents.map((x, i) => [x, score(x, i)]).sort((a, b) => b[1] - a[1])[0][0];
+  s = s.replace(/^(今日は|今日、|今朝は?|今夜は?|夕方、?|昼に?、?|夜に?、?)/, '').replace(/^[、\s]+/, '');
   return s.length > 25 ? s.slice(0, 24) + '…' : s;
 }
 /** 1 件の要約（事実だけ 2 文。推測しない＝本文の文を選ぶ） */
@@ -274,3 +283,71 @@ export function aiWeekly(rt, now, wrong = {}) {
 
 // ---------- 声で書く: 決まった言い直し（句読点を足す） ----------
 export function punctuate(text) { const t = String(text || '').trim(); return !t ? '' : /[。？！?!]$/.test(t) ? t : t + '。'; }
+
+// ---------- タグの候補・記録の数字・書き出し（coverage で足した物） ----------
+/**
+ * タグの候補（personas/06 A13）。今までに付けたタグの中からだけ選ぶ（新しいタグは作らない）。0〜3 個。
+ * 本文にタグの言葉そのものがあるか、そのタグの記録に 2 回以上出てきて、ほかの記録より多い言葉が本文にあれば候補にする。
+ */
+export function tagCandidates(rt, e) {
+  const body = norm(e?.body || '');
+  if ([...body].length < 12) return [];
+  const have = new Set([...(e.tags || []), ...extractTags(e.body)]);
+  const rows = rt.db.all(`SELECT id, body, tags FROM "${T}" WHERE deleted_at IS NULL AND status = 'saved' AND id != ?`, [e.id], T);
+  const all = new Map();
+  for (const r of rows) for (const t of r.tags || []) all.set(t, (all.get(t) || 0) + 1);
+  const words = [...new Set([...String(e.body || '').matchAll(/[一-龠々ァ-ヶー]{2,}/g)].map((m) => norm(m[0])))];
+  const out = [];
+  for (const [t, n] of [...all].sort((a, b) => b[1] - a[1])) {
+    if (have.has(t)) continue;
+    let score = [...t].length >= 2 && body.includes(norm(t)) ? 3 : 0;
+    if (!score) {
+      for (const w of words) {
+        let inT = 0, outT = 0;
+        for (const r of rows) if (norm(r.body).includes(w)) { if ((r.tags || []).includes(t)) inT++; else outT++; }
+        if (inT >= 2 && inT > outT) { score = 1 + inT / n; break; }
+      }
+    }
+    if (score) out.push({ tag: t, score });
+  }
+  return out.sort((a, b) => b.score - a.score).slice(0, 3).map((x) => x.tag);
+}
+
+/** 記録の数字（personas/06 C7・S6-9）。year があればその年だけ。気分は数えない（点数にしない） */
+export function stats(rt, { year = null } = {}) {
+  let rows = rt.db.all(`SELECT * FROM "${T}" WHERE deleted_at IS NULL AND status = 'saved' ORDER BY local_date`, [], T);
+  if (year) rows = rows.filter((r) => String(r.local_date).startsWith(`${year}-`));
+  const days = [...new Set(rows.map((r) => r.local_date))].sort();
+  let best = 0, run = 0, prev = null;
+  for (const d of days) { run = prev && keyToMs(d) - keyToMs(prev) <= 86400000 * 1.5 ? run + 1 : 1; best = Math.max(best, run); prev = d; }
+  const count = (list) => { const m = new Map(); for (const k of list) if (k) m.set(k, (m.get(k) || 0) + 1); return [...m].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([name, n]) => ({ name, n })); };
+  const chars = rows.reduce((n, r) => n + [...String(r.body || '').replace(/^#+.*$/gm, '').replace(/\s/g, '')].length, 0);
+  const ids = rows.map((r) => r.id);
+  const att = ids.length ? rt.db.all(`SELECT kind, COUNT(*) AS n FROM "${A}" WHERE entry_id IN (${ids.map(() => '?').join(',')}) GROUP BY kind`, ids) : [];
+  return {
+    entries: rows.length, days: days.length, best, chars,
+    photos: att.find((a) => a.kind === 'photo')?.n || 0, audio: att.find((a) => a.kind === 'audio')?.n || 0,
+    places: count(rows.map((r) => r.place?.name)), tags: count(rows.flatMap((r) => r.tags || [])),
+    samples: rows.filter((r) => r.sample).length, first: days[0] || null,
+  };
+}
+
+/** 書き出しの中身（personas/06 C9）。period: month | year | all */
+export function exportPlan(rt, { period = 'year', format = 'pdf', files = true } = {}) {
+  const now = rt.now(), d = new Date(now);
+  const from = period === 'month' ? `${dayKey(now).slice(0, 8)}01` : period === 'year' ? `${d.getFullYear()}-01-01` : '0000-01-01';
+  const rows = rt.db.all(`SELECT * FROM "${T}" WHERE deleted_at IS NULL AND status = 'saved' AND local_date >= ? ORDER BY occurred_at`, [from], T);
+  const ids = rows.map((r) => r.id);
+  const att = ids.length ? rt.db.all(`SELECT * FROM "${A}" WHERE entry_id IN (${ids.map(() => '?').join(',')})`, ids, A) : [];
+  const photos = att.filter((a) => a.kind === 'photo').length, audio = att.filter((a) => a.kind === 'audio');
+  const chars = rows.reduce((n, r) => n + String(r.body || '').length, 0);
+  // 大きさの見積もり（写真は長辺 2,048px の HEIC で約 600KB、PDF の中は約 180KB。声は 32kbps）
+  const media = files ? photos * 600e3 + audio.reduce((n, a) => n + (a.duration_ms || 0) * 4, 0) : 0;
+  const bytes = Math.round(format === 'pdf' ? 40e3 + chars * 6 + (files ? photos * 180e3 : 0) : chars * 3 + 2e3 + media);
+  const label = period === 'month' ? `${d.getFullYear()}年${d.getMonth() + 1}月` : period === 'year' ? `${d.getFullYear()}年` : 'すべて';
+  const ext = format === 'pdf' ? 'pdf' : format === 'markdown' && !files ? 'md' : 'zip';
+  return { rows, photos, audio: audio.length, bytes, name: `ひび帳_${label}.${ext}`, label };
+}
+export function fmtBytes(n) { return n >= 1e6 ? `${(n / 1e6).toFixed(n >= 1e7 ? 0 : 1)}MB` : `${Math.max(1, Math.round(n / 1e3))}KB`; }
+/** 模擬の街の店・施設の呼び名（「喫茶 こもれび」→「こもれび」）。見出し案の文を選ぶ手がかり */
+export function placeWords() { return [...new Set(getCity().places.map((p) => String(p.name).split(/\s+/).pop()).filter((x) => [...x].length >= 2))]; }

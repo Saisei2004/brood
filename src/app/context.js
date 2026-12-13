@@ -14,7 +14,7 @@ export function makeCtx(view, { scope = {}, screen, tpl, variant = null, onMedia
     live(fn) { live.push(fn); },
     onData(fn) { data.push(fn); },
     label(col) { return labelOf(rt, col); },
-    unit(col) { for (const p of Object.values(rt.packs)) if (p?.units?.[col]) return p.units[col]; return ''; },
+    unit(col) { for (const p of Object.values(rt.packs)) if (p?.units?.[col]) return p.units[col]; return fieldLabels(rt)[col]?.[1] || ''; },
     child(extraScope) { const k = makeCtx(view, { scope: { ...scope, ...extraScope }, screen, tpl, variant, onMedia, live, data }); if (c.footer) k.footer = c.footer; return k; },
   };
   return c;
@@ -22,7 +22,27 @@ export function makeCtx(view, { scope = {}, screen, tpl, variant = null, onMedia
 
 export function labelOf(rt, col) {
   for (const p of Object.values(rt.packs)) if (p?.labels?.[col]) return p.labels[col];
-  return COMMON[col] || col;
+  return fieldLabels(rt)[col]?.[0] || COMMON[col] || col;
+}
+
+/** 「身長（cm）」→ ['身長', 'cm']。（）が無ければ単位は '' */
+export function splitUnit(label) {
+  const m = /^(.*?)[（(]([^（）()]{1,8})[）)]\s*$/.exec(String(label ?? ''));
+  return m ? [m[1].trim(), m[2].trim()] : [String(label ?? ''), ''];
+}
+
+/** 定義の中の欄の名前（recipe.crud_list の fields・ui.form の fields）から、列の名前と単位の表を作る（定義ごとに 1 回） */
+const LABEL_CACHE = new WeakMap();
+export function fieldLabels(rt) {
+  const def = rt.def;
+  if (LABEL_CACHE.has(def)) return LABEL_CACHE.get(def);
+  const out = {};
+  const add = (f) => { if (f && typeof f === 'object' && f.bind && f.label && !out[f.bind]) out[f.bind] = splitUnit(f.label); };
+  for (const n of Object.values(def.nodes || {})) for (const f of Array.isArray(n.fields) ? n.fields : []) add(f);
+  const walk = (body) => { for (const it of body || []) { if (Array.isArray(it.fields)) it.fields.forEach(add); } };
+  for (const s of Object.values(def.screens || {})) walk(s.body);
+  LABEL_CACHE.set(def, out);
+  return out;
 }
 const COMMON = { name: '名前', title: '題名', body: '本文', created_at: '作成', updated_at: '更新', started_at: '開始', ended_at: '終了', last_used_at: '前回', sets: 'セット', reps: '回数', rest_s: '休憩（秒）', hold_s: '保持（秒）', pos: '順番', kind: '種類', status: '状態', mood: '気分', tags: 'タグ', kcal: 'kcal' };
 

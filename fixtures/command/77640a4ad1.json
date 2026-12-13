@@ -1,0 +1,51 @@
+{
+  "format": "dodai-command/1",
+  "text": "全部のアプリをダークにして。おとしるべとなにこれと写真なおしのアクセントを揃えて",
+  "recorded_at": "2026-12-13T17:09:12.035Z",
+  "ops": [
+    {
+      "op": "appearance",
+      "apps": [
+        "location_game",
+        "journal",
+        "activity",
+        "visual_lens",
+        "sound_id",
+        "pose_fitness",
+        "maps",
+        "home_control",
+        "meal_log",
+        "photo_editor"
+      ],
+      "words": "全部のアプリをダークにして",
+      "note": "",
+      "theme": "dark"
+    },
+    {
+      "op": "accent",
+      "apps": [
+        "sound_id",
+        "visual_lens",
+        "photo_editor"
+      ],
+      "words": "おとしるべとなにこれと写真なおしのアクセントを揃えて",
+      "note": "",
+      "accent": "pink"
+    }
+  ],
+  "unknown": [],
+  "model": "gemini-3.8-flash",
+  "ms": 3243,
+  "usage": {
+    "promptTokenCount": 851,
+    "candidatesTokenCount": 213,
+    "totalTokenCount": 1064,
+    "promptTokensDetails": [
+      {
+        "modality": "TEXT",
+        "tokenCount": 851
+      }
+    ],
+    "serviceTier": "standard"
+  }
+}

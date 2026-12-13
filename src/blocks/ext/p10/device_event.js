@@ -2,12 +2,15 @@
 // 模擬: 温湿度計の値を部屋の模型（外気とエアコンに引かれる）で動かし、devices.state に書く。
 //   録画の climate（{t, dev, temp, hum}）があれば、その機器はその値に従う（試験・実機の記録の再生）。
 //   同じ値の連続は dedupe の間は書かない。グラフ用に 30 分刻みの 24 時間（series）を持つ。
-// 出口: series {slug: [{t, temp, hum}]}・latest {slug: {temp, hum, at}}・events（受けた件数）
+//   温湿度計が値を送ってくるのは 1 分ごと（クラウドの webhook の間隔の模擬）。部屋の模型は 10 秒ごとに進めるが、
+//   devices.state に書くのは届いた時だけ。seen（最後に届いた壁の時刻）で画面が「3分前」を出す。
+// 出口: series {slug: [{t, temp, hum}]}・latest {slug: {temp, hum, at}}・seen {slug: 壁の時刻}・events（受けた件数）
 import { registerBlock } from '../../../core/registry.js';
 import { roomDrift, syntheticDay } from './model.js';
 
 const TICK = 10000;          // 10 秒ごとに部屋を進める
 const SERIES_STEP = 30 * 60000;
+const REPORT = 60000;        // 値が届く間隔
 
 registerBlock('input.device_event', {
   primary: 'latest',
@@ -16,8 +19,14 @@ registerBlock('input.device_event', {
     const db = () => api.db;
     const table = String(api.raw('devices') || 'devices').split(/\s/)[0];
     const sensors = () => db().all(`SELECT * FROM "${table}" WHERE kind = 'sensor' ORDER BY pos`, [], table);
-    out.series = {}; out.latest = {}; out.events = 0;
-    for (const s of sensors()) { out.series[s.slug] = syntheticDay(s.slug, api.wall(), s.state); out.latest[s.slug] = { ...s.state, at: api.wall() }; }
+    out.series = {}; out.latest = {}; out.seen = {}; out.events = 0;
+    const model = {};          // 部屋の模型の今の値（まだ届いていない値）
+    sensors().forEach((s, i) => {
+      out.series[s.slug] = syntheticDay(s.slug, api.wall(), s.state);
+      out.seen[s.slug] = api.wall() - (i + 1) * 50000;      // 開いた時点で 1〜2 分前に届いた値
+      out.latest[s.slug] = { ...s.state, at: out.seen[s.slug] };
+      model[s.slug] = { ...s.state };
+    });
     let last = 0, idx = 0;
     const replayed = new Set();
 
@@ -25,6 +34,7 @@ registerBlock('input.device_event', {
       const st = s.state || {};
       const t = Math.round(temp * 100) / 100, hm = hum == null ? st.hum : Math.round(hum * 10) / 10;
       out.latest[s.slug] = { temp: t, hum: hm, at: api.wall() };
+      out.seen[s.slug] = api.wall();
       if (Math.abs((st.temp ?? 0) - t) >= 0.05 || Math.abs((st.hum ?? 0) - (hm ?? 0)) >= 0.5) {
         db().update(table, s.id, { state: { ...st, temp: t, hum: hm } });
         out.events++;
@@ -55,11 +65,10 @@ registerBlock('input.device_event', {
       for (const s of all.filter((d) => d.kind === 'sensor' && !replayed.has(d.slug))) {
         const ac = all.find((d) => d.kind === 'aircon' && d.room === s.room)?.state;
         const heater = all.find((d) => d.kind === 'heater' && d.room === s.room)?.state;
-        const st = s.state || {};
-        let temp = st.temp ?? 20;
-        temp += roomDrift(temp, { aircon: ac }) * dtMin + (heater?.power ? 0.05 * dtMin : 0);
-        const hum = (st.hum ?? 50) + ((ac?.power && ac.mode === 'heat' ? 40 : 50) - (st.hum ?? 50)) * 0.01 * dtMin;
-        write(s, temp, hum);
+        const st = (model[s.slug] ||= { ...(s.state || {}) });
+        st.temp = (st.temp ?? 20) + roomDrift(st.temp ?? 20, { aircon: ac }) * dtMin + (heater?.power ? 0.05 * dtMin : 0);
+        st.hum = (st.hum ?? 50) + ((ac?.power && ac.mode === 'heat' ? 40 : 50) - (st.hum ?? 50)) * 0.01 * dtMin;
+        if (api.wall() - (out.seen[s.slug] ?? 0) >= REPORT) write(s, st.temp, st.hum);
       }
     }
     return { update };

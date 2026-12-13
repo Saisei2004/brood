@@ -1,5 +1,5 @@
 // p10 家電操作: output.device_control が作る画面の中身。
-//   ui.p10_autos  自動実行の一覧（オン/オフ）と、最近動いた記録。＋で作る（時刻・帰宅・室温）
+//   ui.p10_autos  自動実行の一覧（オン/オフ）と、最近動いた記録。＋で作る・行を押して直す・削除（時刻・帰宅・温度・湿度）
 //   ui.p10_log    操作の履歴。「なぜ動いたか」（きっかけ → 自動実行・場面 → 命令）を開いて見られる。失敗だけに絞れる
 //   ui.p10_scan   リモコンを撮る（T03）→ 周りをぼかす → 送る → ボタンを読む → 命令と照合 → 下書き → 保存
 import { registerBlock } from '../../../../core/registry.js';
@@ -31,8 +31,11 @@ registerBlock('ui.p10_autos', {
       const rows = autos.map((a) => {
         const sw = toggle({ checked: !!a.enabled, label: `${a.name}を${a.enabled ? '止める' : '使う'}`, onChange: () => c.exec(`call:${nid}.auto_toggle`, { row: a }) });
         const sub = h('span', {}, h('span', { class: 'p10-when' }, triggerText(a.trigger, (s) => devName(rt, s))), h('br'), actionText(rt, a.action));
-        const r = listRow({ title: a.name, subtitle: sub, lead: { icon: TRIG_ICON[a.trigger?.kind] || 'clock' }, trailing: sw, chevron: false, a11y: `${a.name}。${triggerText(a.trigger, (s) => devName(rt, s))}、${actionText(rt, a.action)}。${a.enabled ? 'オン' : 'オフ'}` });
+        const r = listRow({ title: a.name, subtitle: sub, lead: { icon: a.trigger?.metric === 'hum' ? 'droplets' : TRIG_ICON[a.trigger?.kind] || 'clock' }, trailing: sw, chevron: false, a11y: `${a.name}。${triggerText(a.trigger, (s) => devName(rt, s))}、${actionText(rt, a.action)}。${a.enabled ? 'オン' : 'オフ'}。押して編集` });
         if (!a.enabled) r.classList.add('p10-off');
+        // 行を押すと編集（スイッチの所は切り替えだけ）
+        r.dataset.auto = String(a.pos);
+        pressable(r, (e) => { if (e?.target?.closest?.('.toggle, [role=switch], input')) return; openNew(c, nid, a); });
         return r;
       });
       const add = listRow({ title: '自動実行を追加', lead: { icon: 'plus' }, action: true, onTap: () => openNew(c, nid) });
@@ -50,33 +53,42 @@ registerBlock('ui.p10_autos', {
   },
 });
 
-/** 作るシート: きっかけ（時刻・帰宅・室温）→ すること → 名前 → 保存 */
-function openNew(c, nid) {
+/** 作る・直すシート: きっかけ（時刻・帰宅・温湿度）→ すること → 名前 → 保存。直す時は一番下に削除 */
+function openNew(c, nid, edit = null) {
   const rt = c.rt;
   const sensors = rt.db.all('SELECT * FROM "devices" WHERE kind = \'sensor\' ORDER BY pos', [], 'devices');
   const scenes = rt.db.all('SELECT * FROM "scenes" ORDER BY pos', [], 'scenes');
-  const st = { kind: 'time', at: '07:00', days: ['mon', 'tue', 'wed', 'thu', 'fri'], dev: sensors[1]?.slug || sensors[0]?.slug, dir: 'below', th: 18, mins: 10, act: null, name: '' };
+  const st = { kind: 'time', at: '07:00', days: ['mon', 'tue', 'wed', 'thu', 'fri'], dev: sensors[1]?.slug || sensors[0]?.slug, metric: 'temp', dir: 'below', th: 18, mins: 10, act: null, name: '' };
   const ACTS = [
     ...scenes.map((s) => ({ label: `「${s.name}」を実行`, action: { scene: s.slug } })),
     { label: '寝室のエアコンを暖房20℃', action: { dev: 'bed_aircon', set: { power: true, mode: 'heat', set: 20 } } },
     { label: 'リビングのエアコンを冷房26℃', action: { dev: 'liv_aircon', set: { power: true, mode: 'cool', set: 26 } } },
+    { label: 'リビングのエアコンを除湿24℃', action: { dev: 'liv_aircon', set: { power: true, mode: 'dry', set: 24 } } },
     { label: 'リビングのカーテンを開ける', action: { dev: 'liv_curtain', set: { pos: 100 } } },
   ];
+  if (edit) {
+    const tr = edit.trigger || {};
+    Object.assign(st, { kind: tr.kind === 'leave' ? 'arrive' : tr.kind || 'time', name: edit.name });
+    if (tr.kind === 'time') Object.assign(st, { at: tr.at, days: tr.days?.length ? tr.days : ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] });
+    if (tr.kind === 'temp') Object.assign(st, { dev: tr.dev, metric: tr.metric || 'temp', dir: tr.below != null ? 'below' : 'above', th: tr.below ?? tr.above, mins: tr.for_min });
+    const key = JSON.stringify(edit.action);
+    st.act = ACTS.find((x) => JSON.stringify(x.action) === key) || null;
+    if (!st.act && edit.action) { st.act = { label: actionText(rt, edit.action).replace(/を実行$/, 'を実行'), action: edit.action }; ACTS.unshift(st.act); }
+  }
   const body = h('div', { class: 'p10-new' });
   const trigBox = h('div');
   const preview = h('p', { class: 'p10-preview', role: 'status' });
   const save = button({ label: '保存', variant: 'primary', block: true, onTap: () => {
     if (!st.act) return;
-    const trigger = st.kind === 'time' ? { kind: 'time', at: st.at, days: st.days } : st.kind === 'arrive' ? { kind: 'arrive' } : { kind: 'temp', dev: st.dev, [st.dir]: st.th, for_min: st.mins };
     const name = st.name || autoName();
-    c.exec(`call:${nid}.auto_save`, { draft: { name, trigger, action: st.act.action } });
+    c.exec(`call:${nid}.auto_save`, { draft: { id: edit?.id, name, trigger: trig(), action: st.act.action } });
     sheet.close();
-    showToast(c.view.overlay, { text: `「${name}」を作りました`, iconName: 'checkmark.circle' });
+    showToast(c.view.overlay, { text: edit ? `「${name}」を保存しました` : `「${name}」を作りました`, iconName: 'checkmark.circle' });
   } });
-  const autoName = () => (st.kind === 'time' ? `${st.at}に${st.act?.label.replace(/を実行$/, '') ?? ''}` : st.kind === 'arrive' ? '帰ってきたら' : `${sensors.find((s) => s.slug === st.dev)?.room ?? ''}が${st.dir === 'below' ? '冷えたら' : '暑くなったら'}`).slice(0, 16);
+  const trig = () => (st.kind === 'time' ? { kind: 'time', at: st.at, days: st.days } : st.kind === 'arrive' ? { kind: 'arrive' } : { kind: 'temp', dev: st.dev, ...(st.metric === 'hum' ? { metric: 'hum' } : {}), [st.dir]: st.th, for_min: st.mins });
+  const autoName = () => (st.kind === 'time' ? `${st.at}に${st.act?.label.replace(/を実行$/, '') ?? ''}` : st.kind === 'arrive' ? '帰ってきたら' : `${sensors.find((s) => s.slug === st.dev)?.room ?? ''}が${st.metric === 'hum' ? (st.dir === 'below' ? '乾いたら' : '湿ったら') : st.dir === 'below' ? '冷えたら' : '暑くなったら'}`).slice(0, 16);
   const refresh = () => {
-    const trigger = st.kind === 'time' ? { kind: 'time', at: st.at, days: st.days } : st.kind === 'arrive' ? { kind: 'arrive' } : { kind: 'temp', dev: st.dev, [st.dir]: st.th, for_min: st.mins };
-    preview.textContent = st.act ? `${triggerText(trigger, (s) => devName(rt, s))}、${st.act.label}。` : 'すること を選ぶと保存できます';
+    preview.textContent = st.act ? `${triggerText(trig(), (s) => devName(rt, s))}、${st.act.label}。` : '「すること」を選ぶと保存できます';
     save.toggleAttribute('aria-disabled', !st.act);
     save.classList.toggle('disabled', !st.act);
   };
@@ -92,29 +104,33 @@ function openNew(c, nid) {
     } else {
       const sensorSeg = segment(sensors.map((s) => s.room), { value: sensors.find((s) => s.slug === st.dev)?.room, onChange: (_, i) => { st.dev = sensors[i].slug; refresh(); } });
       const dir = segment(['下回る', '上回る'], { value: st.dir === 'below' ? '下回る' : '上回る', onChange: (_, i) => { st.dir = i ? 'above' : 'below'; refresh(); } });
-      const thV = h('span', { class: 'num p10-stepv' }, `${st.th}℃`), mV = h('span', { class: 'num p10-stepv' }, `${st.mins}分`);
-      const th = stepper({ value: st.th, min: 10, max: 32, onChange: (x) => { st.th = x; thV.textContent = `${x}℃`; refresh(); } });
+      const hum = st.metric === 'hum', u = hum ? '%' : '℃';
+      const metric = segment(['温度', '湿度'], { value: hum ? '湿度' : '温度', a11y: '見る値', onChange: (v) => { st.metric = v === '湿度' ? 'hum' : 'temp'; st.th = st.metric === 'hum' ? 65 : 18; st.dir = st.metric === 'hum' ? 'above' : 'below'; drawTrig(); } });
+      const thV = h('span', { class: 'num p10-stepv' }, `${st.th}${u}`), mV = h('span', { class: 'num p10-stepv' }, `${st.mins}分`);
+      const th = stepper({ value: st.th, min: hum ? 30 : 10, max: hum ? 90 : 32, step: hum ? 5 : 1, onChange: (x) => { st.th = x; thV.textContent = `${x}${u}`; refresh(); } });
       const mins = stepper({ value: st.mins, min: 1, max: 60, step: 5, onChange: (x) => { st.mins = x; mV.textContent = `${x}分`; refresh(); } });
-      trigBox.replaceChildren(field('温湿度計', sensorSeg), field('条件', dir),
-        h('div', { class: 'inset', role: 'list' }, h('div', { class: 'row' }, h('span', { class: 'main' }, h('span', { class: 'title' }, '温度')), thV, th), h('div', { class: 'row' }, h('span', { class: 'main' }, h('span', { class: 'title' }, '続いた時間')), mV, mins)),
-        h('p', { class: 'p10-note' }, icon('info.circle'), '一度動いたら、温度が戻るまで繰り返しません'));
+      trigBox.replaceChildren(field('温湿度計', sensorSeg), field('見る値', metric), field('条件', dir),
+        h('div', { class: 'inset', role: 'list' }, h('div', { class: 'row' }, h('span', { class: 'main' }, h('span', { class: 'title' }, hum ? '湿度' : '温度')), thV, th), h('div', { class: 'row' }, h('span', { class: 'main' }, h('span', { class: 'title' }, '続いた時間')), mV, mins)),
+        h('p', { class: 'p10-note' }, icon('info.circle'), `一度動いたら、${hum ? '湿度' : '温度'}が戻るまで繰り返しません`));
     }
     refresh();
   };
-  const kinds = [['time', '時刻'], ['arrive', '帰宅'], ['temp', '室温']];
-  const kindSeg = segment(kinds.map((k) => k[1]), { value: '時刻', a11y: 'きっかけ', onChange: (_, i) => { st.kind = kinds[i][0]; drawTrig(); } });
-  const actChips = chips(ACTS.map((a) => a.label), { onChange: (sel) => { st.act = ACTS.find((a) => a.label === sel[0]) || null; refresh(); } });
+  const kinds = [['time', '時刻'], ['arrive', '帰宅'], ['temp', '温湿度']];
+  const kindSeg = segment(kinds.map((k) => k[1]), { value: kinds.find((k) => k[0] === st.kind)?.[1] || '時刻', a11y: 'きっかけ', onChange: (_, i) => { st.kind = kinds[i][0]; drawTrig(); } });
+  const actChips = chips(ACTS.map((a) => a.label), { selected: st.act ? [st.act.label] : [], onChange: (sel) => { st.act = ACTS.find((a) => a.label === sel[0]) || null; refresh(); } });
   actChips.classList.add('p10-actchips');
-  const nameField = textField({ label: '名前', placeholder: '空なら自動で付けます', onChange: (v) => { st.name = v.trim(); } });
+  const nameField = textField({ label: '名前', value: st.name, placeholder: '空なら自動で付けます', onChange: (v) => { st.name = v.trim(); } });
   body.append(field('きっかけ', kindSeg), trigBox, field('すること', actChips), nameField);
+  // 直す時だけ、一番下に削除（削除の後のトーストで取り消せる）
+  if (edit) body.append(h('div', { class: 'p10-field' }, h('div', { class: 'inset p10-delete', role: 'list' }, listRow({ title: '自動実行を削除', destructive: true, action: true, onTap: () => { sheet.close(); c.exec('delete:automations', { row: edit }); } }))));
   drawTrig();
   // 保存は下端に固定し、そのすぐ上に「何が起きるか」の 1 文を置く。閉じる手段は左上の「キャンセル」1 つ
-  const sheet = openSheet(c.view.overlay, { title: '自動実行を追加', titleCenter: true, content: body, detents: ['high'], detent: 'high', footer: [preview, save], cancel: true });
+  const sheet = openSheet(c.view.overlay, { title: edit ? '自動実行を編集' : '自動実行を追加', titleCenter: true, content: body, detents: ['high'], detent: 'high', footer: [preview, save], cancel: true });
 }
 function field(label, el) { return h('div', { class: 'p10-field' }, label ? h('div', { class: 'p10-label' }, label) : null, el); }
 
 // ---------- 履歴 ----------
-const SRC = { tap: '家の画面から', detail: '機器の画面から', scene: '場面', auto: '自動実行', undo: '取り消し', retry: '送り直し' };
+const SRC = { tap: '家の画面から', detail: '機器の画面から', scene: '場面', auto: '自動実行', undo: '取り消し', retry: '送り直し', voice: '声で' };
 registerBlock('ui.p10_log', {
   render(item, c) {
     const rt = c.rt;
@@ -135,9 +151,9 @@ registerBlock('ui.p10_log', {
     }
     function logRow(r) {
       const failed = r.status === 'failed', skipped = r.status === 'skipped';
-      const why = r.auto ? `自動実行「${r.auto}」` : r.scene ? `場面「${r.scene}」` : SRC[r.source];
+      const why = r.auto ? `自動実行「${r.auto}」` : r.source === 'voice' ? `声で${r.why ?? ''}` : r.scene ? `場面「${r.scene}」` : SRC[r.source];
       const st = failed ? h('span', { class: 'p10-st failed' }, '失敗') : skipped ? h('span', { class: 'p10-st skipped' }, '応答なし') : r.status === 'sending' ? h('span', { class: 'p10-st' }, '送信中') : h('span', { class: 'p10-ms num' }, r.ms ? `${(r.ms / 1000).toFixed(1)}秒` : '');
-      const el = h('div', { class: `row p10-lrow ${open.has(r.id) ? 'open' : ''}`, role: 'listitem', tabindex: 0, 'aria-expanded': String(open.has(r.id)) },
+      const el = h('div', { class: `row p10-lrow ${open.has(r.id) ? 'open' : ''}`, role: 'listitem', tabindex: 0, 'aria-expanded': String(open.has(r.id)), 'data-source': r.source },
         h('span', { class: 'p10-time num' }, hm(r.created_at)),
         h('span', { class: 'main' }, h('span', { class: 'title' }, `${r.name}を${r.what.replace(/^(\d)/, ' $1')}`), h('span', { class: 'subtitle' }, failed || skipped ? r.reason : why)),
         st);
@@ -148,10 +164,11 @@ registerBlock('ui.p10_log', {
     }
     function chain(r) {
       const steps = [];
-      if (r.why) steps.push(['きっかけ', r.why, TRIG_ICON[r.auto ? (/℃/.test(r.why) ? 'temp' : /家/.test(r.why) ? 'arrive' : 'time') : 'time']]);
-      if (r.auto) steps.push(['自動実行', `「${r.auto}」`, 'flowchart']);
-      if (r.scene) steps.push(['場面', `「${r.scene}」`, 'checklist']);
-      if (!r.auto && !r.scene) steps.push(['押した所', SRC[r.source] || '家の画面から', 'hand.tap']);
+      if (r.source === 'voice') steps.push(['話した言葉', r.why || '', 'mic']);
+      else if (r.why) steps.push(['きっかけ', r.why, r.auto ? (/湿度/.test(r.why) ? 'droplets' : TRIG_ICON[/℃/.test(r.why) ? 'temp' : /家/.test(r.why) ? 'arrive' : 'time']) : 'clock']);
+      if (r.auto) steps.push(['自動実行', `「${r.auto}」`, 'workflow']);
+      if (r.scene) steps.push(['場面', `「${r.scene}」`, 'play.circle']);
+      if (!r.auto && !r.scene && r.source !== 'voice') steps.push(['押した所', SRC[r.source] || '家の画面から', 'hand.tap']);
       steps.push(['送った操作', `${r.name}を${r.what}`, 'arrow.up.right']);
       steps.push(['結果', r.status === 'ok' ? `届きました（${r.via ?? ''}${r.ms ? `・${(r.ms / 1000).toFixed(1)}秒` : ''}）` : r.status === 'failed' ? `届きませんでした。${r.reason ?? ''}` : r.status === 'skipped' ? `送りませんでした。${r.reason ?? ''}` : '送信中', r.status === 'ok' ? 'checkmark.circle' : 'exclamationmark.triangle']);
       return h('ol', { class: 'p10-chain', 'aria-label': 'なぜ動いたか' }, steps.map(([k, v, ic], i) => h('li', { class: i === steps.length - 1 && r.status !== 'ok' ? 'bad' : '' }, h('span', { class: 'p10-cico' }, icon(ic)), h('span', {}, h('b', {}, k), v))));

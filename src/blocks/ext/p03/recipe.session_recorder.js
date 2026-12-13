@@ -4,8 +4,11 @@
 //         auto_pause（run|walk|ride|off。式で設定から選べる）、stale_after
 //   出口: state（idle|recording|auto_paused|paused|finished）・moving・waiting（動き出し待ち）・
 //         distance_m・moving_s・elapsed_s・pace_s（今）・avg_pace_s・lap_pace_s・hr・cadence・ascent_m・
-//         lap（今のラップ番号）・splits（[秒]）・lap_text・route（[{x,y}]）・pos・locked・last_row
-//   出来事: run.start / run.auto_pause / run.auto_resume（{first} 最初の動き出しは first）/ run.pause / run.resume / run.lap / run.finish
+//         lap（今のラップ番号）・splits（[秒]）・lap_text・route（[{x,y}]）・pos・locked・last_row・
+//         laps（手動ラップを押した数）・lap_list（[{n, s, m}] 区切ったラップ）
+//   出来事: run.start / run.auto_pause / run.auto_resume（{first} 最初の動き出しは first）/ run.pause / run.resume / run.lap /
+//         run.manual_lap（{n, s, m}。画面の「ラップ」か録画の touch {act: 'lap'}＝物理ボタンの代わり）/ run.finish
+//   記録の行: laps（手動ラップがある時だけ。最後の区切りから終了までも 1 本）・series（50m ごとの [距離, 移動秒, 標高, 心拍]。グラフ用）
 //   作る画面: <id>_start（T02 記録前）・<id>_live（T04 記録中）・<id>_summary（T11 まとめ）・<id>_list（T01 履歴）・<id>_detail
 import { provide, spokenTime, autoTitle, SPORT } from './_util.js';
 
@@ -31,7 +34,7 @@ provide('recipe.session_recorder', {
     let s = blank();
     function blank() {
       return { state: 'idle', startT: null, startWall: null, moving_s: 0, lastMoveLog: 0, movLog: [[0, 0]], sinceLow: null, sinceSlow: null, sinceHigh: null, sinceFast: null, sinceCad: null,
-        pauseFrom: null, waiting: false, nextLap: 1, lapMoving: 0, splits: [], route: [], hrSum: 0, hrN: 0, hrMax: 0, cadSum: 0, cadN: 0, ascent: 0, altRef: null, locked: false, sport: 'run' };
+        pauseFrom: null, waiting: false, nextLap: 1, lapMoving: 0, splits: [], route: [], manual: [], markMoving: 0, markDist: 0, series: [], nextSeries: 0, hrSum: 0, hrN: 0, hrMax: 0, cadSum: 0, cadN: 0, ascent: 0, altRef: null, locked: false, sport: 'run' };
     }
     const set = (k, v) => api.set(k, v);
     const lapM = () => Number(rt.settings.autolap_m || (s.sport === 'ride' ? 5000 : 1000));
@@ -58,6 +61,7 @@ provide('recipe.session_recorder', {
       set('avg_hr', s.hrN ? Math.round(s.hrSum / s.hrN) : null);
       set('cadence', o(part('input.pedometer'), 'cadence') ?? null);
       set('ascent_m', Math.round(s.ascent));
+      set('laps', s.manual.length); set('lap_list', s.manual);
       set('splits', s.splits); set('route', s.route); set('locked', s.locked); set('sport', s.sport);
       set('gps', { quality: o(part('input.location'), 'quality') || 'none', ready: !!o(part('input.location'), 'ready'), accuracy: o(part('input.location'), 'accuracy') });
     }
@@ -143,6 +147,29 @@ provide('recipe.session_recorder', {
       }
     }
 
+    // グラフ用の系列: 50m ごとに [距離, 移動秒, 標高, 心拍]（距離は巻き戻しがあっても増える向きだけ）
+    function seriesStep() {
+      const d = o(part('proc.distance_speed'), 'distance_m') || 0;
+      if (d < s.nextSeries) return;
+      const hr = o(part('input.ble'), 'bpm');
+      s.series.push([Math.round(d), Math.round(s.moving_s), s.altSm != null ? Math.round(s.altSm * 10) / 10 : null, hr ?? null]);
+      s.nextSeries = (Math.floor(d / 50) + 1) * 50;
+    }
+
+    // 手動ラップ: 押した所で区切る。自動ラップ（1km ごとのスプリット）は数え直さない（設計書 C-10）
+    function manualLap() {
+      if (s.state !== 'recording' && !(s.state === 'auto_paused' && !s.waiting)) return;
+      const d = o(part('proc.distance_speed'), 'distance_m') || 0;
+      const sec = s.moving_s - s.markMoving, m = d - s.markDist;
+      if (sec < 1) return;   // 続けて 2 回押した時の空のラップは作らない
+      const n = s.manual.length + 1;
+      s.manual = [...s.manual, { n, s: Math.round(sec * 10) / 10, m: Math.round(m) }];
+      s.markMoving = s.moving_s; s.markDist = d;
+      set('lap_text', `ラップ${n}、${spokenTime(sec)}`);
+      publish();
+      api.signal('manual_lap', { n, s: sec, m });
+    }
+
     function bestEfforts(dist) {
       // 距離の列 [t, d] と移動時間から、各目標距離の最速の区間（秒）
       const hist = (o(dist, 'history') || []).map(([t, d]) => [movingAt(t), d]);
@@ -184,13 +211,22 @@ provide('recipe.session_recorder', {
         }
       }
       const step = Math.max(1, Math.ceil(s.route.length / 300));
+      // 手動ラップがあれば、最後の区切りから終了までを最後のラップにする
+      let laps = null;
+      if (s.manual.length) {
+        laps = [...s.manual];
+        const sec = s.moving_s - s.markMoving, m = d - s.markDist;
+        if (m > 30 && sec >= 1) laps.push({ n: laps.length + 1, s: Math.round(sec * 10) / 10, m: Math.round(m) });
+      }
+      const series = [...s.series];
+      if (!series.length || d - series[series.length - 1][0] > 10) series.push([Math.round(d), Math.round(s.moving_s), s.altSm != null ? Math.round(s.altSm * 10) / 10 : null, o(part('input.ble'), 'bpm') ?? null]);
       const row = {
         sport: s.sport, title: autoTitle(s.startWall, s.sport), started_at: s.startWall,
         distance_m: Math.round(d * 10) / 10, moving_s: Math.round(s.moving_s), elapsed_s: Math.round((t - s.startT) / 1000),
         ascent_m: Math.round(s.ascent), avg_hr: s.hrN ? Math.round(s.hrSum / s.hrN) : null,
         kcal: Math.round((d / 1000) * (s.sport === 'run' ? 62 : s.sport === 'walk' ? 48 : 25)),
         route: s.route.filter((_, i) => i % step === 0 || i === s.route.length - 1).map((p) => [Math.round(p.x), Math.round(p.y)]),
-        splits: s.splits, best: { ...best, ...(pb ? { pb: pb.key, pb_prev: pb.prev } : {}) },
+        splits: s.splits, best: { ...best, ...(pb ? { pb: pb.key, pb_prev: pb.prev } : {}) }, laps, series,
       };
       let saved = row;
       if (rt.db?.has(table)) saved = rt.db.insert(table, row);
@@ -201,6 +237,40 @@ provide('recipe.session_recorder', {
       if (rt.nav.stack.at(-1)?.screen === `${id}_live`) rt.back();
       rt.navigate(`${id}_summary`, { scope: { row: saved } });
     }
+
+    const actions = {
+      start() {
+        if (s.state !== 'idle' && s.state !== 'finished') return;
+        const sport = rt.settings.sport || 'run';
+        s = blank(); s.sport = sport; s.startT = api.now(); s.startWall = api.wall(); s.movLog = [[s.startT, 0]]; s.lastMoveLog = s.startT;
+        const dist = part('proc.distance_speed'); if (dist) rt.exec(`call:${dist.id}.reset`);
+        s.state = preset() ? 'auto_paused' : 'recording'; s.waiting = !!preset(); s.pauseFrom = s.startT;
+        publish();
+        api.signal('start', { sport });
+        rt.navigate(`${id}_live`);
+      },
+      pause() { if (s.state !== 'recording' && s.state !== 'auto_paused') return; s.state = 'paused'; logMoving(api.now()); publish(); api.signal('pause', {}); },
+      resume() { if (s.state !== 'paused' && s.state !== 'auto_paused') return; s.state = 'recording'; s.waiting = false; s.resumedAt = api.now(); logMoving(api.now()); publish(); api.signal('resume', {}); },
+      stop: finish, finish,
+      lock() { s.locked = true; publish(); },
+      unlock() { s.locked = false; publish(); },
+      save(scope) {
+        const row = scope?.row || api.out.last_row;
+        if (row?.id && scope?.title && rt.db?.has(api.raw('table'))) rt.db.update(api.raw('table'), row.id, { title: scope.title });
+        s = blank(); publish();
+        rt.exec('close');
+      },
+      // 破棄（まとめの「破棄」→ 確認の後）。書いた行を消して閉じる。取り消せない（確認で伝える）
+      discard(scope) {
+        const row = scope?.row || api.out.last_row, table = api.raw('table');
+        if (row?.id && rt.db?.has(table)) rt.db.remove(table, row.id, { soft: false });
+        s = blank(); set('last_row', null); publish();
+        rt.exec('close');
+      },
+      lap: manualLap,
+    };
+    // 録画の指の操作（touch {act: 'lap'}）＝ 物理ボタン・アクションボタンのラップ。試験の実行器でも画面と同じ動作を通す
+    api.on('replay.touch', (e) => { if (e?.act === 'lap' || e?.target === 'lap') manualLap(); });
 
     publish();
     return {
@@ -214,38 +284,10 @@ provide('recipe.session_recorder', {
           const hr = o(part('input.ble'), 'bpm'); if (hr && Math.floor(t / 1000) !== Math.floor((t - dt) / 1000)) { s.hrSum += hr; s.hrN++; s.hrMax = Math.max(s.hrMax, hr); }
         }
         lapStep(t);
+        if (s.state === 'recording') seriesStep();
         publish();
       },
-      actions: {
-        start() {
-          if (s.state !== 'idle' && s.state !== 'finished') return;
-          const sport = rt.settings.sport || 'run';
-          s = blank(); s.sport = sport; s.startT = api.now(); s.startWall = api.wall(); s.movLog = [[s.startT, 0]]; s.lastMoveLog = s.startT;
-          const dist = part('proc.distance_speed'); if (dist) rt.exec(`call:${dist.id}.reset`);
-          s.state = preset() ? 'auto_paused' : 'recording'; s.waiting = !!preset(); s.pauseFrom = s.startT;
-          publish();
-          api.signal('start', { sport });
-          rt.navigate(`${id}_live`);
-        },
-        pause() { if (s.state !== 'recording' && s.state !== 'auto_paused') return; s.state = 'paused'; logMoving(api.now()); publish(); api.signal('pause', {}); },
-        resume() { if (s.state !== 'paused' && s.state !== 'auto_paused') return; s.state = 'recording'; s.waiting = false; s.resumedAt = api.now(); logMoving(api.now()); publish(); api.signal('resume', {}); },
-        stop: finish, finish,
-        lock() { s.locked = true; publish(); },
-        unlock() { s.locked = false; publish(); },
-        save(scope) {
-          const row = scope?.row || api.out.last_row;
-          if (row?.id && scope?.title && rt.db?.has(api.raw('table'))) rt.db.update(api.raw('table'), row.id, { title: scope.title });
-          s = blank(); publish();
-          rt.exec('close');
-        },
-        // 破棄（まとめの「破棄」→ 確認の後）。書いた行を消して閉じる。取り消せない（確認で伝える）
-        discard(scope) {
-          const row = scope?.row || api.out.last_row, table = api.raw('table');
-          if (row?.id && rt.db?.has(table)) rt.db.remove(table, row.id, { soft: false });
-          s = blank(); set('last_row', null); publish();
-          rt.exec('close');
-        },
-      },
+      actions,
       screens: () => ({
         [`${id}_start`]: { type: 'map', template: 'T02', recipe: id, body: [{ type: 'ui.map', follow: 'user', zoom: 1.5 }, { type: 'ui._p03_start', rec: id }] },
         [`${id}_live`]: { type: 'stack', template: 'T04', recipe: id, body: [{ type: 'ui._p03_live', rec: id }] },

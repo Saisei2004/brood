@@ -49,6 +49,11 @@ export const ICON_MAP = {
   "mic.slash": 'mic-off', cloud: 'cloud', "cloud.sun": 'cloud-sun', "cloud.rain": 'cloud-rain', "cloud.snow": 'cloud-snow', "face.smiling": 'face-slightly-smiling',
   faceid: 'scan-face', "photo.badge.plus": 'image-plus', "graduationcap.fill": 'school', "square.on.square": 'copy', "arrow.right": 'arrow-right', paperplane: 'send',
   "flashlight.off.fill": 'flashlight-off',
+  // 生成した小アプリ向けの汎用の記号（暮らしの記録）
+  'drop': 'droplet', 'drop.fill': 'droplet', 'person.2': 'users', 'person.text.rectangle': 'contact', 'person.crop.rectangle': 'id-card',
+  'shippingbox': 'package', 'textformat.abc': 'a-large-small', 'bed.double': 'bed-double', 'banknote': 'banknote', 'creditcard': 'wallet',
+  'receipt': 'receipt', 'arrow.3.trianglepath': 'recycle', 'figure.child': 'baby', 'plusminus': 'calculator', 'leaf.arrow.circlepath': 'sprout',
+  'list.clipboard': 'clipboard-list', 'books.vertical': 'library', 'trash.circle': 'trash-2', 'calendar.day.timeline.left': 'calendar-days', 'hourglass': 'hourglass', 'film': 'film', 'popcorn': 'popcorn',
 };
 // 先頭の語での代わり（表に無いとき）
 export const ICON_PREFIX = { figure: 'person-arms-spread', chart: 'chart-column', camera: 'camera', mic: 'mic', photo: 'image', map: 'map', person: 'user', doc: 'file-text', heart: 'heart', bell: 'bell', calendar: 'calendar' };

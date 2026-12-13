@@ -5,14 +5,16 @@
 //   proc.place_search     検索（文字・分類チップ）、選んだ場所の詳細、保存、最近見た場所の記録。
 //                         入口 from: {q: ui.<検索欄>.value, cat: ui.<チップ>.value, near: loc.location}
 //                         出口 mode（idle|list|empty|detail）・results・pins・selected・favorites・title・empty_text・query
-//                         操作 select（row）・deselect・clear・save
+//                         操作 select（row）・deselect・clear・save（保存済みなら外す。まだなら保存先のシート save_to）・
+//                         save_to（values: list・note）・share（scope.share か選んだ場所 → 共有のシート share）・copy・message（送る）・
+//                         clear_history（最近を全部消す。取り消せる）。出口 share（{title, text}）・history_n
 //   proc.route            候補 3 本（徒歩・電車・車）。入口 from: {origin: loc.location, to: find.selected}
 //                         出口 planning・mode・mode_label・options・active・tracks・dest・empty_text
-//                         操作 plan・to_row（row）・home・mode（ev.value）・pick（row）・clear
+//                         操作 plan・to_row（row）・home・mode（ev.value）・avoid（ev.value: 大通りを避ける。車だけ）・pick（row）・clear
 //   proc.route_tracker    案内。入口 from: {route: route.active, loc: loc.location}
 //                         出口 navigating・arrived・off_route・remaining_m・next_*・eta_hm・minutes_left・progress
 //                         出来事 started・announce（text）・left_route・rerouted・arrive（text）・ended
-//                         操作 start・stop
+//                         操作 start・stop・share_eta（到着予定の文を共有のシートへ）
 import { own } from './own.js';
 import { mapsWorld, openState, hoursText, fmtDist, hmWall, cumulative, projectOn, dist, SPEED, CATEGORIES } from '../../../render/ext/p02.js';
 
@@ -85,11 +87,13 @@ own('proc.place_search', {
       if (p.hours?.length) info.push({ label: '営業時間', value: `${hoursText(p)}${st.text ? `（${st.text.replace('・', ' ')}）` : ''}`, icon: 'clock' });
       if (p.web) info.push({ label: 'ウェブサイト', value: p.web, icon: 'globe' });
       if (p.district) info.push({ label: '地区', value: p.district, icon: 'map' });
+      if (sv?.note) info.unshift({ label: 'メモ', value: sv.note, icon: 'pencil' });
       return {
         id: p.id, ref: p.ref || p.id, name: p.name, x: p.x, y: p.y, icon: p.icon || 'mappin', category: p.category_label || p.category || '',
         dist_m: Math.round(d), dist_text: fmtDist(d), open: st.open ?? null, open_text: st.text || '',
         line: [p.category_label || p.category, fmtDist(d), st.text].filter(Boolean).join('・'),
-        address: p.address || '', web: p.web || null, phone: !!p.phone, saved: !!sv, saved_kind: sv?.kind || null,
+        address: p.address || '', web: p.web || null, phone: !!p.phone, saved: !!sv, saved_kind: sv?.kind || null, saved_list: sv?.list || null,
+        hours_text: p.hours?.length ? hoursText(p) : '',
         info, photos: photosOf(p),
         ...extra,
       };
@@ -123,6 +127,7 @@ own('proc.place_search', {
       o.has_selection = !!selected;
       if (api.now() - favAt > 5000 || !favCache) { favCache = favorites(); favAt = api.now(); }
       o.favorites = favCache;
+      o.history_n = rt.db.has('history') ? rt.db.all('SELECT COUNT(*) AS n FROM "history"', [], 'history')[0]?.n || 0 : 0;
     };
     const run = (q, cat, w = false) => {
       query = q; wide = w;
@@ -145,7 +150,16 @@ own('proc.place_search', {
       api.signal('selected', { id: selected.ref, name: selected.name });
       publish();
     };
-    api.on('data', (c) => { if (c.table === 'places') { favAt = -1e9; if (selected) selected = { ...selected, ...(() => { const sv = saved(selected.ref); return { saved: !!sv, saved_kind: sv?.kind || null }; })() }; publish(); } });
+    api.on('data', (c) => { if (c.table === 'history') publish(); if (c.table === 'places') { favAt = -1e9; if (selected) { const p = world.place(selected.ref); selected = p ? detail(p) : { ...selected, ...(() => { const sv = saved(selected.ref); return { saved: !!sv, saved_kind: sv?.kind || null, saved_list: sv?.list || null }; })() }; } publish(); } });
+    // 送る（OS の共有の模擬: 効果 share を出し、シートを閉じてトースト）
+    const send = (how) => {
+      const s = o.share;
+      if (!s) return;
+      api.effect({ type: 'share', arg: s.text });
+      api.exec('close');
+      const text = how === 'copy' ? 'コピーしました' : 'メッセージに入れました';
+      api.after(120, () => api.effect({ type: 'toast', text, icon: how === 'copy' ? 'doc.on.doc' : 'paperplane' }));
+    };
     publish();
     return {
       actions: {
@@ -155,15 +169,38 @@ own('proc.place_search', {
         close() { if (api.runtime.ref('route.planning')) api.exec('call:route.clear'); else if (selected) { selected = null; publish(); api.signal('deselected', {}); } },
         clear() { selected = null; results = []; by = null; query = ''; publish(); },
         widen() { if (by) run(query, by === 'cat' ? catKey(lastCat) : null, true); },
+        // 保存: まだなら保存先（リスト・メモ）のシートを開く。保存済みなら外す（「取り消す」で戻せる）
         save() {
           if (!selected || !rt.db.has('places')) return;
           const sv = saved(selected.ref);
-          if (sv) { rt.db.remove('places', sv.id, { soft: false }); api.effect({ type: 'toast', text: '保存から外しました' }); }
-          else {
-            const p = world.place(selected.ref) || selected;
-            rt.db.insert('places', { name: p.name, kind: 'want', category: p.category_label || selected.category, address: p.address || '', ref: selected.ref, x: p.x, y: p.y });
-            api.effect({ type: 'toast', text: '「行きたい」に保存しました' });
-          }
+          if (!sv) { api.exec('sheet:save_to'); return; }
+          rt.db.remove('places', sv.id, { soft: false });
+          api.effect({ type: 'toast', text: `「${sv.list}」から外しました`, icon: 'bookmark', undo: () => { const { id, ...row } = sv; rt.db.insert('places', row); } });
+        },
+        save_to(scope) {
+          if (!selected || !rt.db.has('places') || saved(selected.ref)) return;
+          const v = scope?.values || {}, list = LISTS[v.list] ? v.list : '行きたい';
+          const p = world.place(selected.ref) || selected;
+          const note = String(v.note ?? '').trim();
+          rt.db.insert('places', { name: p.name, kind: LISTS[list], list, category: p.category_label || selected.category, address: p.address || '', ref: selected.ref, x: p.x, y: p.y, note: note || null });
+          // 入力欄の束が出す「保存しました」の後に、どのリストに入ったかを出し直す
+          api.after(150, () => api.effect({ type: 'toast', text: `「${list}」に保存しました`, icon: 'bookmark' }));
+        },
+        // 共有: 送る文を組んで共有のシートへ（送るのは本人。アプリは文を作るだけ）
+        share(scope) {
+          const s = scope?.share || (selected ? placeShare(selected) : null);
+          if (!s) return;
+          o.share = s;
+          api.exec('sheet:share');
+        },
+        copy() { send('copy'); },
+        message() { send('message'); },
+        clear_history() {
+          if (!rt.db.has('history')) return;
+          const rows = rt.db.all('SELECT * FROM "history"', [], 'history');
+          if (!rows.length) return;
+          for (const r of rows) rt.db.remove('history', r.id, { soft: false });
+          api.effect({ type: 'toast', text: `最近の${rows.length}件を消しました`, icon: 'trash', undo: () => { for (const r of rows) rt.db.insert('history', r); } });
         },
       },
       update() {
@@ -196,6 +233,16 @@ function photosOf(p) {
   return [...pick.map((n) => ({ url: `fixtures/img/p02/${n}.jpg`, label: `${p.name}の写真` })), { kind: 'add', label: '写真を追加' }];
 }
 const catKey = (label) => Object.entries(CATEGORIES).find(([, c]) => c.label === label)?.[0] || null;
+// 保存先のリスト → places.kind
+const LISTS = { 行きたい: 'want', お気に入り: 'fav' };
+// 共有の文（名前・住所・営業時間・地図のリンク）。リンクは模擬（.example）
+export function placeShare(p) {
+  const lines = [p.name, p.address, p.hours_text ? `営業 ${p.hours_text}` : '', `michi.example/p/${p.ref || p.id}`].filter(Boolean);
+  return { kind: 'place', title: p.name, text: lines.join('\n') };
+}
+export function etaShare(name, eta, min) {
+  return { kind: 'eta', title: '到着予定', text: `${name}に${eta}ごろ着きます\nあと${min}分（道帳の案内から）` };
+}
 
 // ---------------------------------------------------------------- 経路
 const MODES = { walk: '徒歩', transit: '電車', car: '車' };
@@ -205,13 +252,15 @@ own('proc.route', {
   create(api) {
     const rt = api.runtime, o = api.out, world = W();
     let dest = null, origin = null, mode = MODE_OF[api.get('transport')] || 'walk', sel = 0, cache = {};
+    let avoid = !!rt.settings?.avoid_major; // 車で大通りを避ける（設定が既定）
     const here = () => { const n = api.input('origin'); return n && n.x != null ? n : START; };
-    const compute = (m) => { if (!cache[m]) cache[m] = dest ? world.plan(origin, dest, m, api.wall()) : []; return cache[m]; };
+    const compute = (m) => { const k = m === 'car' && avoid ? 'car_avoid' : m; if (!cache[k]) cache[k] = dest ? world.plan(origin, dest, m, api.wall(), { avoidMajor: m === 'car' && avoid }) : []; return cache[k]; };
     const publish = () => {
       const opts = dest ? compute(mode) : [];
       sel = Math.min(sel, Math.max(0, opts.length - 1));
       o.planning = !!dest;
       o.mode = mode; o.mode_label = MODES[mode];
+      o.avoid = avoid; o.avoid_label = avoid ? '大通りを避ける' : '';
       o.dest = dest ? { name: dest.name, x: dest.x, y: dest.y, ref: dest.ref || dest.id || null } : null;
       o.dest_pins = o.dest ? [{ ...o.dest, id: o.dest.ref || 'dest', selected: true }] : [];
       o.title = dest ? `${dest.name}への経路` : '';
@@ -240,6 +289,7 @@ own('proc.route', {
           if (h) { mode = 'walk'; planTo(h); }
         },
         mode(scope) { const m = MODE_OF[scope.ev?.value ?? scope.value ?? scope.row?.mode]; if (m && m !== mode) { mode = m; sel = 0; publish(); } },
+        avoid(scope) { const on = !!(scope.ev?.value ?? scope.value); if (on !== avoid) { avoid = on; sel = 0; publish(); } },
         pick(scope) { const i = Number(scope.row?.index); if (Number.isFinite(i)) { sel = i; publish(); } },
         clear() { dest = null; cache = {}; publish(); api.signal('cleared', {}); },
       },
@@ -278,6 +328,10 @@ own('proc.route_tracker', {
           if (rt.db.has('trips')) trip = rt.db.insert('trips', { dest_name: o.dest_name, dest_ref: r.dest?.ref || null, mode: r.mode === 'transit' ? 'transit' : r.mode === 'car' ? 'car' : 'walk', started_at: api.wall(), offroutes: 0 }).id;
           this_update(true);
           api.signal('started', { text: `${o.dest_name}まで、${fmtDist(nav.total).replace(' ', '')}です。${o.next_text}。` });
+        },
+        share_eta() {
+          if (!o.navigating) return;
+          api.exec('call:find.share', { share: etaShare(o.dest_name, o.eta_hm, o.minutes_left) });
         },
         stop() {
           if (!o.navigating && !o.arrived) return;

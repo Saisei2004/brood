@@ -1,10 +1,11 @@
 // 画面部品（p03 の内部）: 履歴（T01）と週・月の振り返り。
 // 週: 要約の 1 文 → この 7 日の距離の棒（整数の目盛り、今日だけアクセント）と合計、記録の件数・時間・平均ペース。
 // 月: 日ごとの距離の濃さの暦（凡例「濃いほど長い距離」）と月の合計。
-// 下に記録の一覧（先頭に経路の縮小地図）。押すと詳細。
+// 自己ベスト（ランの 1km・5km・10km の最速と日付。押すとその記録の詳細）。
+// 下に記録の一覧（先頭に経路の縮小地図）。種目が 2 つ以上あれば、一覧の上のチップで絞る。押すと詳細。
 import { registerBlock } from '../../../../core/registry.js';
 import { h, svg, jpDate, relDay } from '../../../../ui/dom.js';
-import { segment, list, section, emptyState, calendar } from '../../../../ui/kit.js';
+import { segment, list, section, emptyState, calendar, chips } from '../../../../ui/kit.js';
 import { routeSVG } from './_map.js';
 import { paceText, clock, SPORT } from '../../../ext/p03/_util.js';
 
@@ -39,6 +40,7 @@ registerBlock('ui._p03_history', {
   render(item, c) {
     const rt = c.rt, table = item.table || 'activities', theme = c.view.theme === 'dark' ? 'dark' : 'light';
     let period = rt.ui.p03_period || 'week';
+    let only = rt.ui.p03_only || null;   // 一覧の絞り込み（run|walk|ride。null はすべて）
     const box = h('div', { class: 'p03-history' });
     const seg = segment(['週', '月'], { value: period === 'month' ? '月' : '週', a11y: '振り返りの期間', onChange: (_, i) => { period = i ? 'month' : 'week'; rt.ui.p03_period = period; draw(); } });
     const top = h('div', { class: 'p03-seg' }, seg);
@@ -100,7 +102,30 @@ registerBlock('ui._p03_history', {
         head = h('div', { class: 'chart-card p03-month' }, cal, legend,
           h('div', { class: 'p03-stats' }, stat(`${m0.getMonth() + 1}月の距離`, t.km.toFixed(1), 'km'), stat('記録', String(t.n), '件'), stat('時間', clock(t.time), '')));
       }
-      const items = rows.slice(0, 30).map((r) => {
+      // 自己ベスト（ランだけ。距離ごとに一番速い記録）
+      const KEYN = [['1k', '1km'], ['5k', '5km'], ['10k', '10km']];
+      const bestRows = KEYN.map(([k, name]) => {
+        let top = null;
+        for (const r of rows) { const v = r.sport === 'run' ? r.best?.[k] : null; if (v != null && (!top || v < top.v)) top = { v, r }; }
+        if (!top) return null;
+        const per = Number(k.replace('k', ''));
+        return {
+          title: name, subtitle: `${jpDate(top.r.started_at)}・${paceText(top.v / per)}/km`, value: clock(top.v),
+          a11y: `${name}の自己ベスト、${clock(top.v)}、${jpDate(top.r.started_at)}`,
+          onTap: () => c.exec(`go:${item.rec}_detail`, { row: top.r }),
+        };
+      }).filter(Boolean);
+      const bests = bestRows.length ? list(bestRows, { header: '自己ベスト（ラン）' }) : null;
+      // 種目の絞り込み（記録に 2 種目以上ある時だけ）
+      const kinds = ['run', 'walk', 'ride'].filter((k) => rows.some((r) => r.sport === k));
+      if (only && !kinds.includes(only)) only = null;
+      const NAME = { run: 'ラン', walk: 'ウォーク', ride: '自転車' };
+      const filt = kinds.length > 1 ? h('div', { class: 'p03-filter' }, chips(['すべて', ...kinds.map((k) => NAME[k])], {
+        selected: [only ? NAME[only] : 'すべて'],
+        onChange: ([v]) => { only = kinds.find((k) => NAME[k] === v) || null; rt.ui.p03_only = only; draw(); },
+      })) : null;
+      const shown = only ? rows.filter((r) => r.sport === only) : rows;
+      const items = shown.slice(0, 30).map((r) => {
         const th = h('span', { class: 'p03-thumb', 'aria-hidden': 'true' });
         th.innerHTML = routeSVG(r.route, { width: 64, height: 64, theme, pad: 6, labels: false, key: `th:${r.id}` });
         const km = (r.distance_m || 0) / 1000;
@@ -113,7 +138,10 @@ registerBlock('ui._p03_history', {
           onTap: () => c.exec(`go:${item.rec}_detail`, { row: r }),
         };
       });
-      body.replaceChildren(section(head), list(items, { header: 'すべての記録', media: true }));
+      const listHead = only ? `${NAME[only]}の記録` : 'すべての記録';
+      const recs = list(items, { header: `${listHead}（${shown.length}件）`, media: true });
+      if (filt) recs.insertBefore(filt, recs.querySelector('.inset'));   // 見出しと一覧の間に絞り込み
+      body.replaceChildren(section(head), ...(bests ? [bests] : []), recs);
     }
     draw();
     c.onData(draw);

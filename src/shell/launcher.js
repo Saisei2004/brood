@@ -15,20 +15,27 @@ export function createLauncher(host, overlay, o) {
   const el = h('div', { class: 'launcher' });
   const grid = h('div', { class: 'l-grid', role: 'list' });
   let query = '';
-  const search = searchField({ placeholder: '小アプリを検索', onInput: (v) => { query = v; draw(); } });
+  // 検索欄はまとめて頼む窓口も兼ねる（右のマイクで話す・書いて「頼む」の行を押す。土台の src/host/command.js）
+  const search = searchField({ placeholder: o.onAsk ? '検索・頼む' : '小アプリを検索', voice: !!o.onAsk, onInput: (v) => { query = v; draw(); } });
   search.classList.add('l-search');
+  if (o.onAsk) { const mic = search.lastElementChild; mic.classList.add('l-mic'); mic.setAttribute('role', 'button'); mic.setAttribute('aria-label', '話して頼む'); mic.removeAttribute('aria-hidden'); pressable(mic, () => o.onAsk()); }
   const make = h('button', { class: 'l-make', 'aria-label': '新しい小アプリを作る' }, icon('plus'), h('span', {}, '作る'));
   pressable(make, () => o.onMake?.());
-  el.append(h('div', { class: 'l-top' }, search, make), grid);
+  // 通知のベル（土台の通知の一覧。未読の数を赤い札で）
+  const badge = h('span', { class: 'l-badge', 'aria-hidden': 'true' });
+  const bell = o.onBell ? h('button', { class: 'l-bell', 'aria-label': '通知' }, icon('bell'), badge) : null;
+  if (bell) pressable(bell, () => o.onBell());
+  el.append(h('div', { class: 'l-top' }, search, bell, make), grid);
   host.append(el);
 
   function draw() {
     grid.replaceChildren();
     const q = query.trim();
     const list = o.apps.filter((a) => !q || a.name.includes(q) || (a.about || '').includes(q));
+    if (q && o.onAsk) grid.append(...(o.searchExtras?.(q) || []));
     for (const a of list) grid.append(tile(a));
     if (!q) checkNeighbors(list, o.onWarn);
-    if (!list.length) grid.append(h('div', { class: 'l-empty' }, `「${q}」に合う小アプリはありません`));
+    if (!list.length && !o.onAsk) grid.append(h('div', { class: 'l-empty' }, `「${q}」に合う小アプリはありません`));
   }
 
   function tile(a) {
@@ -40,10 +47,12 @@ export function createLauncher(host, overlay, o) {
     if (failed) wrap.append(h('i', { class: 'l-fail' }, '!'));
     // 作成中も名前は出す。その下に小さく「作成中」（§6.4）
     // AI が答えを待っている間は「質問があります」（押すとシートで答えられる）
-    const label = building ? h('span', { class: 'l-name' }, a.name, h('small', { class: `l-sub ${a.asking ? 'asking' : ''}` }, a.asking ? '質問あり' : '作成中')) : h('span', { class: 'l-name' }, a.name);
+    const label = building ? h('span', { class: 'l-name' }, a.name, h('small', { class: `l-sub ${a.asking ? 'asking' : ''}` }, a.asking ? '質問あり' : '作成中'))
+      : failed ? h('span', { class: 'l-name' }, a.name, h('small', { class: 'l-sub failed' }, '作れませんでした')) : h('span', { class: 'l-name' }, a.name);
     const t = h('button', { class: `l-app ${building ? 'building' : ''}`, role: 'listitem', 'aria-label': building ? `${a.name}、作成中、${STAGES[a.stage ?? 0]}の段階` : a.name, dataset: { app: a.id } }, wrap, label);
     pressable(t, () => {
       if (building) return buildingSheet(a);
+      if (failed && a.onRetry) return failedSheet(a);
       if (a.new) { a.new = false; draw(); }
       o.onOpen(a, ic);
     }, { longPress: () => menu(a, t) });
@@ -62,6 +71,7 @@ export function createLauncher(host, overlay, o) {
         { label: '説明', icon: 'info.circle', onTap: () => aboutSheet(a) },
         { label: '直す', icon: 'wrench', onTap: () => o.onEdit?.(a) },
         { label: '録画して試す', icon: 'record.circle', onTap: () => o.onRecord?.(a) },
+        ...(o.onNotify && a.def ? [{ label: '通知', icon: 'bell', onTap: () => o.onNotify(a) }] : []),
         'sep',
         { label: '削除', icon: 'trash', destructive: true, onTap: () => openDialog(overlay, { title: known ? `${a.name}とその記録${a.records}件を削除しますか？` : `${a.name}とその記録を削除しますか？`, message: 'PCに控えがあるので、PCから取り戻せます。', buttons: [{ label: 'キャンセル', role: 'cancel' }, { label: '削除', role: 'destructive', onTap: () => o.onDelete?.(a) }] }) },
       ],
@@ -82,7 +92,7 @@ export function createLauncher(host, overlay, o) {
     const cur = a.stage ?? 0;
     const q = a.question;
     const body = h('div', { style: { padding: '0 0 var(--space-5)' } },
-      h('div', { class: 'about-head', style: { padding: '0 var(--gutter)' } }, appIcon(a, { building: true }), h('div', {}, h('div', { class: 'about-name' }, a.name), h('div', { class: 'about-sub' }, `${STAGES[cur]}の段階です。ふつう1〜2分かかります`))),
+      h('div', { class: 'about-head', style: { padding: '0 var(--gutter)' } }, appIcon(a, { building: true }), h('div', {}, h('div', { class: 'about-name' }, a.name), h('div', { class: 'about-sub' }, a.retry ? `検査の指摘を直しています（${a.retry}回目）` : `${STAGES[cur]}の段階です。ふつう1分ほどかかります`))),
       h('div', { style: { marginTop: 'var(--space-5)' } }, stepsList(STAGES.map((s) => ({ label: s })), cur)),
       q ? h('div', { class: 'ask' }, h('div', { class: 'ask-q' }, h('span', { class: 'ask-who' }, 'AIからの質問'), q.text), chips(q.choices, { kind: 'suggestion', selected: a.answer ? [a.answer] : [], onChange: (v) => { a.answer = v[0]; a.onAnswer?.(v[0]); } })) : null);
     openedSheet = openSheet(overlay, { title: '作成中', titleCenter: true, content: body, detents: ['mid', 'high'], detent: q ? 'high' : 'mid', onClose: () => { openedSheet = null; } });
@@ -90,9 +100,25 @@ export function createLauncher(host, overlay, o) {
     openedSheet.el.dataset.accent = 'graphite';
   }
 
+  /** 作れなかった時（§6.4）: 何が駄目だったかを人の言葉で。「言い直す」で頼み直す、「消す」でアイコンを消す */
+  function failedSheet(a) {
+    const words = a.words ? h('p', { class: 'para fail-words' }, `頼んだこと:「${a.words}」`) : null;
+    const body = h('div', { style: { padding: '0 0 var(--space-5)' } },
+      h('div', { class: 'about-head', style: { padding: '0 var(--gutter)' } }, appIcon(a, {}), h('div', {}, h('div', { class: 'about-name' }, '作れませんでした'), h('div', { class: 'about-sub' }, `${STAGES[a.failStage ?? 0]}の段階で止まりました`))),
+      h('p', { class: 'para', style: { marginTop: 'var(--space-5)' } }, `${a.failReason}。言い方を変えるか、作る物を小さくして頼み直してください。`),
+      words);
+    const foot = h('div', { class: 'make-foot fail-foot' },
+      button({ label: '言い直す', variant: 'primary', block: true, onTap: () => { openedSheet?.close(); a.onRetry?.(); } }),
+      button({ label: '消す', variant: 'tertiary', block: true, onTap: () => { openedSheet?.close(); a.onRemove?.(); } }));
+    openedSheet = openSheet(overlay, { title: '作成', titleCenter: true, content: body, footer: foot, detents: ['mid'], detent: 'mid', onClose: () => { openedSheet = null; } });
+    openedSheet.el.dataset.accent = 'graphite';
+  }
+
   let openedSheet = null;
   draw();
-  return { el, redraw: draw, tileFor: (id) => grid.querySelector(`[data-app="${id}"]`), closeSheet: () => openedSheet?.close() };
+  return { el, redraw: draw, tileFor: (id) => grid.querySelector(`[data-app="${id}"]`), closeSheet: () => openedSheet?.close(), openBuilding: (a) => buildingSheet(a),
+    setBadge: (n) => { badge.textContent = n > 99 ? '99+' : n ? String(n) : ''; bell?.classList.toggle('has-badge', n > 0); bell?.setAttribute('aria-label', n ? `通知、未読${n}件` : '通知'); },
+    clearSearch: () => { query = ''; const i = search.querySelector('input'); if (i) i.value = ''; draw(); } };
 }
 
 /** 並びの検査（§6.2）: 同じ色・近い色のアイコンが上下左右で隣り合っていないか。4 列 */

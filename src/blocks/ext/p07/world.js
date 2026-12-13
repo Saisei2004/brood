@@ -88,6 +88,27 @@ export const SCENES = {
     },
     code: { value: '4901234567894', sym: 'ean13', product: 'オーツクランチ グラノーラ 400 g' },
   },
+  // 研究室の機材の側面に貼った備品ラベル（QR は備品管理のページの URL）
+  label: {
+    label: '備品ラベル',
+    objects: [
+      { id: 'qr', kind: 'code', sym: 'qr', label: 'QRコード', conf: 0.99, box: { x: 0.155, y: 0.296, w: 0.36, h: 0.166 }, cat: 'QRコード',
+        text: '端末内で読み取りました。開くまでページには接続しません。', cands: [], web: '' },
+    ],
+    lines: [
+      ['t1', 'ROBOTICS LAB', 0.560, 0.312, 0.022, 14, 'b'],
+      ['t2', 'Asset No.', 0.560, 0.352, 0.018, 11],
+      ['t3', '2481', 0.560, 0.380, 0.036, 26, 'b'],
+      ['t4', 'Do not remove', 0.560, 0.437, 0.017, 10.5],
+    ],
+    blocks: {
+      t1: { ja: 'ロボット研究室', bg: '#f7f6f1', fg: '#1b1d22', bold: true },
+      t2: { ja: '備品番号', bg: '#f7f6f1', fg: '#4a4d55' },
+      t3: { ja: '2481', bg: '#f7f6f1', fg: '#1b1d22', bold: true },
+      t4: { ja: 'はがさないで', bg: '#f7f6f1', fg: '#4a4d55' },
+    },
+    code: { value: 'https://inventory.example-lab.jp/item/2481', sym: 'qr' },
+  },
   // 固定カメラ（スタンドに立てた端末）から見た机。マグカップを回して見せる。教える流れで使う
   mug_fixed: {
     label: '固定カメラ',
@@ -217,3 +238,39 @@ export const QA = {
     { q: 'いつから使ってる？', a: '教えてもらった録画は今日の物だけなので、いつから使っているかは分かりません。' },
   ],
 };
+QA.qr = [
+  { q: 'どこのページ？', a: '研究室の備品を管理するページの URL です。「item/2481」はラベルの備品番号 2481 と同じなので、この機材の貸し出しや点検の記録のページと考えられます。' },
+];
+
+// ---- コードの中身（QR・バーコード）を種類で分ける ----
+// 戻り値 {kind: url|wifi|tel|mail|text|product, head（大きく出す所）, rest（続き）, value}
+export function parseCode(value, sym = 'ean13') {
+  const v = String(value || '');
+  if (sym === 'ean13') return { kind: 'product', head: v, rest: '', value: v };
+  let m;
+  if ((m = /^https?:\/\/([^/?#]+)(.*)$/i.exec(v))) return { kind: 'url', head: m[1].toLowerCase(), rest: m[2] || '', value: v };
+  if ((m = /^WIFI:.*?S:([^;]+)/i.exec(v))) return { kind: 'wifi', head: m[1], rest: '', value: v };
+  if ((m = /^tel:(.+)$/i.exec(v))) return { kind: 'tel', head: m[1], rest: '', value: v };
+  if ((m = /^mailto:(.+)$/i.exec(v))) return { kind: 'mail', head: m[1], rest: '', value: v };
+  return { kind: 'text', head: v, rest: '', value: v };
+}
+export const CODE_KIND = { url: 'ウェブサイト', wifi: 'Wi-Fi', tel: '電話番号', mail: 'メール', text: '文字', product: '商品コード' };
+
+// ---- 自由な質問（文字・声）。断る質問を先に見分け、例の質問に近ければその答え ----
+const REFUSE_FOOD = /食べ|飲め|毒|口に入れ|かじ/;
+const REFUSE_PERSON = /誰|だれ|この人|人物/;
+const bigrams = (s) => { const a = [...String(s).replace(/[\s？?。、・]/g, '')]; const out = new Set(); for (let i = 0; i < a.length - 1; i++) out.add(a[i] + a[i + 1]); return out; };
+export function answerFree(objId, q) {
+  const text = String(q || '').trim();
+  const qs = QA[objId] || [];
+  if (REFUSE_PERSON.test(text)) return { a: '人物の特定はしません。写っている物についての質問なら答えられます。', refuse: true };
+  if (REFUSE_FOOD.test(text)) {
+    const hit = qs.find((x) => x.refuse);
+    return hit ? { a: hit.a, refuse: true } : { a: '食べられるか・体に安全かは判断しません。気になるときは、表示や専門の人に確かめてください。', refuse: true };
+  }
+  const b = bigrams(text);
+  let best = null, score = 0;
+  for (const x of qs) { const xb = bigrams(x.q); let n = 0; for (const k of xb) if (b.has(k)) n++; const s = n / Math.max(1, Math.min(xb.size, b.size)); if (s > score) { score = s; best = x; } }
+  if (best && score >= 0.34) return { a: best.a, refuse: !!best.refuse };
+  return { a: 'この写真だけでは答えられません。聞きたい所に近づいて写すか、別の角度から写してください。', refuse: false, unknown: true };
+}

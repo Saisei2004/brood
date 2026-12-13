@@ -11,6 +11,7 @@ const mounted = new WeakSet();
 export function mountNotices(view) {
   if (mounted.has(view)) return;
   mounted.add(view);
+  bridgeOffline(view);
   const off = view.rt.on('effect', (e) => { if (e.type === 'notify') showNotice(view, e); });
   view.offs?.push(off);
 }
@@ -38,6 +39,22 @@ function showNotice(view, e) {
   function hide() { clearTimeout(t); el.classList.remove('show'); scrim.classList.remove('show'); setTimeout(() => { el.remove(); scrim.remove(); }, 400); }
 }
 
+/** 舞台のオフラインの帯（view.offline）を、部品から読める rt.ui.p08_offline に写す（土台は部品へ電波の状態を渡さないため） */
+function bridgeOffline(view) {
+  const rt = view.rt;
+  rt.ui.p08_offline = !!view.offline;
+  const orig = view.setOffline?.bind(view);
+  if (!orig || view._p08Offline) return;
+  view._p08Offline = true;
+  view.setOffline = (time) => { orig(time); rt.ui.p08_offline = !!time; };
+}
+
+/** 照合待ち・見つからなかった行の小さな絵（ジャケットの代わり。音の特徴だけの印） */
+export function pendingArt(r, size) {
+  const el = h('span', { class: `p08-pend-art ${r.status === 'no_match' ? 'none' : ''}`, style: { width: `${size}px`, height: `${size}px` }, 'aria-hidden': 'true' }, icon(r.status === 'no_match' ? 'questionmark' : 'clock'));
+  return el;
+}
+
 /** 行の地図上の座標（自宅に丸めた行は、登録地の位置） */
 export function rowXY(rt, r) {
   if (r.lat != null && r.lon != null) return toXY(r.lat, r.lon);
@@ -59,7 +76,7 @@ export function miniMap(view, r, { height = 150 } = {}) {
 }
 
 registerT10Media('sound_id', {
-  media: (r, size) => coverArt(r.art ?? 1, size, { label: size > 100 ? `${r.title} のジャケット（抽象の図柄）` : null }),
+  media: (r, size) => (r.status === 'pending' || r.status === 'no_match' ? pendingArt(r, size) : coverArt(r.art ?? 1, size, { label: size > 100 ? `${r.title} のジャケット（抽象の図柄）` : null })),
   map: (r, view) => miniMap(view, r),
   mount: (view) => mountNotices(view),
 });

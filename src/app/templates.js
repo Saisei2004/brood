@@ -82,6 +82,9 @@ function listTemplate(view, sd, c, o) {
     if (item.type === 'ui.button' || item.type === 'ui.button_row') { bottom.push(item); continue; }
     const e = renderItem(c, item); if (e) scroll.append(e);
   }
+  // 主役（大見出し・大きな時計）で始まらない時は、上の帯の下から並べる（状態バーに重ねない）
+  const firstType = (sd.body || []).find((b) => b.type !== 'ui.button' && b.type !== 'ui.button_row')?.type;
+  if (['ui.choice', 'ui.text', 'ui.metric', 'ui.list', 'ui.form', 'ui.gauge'].includes(firstType)) scroll.classList.add('pad-top');
   el.append(scroll, bar);
   if (bottom.length) { el.classList.add('has-bottom'); el.append(bottomBar(c, bottom)); }
   watchScroll(scroll, bar);
@@ -103,7 +106,7 @@ export function measureBottom(bb) {
 
 // ---------- T11 結果・まとめ / 集中（休憩タイマー）----------
 function focusTemplate(view, sd, c, o) {
-  const el = h('div', { class: 'screen' });
+  const el = h('div', { class: `screen ${o.inTabs ? 'has-tabbar' : ''}` });
   const scroll = h('div', { class: 'scroll' });
   // 閉じる手段は 1 つ（§4.14.3）: 下端にボタンがあればそれで閉じる。無ければ右上に文字の「完了」
   const hasBottom = (sd.body || []).some((b) => b.type === 'ui.button' || b.type === 'ui.button_row');
@@ -115,6 +118,9 @@ function focusTemplate(view, sd, c, o) {
     if (item.type === 'ui.button' || item.type === 'ui.button_row') { bottom.push(item); continue; }
     const e = renderItem(c, item); if (e) scroll.append(e);
   }
+  // 主役（大見出し・大きな時計）で始まらない時は、上の帯の下から並べる（状態バーに重ねない）
+  const firstType = (sd.body || []).find((b) => b.type !== 'ui.button' && b.type !== 'ui.button_row')?.type;
+  if (['ui.choice', 'ui.text', 'ui.metric', 'ui.list', 'ui.form', 'ui.gauge'].includes(firstType)) scroll.classList.add('pad-top');
   el.append(scroll, bar);
   if (bottom.length) { el.classList.add('has-bottom'); el.append(bottomBar(c.child({ _focus: true }), bottom)); }
   watchScroll(scroll, bar);

@@ -1,0 +1,55 @@
+{
+  "format": "dodai-command/1",
+  "text": "ノラリさんぽと道帳と家電はいらない。食事記録の通知は昼と夜だけにして、運動系の通知は全部止めて",
+  "recorded_at": "2026-12-13T17:09:06.663Z",
+  "ops": [
+    {
+      "op": "archive",
+      "apps": [
+        "location_game",
+        "maps",
+        "home_control"
+      ],
+      "words": "ノラリさんぽと道帳と家電はいらない",
+      "note": ""
+    },
+    {
+      "op": "notify",
+      "apps": [
+        "meal_log"
+      ],
+      "words": "食事記録の通知は昼と夜だけにして",
+      "note": "",
+      "notify_on": true,
+      "slots": [
+        "昼",
+        "夜"
+      ]
+    },
+    {
+      "op": "notify",
+      "apps": [
+        "activity",
+        "pose_fitness"
+      ],
+      "words": "運動系の通知は全部止めて",
+      "note": "運動記録・姿勢トレを運動系と読みました",
+      "notify_on": false
+    }
+  ],
+  "unknown": [],
+  "model": "gemini-3.8-flash",
+  "ms": 2712,
+  "usage": {
+    "promptTokenCount": 859,
+    "candidatesTokenCount": 209,
+    "totalTokenCount": 1068,
+    "promptTokensDetails": [
+      {
+        "modality": "TEXT",
+        "tokenCount": 859
+      }
+    ],
+    "serviceTier": "standard"
+  }
+}

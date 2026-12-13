@@ -1,0 +1,202 @@
+{
+ "about": "09 食事記録の毎日の直し: 前回と同じ → 記録した食事を直す（量・品の削除・食事の削除と取り消し）→ 前の日・暦で日付を選ぶ → 月の記録 → 商品表に無いバーコード → 栄養成分表示を撮って読む → 記録（次からはバーコードで出る）",
+ "steps": [
+  {
+   "tap": "launcher.icon:meal_log"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "tap": "button:朝食に手入力で足す",
+   "note": "区切りの＋: 上に「前回と同じ」（1 回押すと前回の中身をまとめて足す）"
+  },
+  {
+   "wait": 800
+  },
+  {
+   "shot": "30-add-again"
+  },
+  {
+   "tap": "text:前回の朝食と同じ"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "shot": "31-copied"
+  },
+  {
+   "tap": "text:朝食　",
+   "note": "記録した食事を後で直す"
+  },
+  {
+   "wait": 800
+  },
+  {
+   "shot": "32-detail"
+  },
+  {
+   "tap": "css:.p09-detail .p09-dish .d-top",
+   "note": "行を押すと量と「削除」"
+  },
+  {
+   "wait": 500
+  },
+  {
+   "shot": "33-detail-open"
+  },
+  {
+   "tap": "button:削除"
+  },
+  {
+   "wait": 700
+  },
+  {
+   "shot": "34-item-deleted"
+  },
+  {
+   "tap": "button:取り消す"
+  },
+  {
+   "wait": 700
+  },
+  {
+   "tap": "text:朝食　"
+  },
+  {
+   "wait": 800
+  },
+  {
+   "tap": "button:食事を削除",
+   "note": "食事ごと削除（トーストで取り消せる）"
+  },
+  {
+   "wait": 700
+  },
+  {
+   "shot": "35-meal-deleted"
+  },
+  {
+   "tap": "button:取り消す"
+  },
+  {
+   "wait": 700
+  },
+  {
+   "tap": "button:前の日",
+   "note": "日付の行で前の日へ（その日に足すこともできる）"
+  },
+  {
+   "wait": 700
+  },
+  {
+   "shot": "36-yesterday"
+  },
+  {
+   "tap": "button:日付を選ぶ"
+  },
+  {
+   "wait": 800
+  },
+  {
+   "shot": "37-day-pick"
+  },
+  {
+   "tap": "css:.p09-cal.pick .pc-grid .d:nth-child(19)"
+  },
+  {
+   "wait": 800
+  },
+  {
+   "shot": "38-day-10"
+  },
+  {
+   "tap": "css:.p09-dn-today"
+  },
+  {
+   "wait": 600
+  },
+  {
+   "tap": "tab:review"
+  },
+  {
+   "wait": 700
+  },
+  {
+   "tap": "css:.p09-cal + div .row:nth-child(2)",
+   "note": "月の暦: 目標内の日と超えた日"
+  },
+  {
+   "wait": 600
+  },
+  {
+   "shot": "39-month"
+  },
+  {
+   "tap": "tab:today"
+  },
+  {
+   "wait": 600
+  },
+  {
+   "tap": "button:バーコード"
+  },
+  {
+   "until": "code.state == 'found'",
+   "timeout": 10000
+  },
+  {
+   "wait": 700
+  },
+  {
+   "tap": "button:記録する"
+  },
+  {
+   "wait": 1200
+  },
+  {
+   "tap": "button:バーコード",
+   "note": "見本の商品表に無い番号"
+  },
+  {
+   "until": "code.state == 'missing'",
+   "timeout": 10000
+  },
+  {
+   "wait": 900
+  },
+  {
+   "shot": "40-missing"
+  },
+  {
+   "tap": "button:成分表示を撮る",
+   "note": "栄養成分表示を撮って数字を読む"
+  },
+  {
+   "wait": 1600
+  },
+  {
+   "shot": "41-label-reading"
+  },
+  {
+   "until": "code.state == 'label_read'",
+   "timeout": 10000
+  },
+  {
+   "wait": 900
+  },
+  {
+   "shot": "42-label"
+  },
+  {
+   "tap": "button:記録する"
+  },
+  {
+   "wait": 1200
+  },
+  {
+   "shot": "43-label-added"
+  }
+ ]
+}

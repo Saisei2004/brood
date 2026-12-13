@@ -1,7 +1,7 @@
 // p06 ひび帳: 探す（recipe.search の仮の画面の中身）。入力欄・絞り込み・最近の検索・結果（一致した所を強調）・0 件の文言。
 // 打つたびに 80ms 待って探す（題名・本文・タグ・場所・声の文字。かなとカナ・全角半角を区別しない）。マイクを押すと声で探せる。
 import { registerBlock } from '../../../../core/registry.js';
-import { h, icon, pressable, rc, photoImg, metaLine, marked, ensureLock, firstPhoto, J } from './common.js';
+import { h, icon, pressable, rc, photoImg, metaLine, marked, ensureLock, firstPhoto, fmtDur, J } from './common.js';
 import { emptyState, section } from '../../../../ui/kit.js';
 import { jDate, entryTitle, search, norm } from '../../../ext/p06/journal.js';
 
@@ -84,10 +84,11 @@ registerBlock('ui._p06_search', {
         h('span', { class: 'p06-main' },
           h('span', { class: 'p06-hit-d num' }, jDate(e.occurred_at, { year: new Date(e.occurred_at).getFullYear() !== new Date(rt.now()).getFullYear() })),
           h('span', { class: 'p06-title' }, marked(entryTitle(e), termMarks(entryTitle(e), terms))),
-          sn && sn.field !== 'title' ? h('span', { class: 'p06-ex' }, sn.field !== 'body' ? h('span', { class: 'p06-hit-f' }, FIELD[sn.field] || '') : null, ...marked(sn.text, sn.marks)) : null,
+          sn && sn.field !== 'title' ? h('span', { class: 'p06-ex' }, sn.field === 'transcript' && sn.at ? h('span', { class: 'p06-hit-f au' }, icon('mic'), fmtDur(sn.at.s)) : sn.field !== 'body' ? h('span', { class: 'p06-hit-f' }, FIELD[sn.field] || '') : null, ...marked(sn.text, sn.marks)) : null,
           metaLine(rt, e, { audio: false, draft: false })),
         ph ? photoImg(ph.file, { size: 132, cls: 'p06-thumb', alt: '' }) : null);
-      pressable(b, () => { remember(st.q); c.exec(item.tap || 'go:entry', { row: e }); });
+      // 声の文字に当たった時は、読む画面でその発言の 2 秒前から再生する（personas/06 S5-3）
+      pressable(b, () => { remember(st.q); c.exec(item.tap || 'go:entry', { row: e, ...(sn?.at ? { seek: { aid: sn.at.aid, s: sn.at.s, ms: Math.max(0, sn.at.s - 2000), q: Date.now() } } : {}) }); });
       return b;
     }
     function idle() {

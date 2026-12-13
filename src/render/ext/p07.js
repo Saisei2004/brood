@@ -474,8 +474,85 @@ function drawFixedBg(g, rnd) {
   g.restore();
 }
 
+// ================================================================ 機材の備品ラベル（QR）
+// 研究室の測定器の側面（粉体塗装の灰色の鉄板）に貼った白いラベル。QR は 29×29（型番 3 の形: 位置検出・位置合わせ・タイミング）
+function qrModules(seed) {
+  const n = 29, m = Array.from({ length: n }, () => Array(n).fill(0)), fixed = Array.from({ length: n }, () => Array(n).fill(false));
+  const finder = (r0, c0) => { for (let r = -1; r <= 7; r++) for (let c = -1; c <= 7; c++) { const y = r0 + r, x = c0 + c; if (y < 0 || x < 0 || y >= n || x >= n) continue; const d = Math.max(Math.abs(r - 3), Math.abs(c - 3)); m[y][x] = d === 3 || d <= 1 ? 1 : 0; fixed[y][x] = true; } };
+  finder(0, 0); finder(0, n - 7); finder(n - 7, 0);
+  for (let r = -2; r <= 2; r++) for (let c = -2; c <= 2; c++) { const d = Math.max(Math.abs(r), Math.abs(c)); m[22 + r][22 + c] = d === 1 ? 0 : 1; fixed[22 + r][22 + c] = true; }
+  for (let i = 8; i < n - 8; i++) { m[6][i] = m[i][6] = i % 2 ? 0 : 1; fixed[6][i] = fixed[i][6] = true; }
+  for (let i = 0; i < 9; i++) { if (!fixed[8][i]) fixed[8][i] = true; if (!fixed[i][8]) fixed[i][8] = true; }
+  m[n - 8][8] = 1; fixed[n - 8][8] = true;
+  const rnd = mulberry32(seed);
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (!fixed[y][x]) m[y][x] = rnd() < 0.5 ? 1 : 0;
+  for (let i = 0; i < 9; i++) { if (i !== 6) { m[8][i] = rnd() < 0.5 ? 1 : 0; m[i][8] = rnd() < 0.5 ? 1 : 0; } }
+  return m;
+}
+function drawQr(g, x, y, size, seed) {
+  const m = qrModules(seed), n = m.length, q = size / (n + 2); // 静かな余白 1 マス
+  g.fillStyle = '#16181c';
+  for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (m[r][c]) g.fillRect(x + (c + 1) * q, y + (r + 1) * q, q + 0.25, q + 0.25);
+}
+function drawLabel(g, rnd) {
+  const w = W + 2 * M, h = H + 2 * M;
+  g.save(); g.translate(-M, -M);
+  // 粉体塗装の鉄板（上から下へ少し暗く）＋細かい凹凸
+  const bg = g.createLinearGradient(0, 0, w * 0.4, h); bg.addColorStop(0, '#9aa0a3'); bg.addColorStop(0.55, '#868c90'); bg.addColorStop(1, '#6c7276');
+  g.fillStyle = bg; g.fillRect(0, 0, w, h);
+  speckle(g, 0, 0, w, h, 5200, rnd, ['rgba(255,255,255,0.10)', 'rgba(30,34,38,0.12)', 'rgba(255,255,255,0.05)'], [0.4, 1.1]);
+  // 放熱の切り込み（上）
+  for (let i = 0; i < 9; i++) {
+    const vx = 52 + i * 36, vy = 46;
+    g.fillStyle = '#2a2e31'; g.beginPath(); g.roundRect(vx, vy, 22, 92, 11); g.fill();
+    const lg = g.createLinearGradient(vx, 0, vx + 22, 0); lg.addColorStop(0, 'rgba(0,0,0,0.5)'); lg.addColorStop(1, 'rgba(255,255,255,0.08)');
+    g.fillStyle = lg; g.beginPath(); g.roundRect(vx + 1, vy + 1, 20, 90, 10); g.fill();
+    g.strokeStyle = 'rgba(255,255,255,0.22)'; g.lineWidth = 1; g.beginPath(); g.roundRect(vx - 0.5, vy - 0.5, 23, 93, 11.5); g.stroke();
+  }
+  // 板の継ぎ目とリベット
+  g.fillStyle = 'rgba(30,34,38,0.55)'; g.fillRect(0, h * 0.7, w, 2); g.fillStyle = 'rgba(255,255,255,0.18)'; g.fillRect(0, h * 0.7 + 2, w, 1);
+  for (const rx of [30, w - 30]) for (const ry of [30, h * 0.7 - 22, h * 0.7 + 24]) {
+    const sg = g.createRadialGradient(rx - 1.5, ry - 1.5, 0.5, rx, ry, 6); sg.addColorStop(0, '#d9dcde'); sg.addColorStop(1, '#5d6366');
+    g.fillStyle = sg; g.beginPath(); g.arc(rx, ry, 5.5, 0, TAU); g.fill();
+  }
+  // 下の机（作業台のゴム板）と這うケーブル
+  g.fillStyle = '#2f3a36'; g.fillRect(0, h * 0.86, w, h * 0.14);
+  speckle(g, 0, h * 0.86, w, h * 0.14, 900, rnd, ['rgba(255,255,255,0.06)', 'rgba(0,0,0,0.2)']);
+  g.strokeStyle = '#141619'; g.lineWidth = 9; g.lineCap = 'round';
+  g.beginPath(); g.moveTo(w * 0.72, h * 0.7); g.bezierCurveTo(w * 0.78, h * 0.8, w * 0.6, h * 0.86, w * 0.36, h * 0.93); g.lineTo(-10, h * 0.95); g.stroke();
+  g.strokeStyle = 'rgba(255,255,255,0.12)'; g.lineWidth = 2;
+  g.beginPath(); g.moveTo(w * 0.72 - 3, h * 0.7); g.bezierCurveTo(w * 0.78 - 3, h * 0.8 - 2, w * 0.6, h * 0.86 - 3, w * 0.36, h * 0.93 - 3); g.lineTo(-10, h * 0.95 - 3); g.stroke();
+  // 左上からの光
+  const lg = g.createRadialGradient(w * 0.2, h * 0.12, 40, w * 0.3, h * 0.3, h * 0.8); lg.addColorStop(0, 'rgba(255,250,235,0.16)'); lg.addColorStop(1, 'rgba(0,0,0,0.12)');
+  g.fillStyle = lg; g.fillRect(0, 0, w, h);
+  g.restore();
+  // ラベル（白い樹脂のシール。角は丸く、少し傾く）
+  const q = SCENES.label.objects[0].box;
+  const lx = 0.115 * W, ly = 0.268 * H, lw = 0.77 * W, lh = 0.222 * H;
+  g.save(); g.translate(lx + lw / 2, ly + lh / 2); g.rotate(-0.006); g.translate(-lx - lw / 2, -ly - lh / 2);
+  g.shadowColor = 'rgba(0,0,0,0.28)'; g.shadowBlur = 5; g.shadowOffsetY = 1.5;
+  g.fillStyle = '#f7f6f1'; g.beginPath(); g.roundRect(lx, ly, lw, lh, 10); g.fill();
+  g.shadowColor = 'transparent';
+  // 上端の色帯（研究室の色）
+  g.save(); g.beginPath(); g.roundRect(lx, ly, lw, lh, 10); g.clip();
+  g.fillStyle = '#1f5f8b'; g.fillRect(lx, ly, lw, 9);
+  const shine = g.createLinearGradient(lx, ly, lx + lw, ly + lh); shine.addColorStop(0, 'rgba(255,255,255,0.0)'); shine.addColorStop(0.45, 'rgba(255,255,255,0.22)'); shine.addColorStop(0.55, 'rgba(255,255,255,0.0)');
+  g.restore();
+  // QR（world の枠いっぱい。正方形）
+  const qs = Math.min(q.w * W, q.h * H);
+  drawQr(g, q.x * W + (q.w * W - qs) / 2, q.y * H + (q.h * H - qs) / 2, qs, 2481);
+  // 文字
+  for (const l of linesOf('label')) fitText(g, l.text, l.box.x * W, (l.box.y + l.box.h * 0.8) * H, l.px, l.bold ? 'b' : '', SANS, l.box.w * W, l.block === 't2' || l.block === 't4' ? '#5a5e66' : '#1b1d22');
+  // 区切り線と、端の小さな印字
+  g.fillStyle = 'rgba(27,29,34,0.25)'; g.fillRect(0.56 * W, 0.425 * H, 0.27 * W, 1);
+  g.fillStyle = shine; g.beginPath(); g.roundRect(lx, ly, lw, lh, 10); g.fill();
+  // すれと汚れ
+  speckle(g, lx + 4, ly + lh * 0.55, lw - 8, lh * 0.42, 160, rnd, ['rgba(60,55,45,0.10)', 'rgba(255,255,255,0.4)']);
+  g.restore();
+}
+
 // ================================================================ 公開
-const BUILDERS = { desk: drawDesk, book: drawBook, sign: drawSign, package: drawPackage, mug_fixed: drawFixedBg };
+const BUILDERS = { desk: drawDesk, book: drawBook, sign: drawSign, package: drawPackage, label: drawLabel, mug_fixed: drawFixedBg };
 // 写真の素材（fixtures/img/visual_lens/。絵の余白 M を含めた (W+2M)×(H+2M) の 2 倍の大きさ）。
 // 読み込めるまでは手続きの絵で代わりに描く。物の位置は world.js の表をこの写真に合わせてある
 const PHOTOS = { desk: 'desk.webp' };

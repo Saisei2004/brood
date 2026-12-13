@@ -144,3 +144,53 @@
 .p03-title-field:focus-within { box-shadow: none; }
 /* 一覧から開いた詳細（T01 の灰色の地）では、カードは白（地の上のカード） */
 .p03-summary.detail .p03-card, .p03-summary.detail .p03-pb.plain { background: var(--surface-card-on-grouped); }
+
+/* ---------- 手動ラップ（記録中のボタン・まとめの表）---------- */
+/* ラップ: 灰色の地＋アクセントの文字の副ボタン。記号の上に名前の縦 2 段で幅を取らない */
+.p03-ctl > .btn.p03-lapbtn { flex: 0 0 76px; flex-direction: column; gap: 2px; padding: 0; background: var(--fill-quiet); color: var(--accent); font-size: var(--type-footnote); }
+.p03-ctl > .btn.p03-lapbtn .icon { width: 20px; height: 20px; fill: none; }
+.p03-ctl > .btn.p03-lapbtn .label { font-size: var(--type-footnote); font-weight: var(--w-semibold); }
+.p03-laps { display: flex; flex-direction: column; }
+.p03-lapr { display: grid; grid-template-columns: 28px 1fr 1fr 1fr; align-items: center; gap: var(--space-3); min-height: 36px; font-size: var(--type-subhead); font-variant-numeric: tabular-nums; }
+.p03-lapr + .p03-lapr:not(.head) { border-top: 0.5px solid var(--separator); }
+.p03-lapr.head { min-height: 28px; font-size: var(--type-footnote); color: var(--label-secondary); }
+.p03-lapr .n { color: var(--label-secondary); }
+.p03-lapr small { font-size: var(--type-caption); color: var(--label-secondary); margin-left: 2px; }
+.p03-lapr.best .p { color: var(--accent); font-weight: var(--w-semibold); }
+
+/* ---------- 距離のグラフ（ペース・標高・心拍）---------- */
+.p03-charts { padding: var(--space-2) 0; }
+.p03-chart-read { min-height: 22px; display: flex; flex-wrap: wrap; gap: 0 var(--space-4); font-size: var(--type-footnote); color: var(--label-secondary); font-variant-numeric: tabular-nums; margin-bottom: var(--space-3); }
+.p03-chart-read b { color: var(--label-primary); font-weight: var(--w-semibold); }
+.p03-chart { display: block; width: 100%; height: auto; overflow: visible; touch-action: none; cursor: crosshair; }
+.p03-chart .lbl { font-size: 12px; fill: var(--label-primary); font-weight: var(--w-semibold); }
+.p03-chart .rng, .p03-chart .tick { font-size: 11px; fill: var(--label-secondary); font-variant-numeric: tabular-nums; }
+.p03-chart .base, .p03-chart .tickl { stroke: var(--separator); stroke-width: 0.5; }
+.p03-chart .ln { fill: none; stroke-width: 1.75; stroke-linejoin: round; stroke-linecap: round; }
+.p03-chart .ln.pace { stroke: var(--accent); }
+.p03-chart .ln.alt { stroke: var(--label-secondary); }
+.p03-chart .area { fill: color-mix(in srgb, var(--label-tertiary) 22%, transparent); }
+.p03-chart .ln.hr { stroke: var(--state-danger); }
+.p03-chart .vl { stroke: var(--label-primary); stroke-width: 1; }
+.p03-chart .cur circle { fill: var(--bg-base); stroke: var(--label-primary); stroke-width: 2; }
+.p03-route .p03-mark { fill: var(--label-primary); stroke: var(--bg-base); stroke-width: 3; }
+
+/* ---------- 体感のきつさ・メモ ---------- */
+.p03-feel { display: flex; flex-direction: column; gap: var(--space-6); }
+.p03-rpe-card { padding: var(--space-4) var(--space-4) var(--space-3); }
+.p03-rpe { display: grid; grid-template-columns: repeat(10, 1fr); gap: var(--space-2); }
+.p03-rpe-b { all: unset; box-sizing: border-box; height: 36px; border-radius: var(--radius-s); display: grid; place-items: center; cursor: pointer; background: var(--fill-quiet); color: var(--label-primary); font-size: var(--type-subhead); font-weight: var(--w-semibold); font-variant-numeric: tabular-nums; }
+.p03-rpe-b[aria-checked="true"] { background: var(--accent); color: var(--on-accent); }
+.p03-rpe-b:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.p03-rpe-ends { display: flex; justify-content: space-between; margin-top: var(--space-2); font-size: var(--type-caption); color: var(--label-secondary); }
+.p03-note-card { padding: var(--space-2) var(--space-4); }
+.p03-note { all: unset; box-sizing: border-box; display: block; width: 100%; min-height: 44px; padding: var(--space-3) 0; font-size: var(--type-body); line-height: var(--lh-body); color: var(--label-primary); white-space: pre-wrap; resize: none; }
+.p03-note::placeholder { color: var(--label-tertiary); }
+.phone .p03-note:focus, .phone .p03-note:focus-visible { outline: none; }
+.p03-summary.detail .p03-rpe-b { background: var(--fill-quiet); }
+
+/* ---------- 履歴の絞り込み ---------- */
+.p03-filter { padding: 0 0 var(--space-3); }
+/* 台本・読み上げで送られた時に、下端の保存の枠・タブバーの裏に隠れない */
+.p03-rpe-card, .p03-note-card, .p03-sec-laps .p03-card, .p03-charts { scroll-margin-bottom: 170px; }
+.p03-filter .chip { scroll-margin-bottom: 320px; }

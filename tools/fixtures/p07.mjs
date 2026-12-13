@@ -1,6 +1,6 @@
 // ペルソナ 07（なにこれ・visual_lens）の録画のフィクスチャ。tools/make-fixtures.mjs から読む（単独でも node tools/fixtures/p07.mjs で動く）。
 // 作る物（fixtures/rec/visual_lens/）:
-//   desk_tour.json       舞台用。机→本→看板→商品の箱を順に映す 3 分（指の操作なし）
+//   desk_tour.json       舞台用。机→本→看板→商品の箱→機材の備品ラベル（QR）を順に映す 4 分（指の操作なし）
 //   desk_live.json       試験 T-DET-01。場面が 6 秒ごとに替わり、物を押しては戻る
 //   sign_translate.json  試験 T-TRN-01。看板に向けて翻訳に切り替え、2 回撮る
 //   mug_teach.json       試験 T-TEACH-01。固定カメラでマグカップを回しながら声で教える
@@ -20,7 +20,7 @@ function writeRec(name, rec) {
 }
 const rec = (name, duration_ms, streams, labels = []) => ({ format: 'dodai-rec/1', app: APP, name, started_at: started, duration_ms, streams, labels });
 // 場面の切り替え表 [[秒, 場面], ...] から 0.5 秒ごとの camera の話題を作る（明るさは場面ごとに少し違う）
-const LUX = { desk: 0.58, book: 0.62, sign: 0.47, package: 0.6, mug_fixed: 0.55 };
+const LUX = { desk: 0.58, book: 0.62, sign: 0.47, package: 0.6, label: 0.56, mug_fixed: 0.55 };
 function cameraStream(plan, dur, extra = () => ({})) {
   const samples = [];
   for (let t = 0; t <= dur; t += 500) {
@@ -31,7 +31,7 @@ function cameraStream(plan, dur, extra = () => ({})) {
 }
 
 // 舞台用
-writeRec('desk_tour', rec('desk_tour', 180000, { camera: cameraStream([[0, 'desk'], [45, 'book'], [90, 'sign'], [135, 'package']], 180000) }));
+writeRec('desk_tour', rec('desk_tour', 240000, { camera: cameraStream([[0, 'desk'], [45, 'book'], [90, 'sign'], [135, 'package'], [180, 'label']], 240000) }));
 
 // T-DET-01
 writeRec('desk_live', rec('desk_live', 30000, {

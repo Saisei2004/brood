@@ -1,4 +1,5 @@
 // 依存なしの静的サーバー。mock/ を根にし、/spec/ は ../spec を、/node_modules/ は mock/node_modules を返す。
+// POST /api/recordings（録画の保存）と POST /api/make（「作る」の生成。gen/make.mjs）も受ける。
 // 使い方: node serve.mjs [port]   （既定 5180）
 import { createServer } from 'node:http';
 import { readFile, stat, writeFile, mkdir } from 'node:fs/promises';
@@ -45,6 +46,26 @@ createServer(async (req, res) => {
       await mkdir(dir, { recursive: true });
       await writeFile(join(dir, `${doc.name}.json`), JSON.stringify(doc));
       res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ ok: true, path: `out/rec/${doc.app}/${doc.name}.json` }));
+      return;
+    }
+    // 「まとめて頼む」の解釈（中身は server/command.mjs）
+    if (req.method === 'POST' && path === '/api/command') { await (await import('./server/command.mjs')).handleCommand(req, res); return; }
+    // 「作る」の本物の生成（gen/make.mjs）。頼む言葉 {text}、または質問への答え {job, answers} を受け、進み具合を 1 行 1 件の JSON で流す。
+    // 鍵（GEMINI_API_KEY）はこの PC の中だけで使い、ブラウザへは返さない。
+    if (req.method === 'POST' && path === '/api/make') {
+      // 試しの道具（gen/try-app.mjs）が立てる server は DODAI_NO_GEN=1。誤って生成（有料の呼び出し）を走らせない
+      if (process.env.DODAI_NO_GEN === '1') { res.writeHead(503, { 'content-type': 'text/plain; charset=utf-8' }).end('この server では生成を止めています（DODAI_NO_GEN=1）'); return; }
+      const chunks = []; let size = 0;
+      for await (const c of req) { size += c.length; if (size > 64 * 1024) { res.writeHead(413).end('too large'); return; } chunks.push(c); }
+      let body;
+      try { body = JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}'); } catch { res.writeHead(400).end('bad json'); return; }
+      res.writeHead(200, { 'content-type': 'application/x-ndjson; charset=utf-8', 'cache-control': 'no-store' });
+      const send = (e) => { const { yaml, ...rest } = e; res.write(JSON.stringify(e.type === 'done' ? { ...rest, yaml } : rest) + '\n'); };
+      try {
+        const { make } = await import('./gen/make.mjs');
+        await make({ text: body.text, job: body.job, answers: body.answers, emit: send });
+      } catch (e) { send({ type: 'failed', stage: 0, reason: '作り始められませんでした', detail: String(e.message || e) }); }
+      res.end();
       return;
     }
     if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405).end('method not allowed'); return; }

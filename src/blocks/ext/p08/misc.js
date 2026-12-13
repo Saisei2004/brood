@@ -106,16 +106,22 @@ claim('output.pc', {
 });
 
 // ---- 見守り（画面を消しても聞き続ける）----
+// 黙って止まらない: 通話・ほかのアプリの録音で一時停止したら知らせ、戻れば自動で再開する（録画の session の話題）。
+// 電池（録画の device の話題）: 充電していない時に 20% 未満で曲の認識を止めて知らせる音だけに絞り、10% 未満で止めて知らせる。
+// 出口: on・paused（null｜call｜taken）・saving・status・summary（止めた理由 reason つき）。出来事: started・paused・resumed・saving・stopped
+const PAUSE_TEXT = { call: '通話中のため一時停止しています', taken: 'ほかのアプリがマイクを使っているため止まっています' };
 claim('ctrl.background', {
   create(api) {
     const rt = api.runtime;
     const maxMs = 12 * 3600e3;
-    api.set('on', false); api.set('status', '止めています'); api.set('summary', null);
+    api.set('on', false); api.set('status', '止めています'); api.set('summary', null); api.set('paused', null); api.set('saving', false);
+    const notify = (text) => rt.effect({ type: 'notify', text, title: rt.def.meta.name, interruption: 'time_sensitive', silent: false });
     const statusText = () => {
+      if (api.out.paused) return PAUSE_TEXT[api.out.paused] || '一時停止しています';
       const alert = nodeOfType(rt, 'proc.filter');
       const last = alert?.out.last;
       if (last && rt.t - last.t < 120000) return `${last.name}: 鳴っています`;
-      return '見守り中・静か';
+      return api.out.saving ? '見守り中・電池を節約中' : '見守り中・静か';
     };
     const summarize = (from, to) => {
       const rows = api.db.has('sound_events') ? api.db.all('SELECT * FROM "sound_events" WHERE started_at >= ? AND started_at <= ?', [from, to], 'sound_events') : [];
@@ -123,19 +129,52 @@ claim('ctrl.background', {
       for (const r of rows) { if (r.status === 'rejected') continue; const cand = r.status === 'candidate'; const k = `${cand ? 'c' : 'f'}:${r.label}`; const e = by.get(k) || { name: r.name, label: r.label, count: 0, times: [], ids: [], candidate: cand }; e.count++; e.times.push(r.started_at); e.ids.push(r.id); by.set(k, e); }
       return { from, to, items: [...by.values()].sort((a, b) => b.count - a.count), notified: rows.filter((r) => r.notified).length };
     };
-    const stop = (reason) => {
+    const stop = (reason, extra = {}) => {
       if (!api.out.on) return;
-      api.set('on', false); api.set('status', '止めています');
+      api.set('on', false); api.set('status', '止めています'); api.set('paused', null); api.set('saving', false);
       const sum = summarize(api.out.started_at, rt.now());
-      api.set('summary', { ...sum, reason });
+      api.set('summary', { ...sum, reason, ...extra, paused_ms: api.out.paused_ms || 0 });
       api.signal('stopped', { reason });
-      if (reason !== 'user') rt.effect({ type: 'notify', text: '見守りが止まりました', title: rt.def.meta.name, silent: false });
+      if (reason === 'battery') notify(`電池が残り${Math.round((extra.battery ?? 0.09) * 100)}%になったため、見守りを止めました`);
+      else if (reason !== 'user') notify('見守りが止まりました');
     };
+    function checkSession(t) {
+      const s = sampleStream(api.replay('session'), t)?.state || 'ok';
+      const want = s === 'ok' ? null : s;
+      if (want === api.out.paused) return;
+      if (want) {
+        api.set('paused', want); api.set('paused_t', t);
+        api.signal('paused', { why: want });
+        notify(want === 'call' ? '通話中のため、見守りを一時停止しました。通話が終わると再開します' : '見守りが止まっています。ほかのアプリがマイクを使っています');
+      } else {
+        api.set('paused_ms', (api.out.paused_ms || 0) + (t - api.out.paused_t));
+        api.set('paused', null);
+        api.signal('resumed', {});
+        notify('見守りを再開しました');
+      }
+    }
+    function checkBattery(t) {
+      const d = sampleStream(api.replay('device'), t);
+      if (!d) return;
+      api.set('battery', d.battery);
+      if (d.charging) { if (api.out.saving) api.set('saving', false); return; }
+      if (d.battery < 0.1) { stop('battery', { battery: d.battery }); return; }
+      if (d.battery < 0.2 && !api.out.saving) {
+        api.set('saving', true);
+        api.signal('saving', { battery: d.battery });
+        const song = nodeOfType(rt, 'input.song_recognize');
+        if (song?.out.auto) song.inst.actions?.stop?.();
+        notify(`電池が残り${Math.round(d.battery * 100)}%です。知らせる音を聞き分けるだけにして、曲の認識を止めました`);
+      }
+    }
     return {
       update(t) {
         if (!api.out.on) return;
         if (rt.perm.microphone === false) { stop('mic'); return; }
         if (t - api.out.t0 > maxMs) { stop('max'); return; }
+        checkSession(t);
+        checkBattery(t);
+        if (!api.out.on) return;
         api.set('status', statusText());
       },
       actions: {
@@ -147,10 +186,11 @@ claim('ctrl.background', {
       },
     };
     function start() {
-          if (api.out.on) return;
-          if (rt.perm.microphone === false) { rt.effect({ type: 'toast', text: 'マイクが使えないため見守れません' }); return; }
-          api.set('on', true); api.set('t0', rt.t); api.set('started_at', rt.now()); api.set('summary', null); api.set('status', '見守り中・静か');
-          api.signal('started', {});
+      if (api.out.on) return;
+      if (rt.perm.microphone === false) { rt.effect({ type: 'toast', text: 'マイクが使えないため見守れません' }); return; }
+      api.set('on', true); api.set('t0', rt.t); api.set('started_at', rt.now()); api.set('summary', null); api.set('status', '見守り中・静か');
+      api.set('paused', null); api.set('paused_ms', 0); api.set('saving', false);
+      api.signal('started', {});
     }
   },
 });

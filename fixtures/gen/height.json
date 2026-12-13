@@ -1,0 +1,173 @@
+{
+ "format": "dodai-gen/1",
+ "id": "95dcf104",
+ "at": "2026-12-13T16:51:42.819Z",
+ "request": "子どもの身長を記録して、伸びをグラフで見たい",
+ "plan": {
+  "name": "身長きろく",
+  "summary": "子どもの身長を記録し成長をグラフで振り返る"
+ },
+ "questions": [
+  {
+   "text": "何人分の成長を記録しますか？",
+   "choices": [
+    "1人だけ",
+    "きょうだい複数人"
+   ]
+  },
+  {
+   "text": "体重も一緒に記録しますか？",
+   "choices": [
+    "身長のみ",
+    "体重も記録する"
+   ]
+  }
+ ],
+ "answers": [
+  "1人だけ",
+  "身長のみ"
+ ],
+ "models": {
+  "build": "gemini-3.8-flash",
+  "understand": "gemini-3.8-flash"
+ },
+ "thinking": "low",
+ "prompt": {
+  "hash": "f6f2ba50f4",
+  "bytes": 33024,
+  "file": "out/gen/prompts/f6f2ba50f4.md"
+ },
+ "calls": [
+  {
+   "phase": "understand",
+   "model": "gemini-3.8-flash",
+   "usage": {
+    "prompt": 255,
+    "output": 132,
+    "thinking": 0,
+    "cached": 0
+   },
+   "ms": 2341
+  },
+  {
+   "phase": "build",
+   "model": "gemini-3.8-flash",
+   "usage": {
+    "prompt": 9920,
+    "output": 657,
+    "thinking": 0,
+    "cached": 0
+   },
+   "ms": 5817
+  }
+ ],
+ "tokens": {
+  "prompt": 10175,
+  "output": 789,
+  "thinking": 0
+ },
+ "usd": 0.0106,
+ "jpy": 1.64,
+ "seconds": 8.7,
+ "repairs": 0,
+ "ok": true,
+ "checks": [
+  {
+   "ok": true,
+   "errors": [],
+   "size": {
+    "raw": 1.9,
+    "gz": 0.9
+   }
+  }
+ ],
+ "size": {
+  "raw": 1.9,
+  "gz": 0.9
+ },
+ "result": {
+  "ok": true,
+  "app": {
+   "id": "child_height",
+   "name": "身長きろく",
+   "icon": "ruler",
+   "accent": "teal",
+   "about": "子どもの身長を記録し、推移をグラフで振り返ります"
+  },
+  "reason": null,
+  "detail": null
+ },
+ "yaml": "spec: dodai/1\nmeta:\n  id: child_height\n  name: 身長きろく\n  version: 1\n  icon: ruler\n  accent: teal\n  description: 子どもの身長を記録し、推移をグラフで振り返ります\n  entry: home\n\ndata:\n  tables:\n    heights:\n      height_cm: real\n      measured_at: date\n      memo: text?\n\nnodes:\n  latest_record:\n    type: proc.aggregate\n    source: \"heights order by measured_at desc limit 1\"\n    op: max\n    field: height_cm\n  max_height:\n    type: proc.aggregate\n    source: heights\n    op: max\n    field: height_cm\n  min_height:\n    type: proc.aggregate\n    source: heights\n    op: min\n    field: height_cm\n\nscreens:\n  home:\n    type: tabs\n    tabs:\n      - {screen: main, label: 記録, icon: ruler}\n      - {screen: history, label: 履歴, icon: list.bullet}\n      - {screen: settings, label: 設定, icon: gearshape}\n  main:\n    title: 身長きろく\n    body:\n      - {type: ui.metric, label: 最新の身長（cm）, value: \"${latest_record.latest ? latest_record.latest.height_cm : '--'}\", prominence: hero}\n      - {type: ui.text, text: \"これまでに${round(max_height.value - min_height.value, 1)}cm伸びました\", when: \"max_height.value > min_height.value\"}\n      - {type: ui.chart, kind: line, source: \"heights order by measured_at asc\", x: measured_at, y: [height_cm]}\n      - {type: ui.button, label: 記録, icon: plus, role: primary, tap: \"sheet:add\"}\n  history:\n    title: 履歴\n    body:\n      - type: ui.list\n        source: \"heights order by measured_at desc\"\n        row:\n          title: \"${height_cm} cm\"\n          subtitle: \"${measured_at}${memo ? '・' + memo : ''}\"\n        swipe: [delete]\n        empty: 身長の記録がここに並びます\n  add:\n    type: sheet\n    title: 身長の記録\n    body:\n      - type: ui.form\n        bind: heights\n        fields:\n          - {bind: height_cm, label: 身長（cm）, kind: number, step: 0.1}\n          - {bind: measured_at, label: 測定日, kind: date}\n          - {bind: memo, label: メモ, kind: text, optional: true}\n        submit: \"write:heights\"\n",
+ "events": [
+  {
+   "t": 0,
+   "type": "stage",
+   "stage": 0,
+   "label": "理解"
+  },
+  {
+   "t": 2341,
+   "type": "plan",
+   "name": "身長きろく",
+   "summary": "子どもの身長を記録し成長をグラフで振り返る"
+  },
+  {
+   "t": 2341,
+   "type": "questions",
+   "questions": [
+    {
+     "text": "何人分の成長を記録しますか？",
+     "choices": [
+      "1人だけ",
+      "きょうだい複数人"
+     ]
+    },
+    {
+     "text": "体重も一緒に記録しますか？",
+     "choices": [
+      "身長のみ",
+      "体重も記録する"
+     ]
+    }
+   ]
+  },
+  {
+   "t": 2341,
+   "type": "answers",
+   "answers": [
+    "1人だけ",
+    "身長のみ"
+   ]
+  },
+  {
+   "t": 2341,
+   "type": "stage",
+   "stage": 1,
+   "label": "組み立て"
+  },
+  {
+   "t": 8163,
+   "type": "stage",
+   "stage": 2,
+   "label": "検査"
+  },
+  {
+   "t": 8674,
+   "type": "stage",
+   "stage": 3,
+   "label": "配置"
+  },
+  {
+   "t": 8674,
+   "type": "done",
+   "app": {
+    "id": "child_height",
+    "name": "身長きろく",
+    "icon": "ruler",
+    "accent": "teal",
+    "about": "子どもの身長を記録し、推移をグラフで振り返ります"
+   },
+   "yaml": "spec: dodai/1\nmeta:\n  id: child_height\n  name: 身長きろく\n  version: 1\n  icon: ruler\n  accent: teal\n  description: 子どもの身長を記録し、推移をグラフで振り返ります\n  entry: home\n\ndata:\n  tables:\n    heights:\n      height_cm: real\n      measured_at: date\n      memo: text?\n\nnodes:\n  latest_record:\n    type: proc.aggregate\n    source: \"heights order by measured_at desc limit 1\"\n    op: max\n    field: height_cm\n  max_height:\n    type: proc.aggregate\n    source: heights\n    op: max\n    field: height_cm\n  min_height:\n    type: proc.aggregate\n    source: heights\n    op: min\n    field: height_cm\n\nscreens:\n  home:\n    type: tabs\n    tabs:\n      - {screen: main, label: 記録, icon: ruler}\n      - {screen: history, label: 履歴, icon: list.bullet}\n      - {screen: settings, label: 設定, icon: gearshape}\n  main:\n    title: 身長きろく\n    body:\n      - {type: ui.metric, label: 最新の身長（cm）, value: \"${latest_record.latest ? latest_record.latest.height_cm : '--'}\", prominence: hero}\n      - {type: ui.text, text: \"これまでに${round(max_height.value - min_height.value, 1)}cm伸びました\", when: \"max_height.value > min_height.value\"}\n      - {type: ui.chart, kind: line, source: \"heights order by measured_at asc\", x: measured_at, y: [height_cm]}\n      - {type: ui.button, label: 記録, icon: plus, role: primary, tap: \"sheet:add\"}\n  history:\n    title: 履歴\n    body:\n      - type: ui.list\n        source: \"heights order by measured_at desc\"\n        row:\n          title: \"${height_cm} cm\"\n          subtitle: \"${measured_at}${memo ? '・' + memo : ''}\"\n        swipe: [delete]\n        empty: 身長の記録がここに並びます\n  add:\n    type: sheet\n    title: 身長の記録\n    body:\n      - type: ui.form\n        bind: heights\n        fields:\n          - {bind: height_cm, label: 身長（cm）, kind: number, step: 0.1}\n          - {bind: measured_at, label: 測定日, kind: date}\n          - {bind: memo, label: メモ, kind: text, optional: true}\n        submit: \"write:heights\"\n"
+  }
+ ]
+}

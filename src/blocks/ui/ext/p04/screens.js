@@ -17,7 +17,15 @@ const DAY = 86400000;
 const sod = (ms) => { const d = new Date(ms); d.setHours(0, 0, 0, 0); return d.getTime(); };
 const spNode = (rt) => [...rt.nodes.values()].find((n) => n.cfg.type === 'recipe.set_progress');
 const spec = (row) => { const s = row?.spec; if (!s) return {}; if (typeof s === 'string') { try { return JSON.parse(s); } catch { return {}; } } return s; };
-const RULE_PART = { knee_forward: '膝', trunk: '上体', back: '背中', hips: '腰', elbow: '肘' };
+const RULE_PART = { knee_forward: '膝', trunk: '上体', back: '背中', hips: '腰', elbow: '肘', hold_high: '腰の高さ', hold_low: '腰の高さ' };
+// 回数を数える角度の関節 → グラフの題名と説明（種目ごと）
+const DEPTH_TEXT = {
+  knee: ['一番しゃがんだ時の膝の角度', '角度が小さいほど深くしゃがめています'],
+  elbow: ['一番下ろした時の肘の角度', '角度が小さいほど深く下ろせています'],
+  hip: ['一番曲げた時の腰の角度', '角度が小さいほど深く曲げられています'],
+};
+const isHold = (ex) => ex?.kind === 'hold';
+const amount = (ex, r) => (isHold(ex) ? `${Math.round((r.hold_ms ?? 0) / 1000)}秒` : `${r.reps_corrected ?? r.reps ?? 0}回`);
 
 // ---------- 始める: メニューの行 ----------
 registerBlock('ui.list', {
@@ -90,9 +98,10 @@ registerBlock('ui.card', {
       const sp = spNode(rt);
       const ex = rt.db.get('exercises', row.exercise_id);
       const target = sp?.out.target;
+      if (isHold(ex)) { box.replaceChildren(...holdResult(rt, row, ex, target, sp), auto); return; }
       const reps = row.reps_corrected ?? row.reps ?? 0;
       const edit = h('button', { class: 'p04-edit', 'aria-label': '回数を直す' }, '編集');
-      pressable(edit, () => c.exec('sheet:fix_count'));
+      pressable(edit, () => { stopAuto(); c.exec('sheet:fix_count'); });
       const num = h('div', { class: 'p04-r-num', role: 'group', 'aria-label': `回数 ${reps}${target ? `、目標${target}` : ''}回` },
         h('span', { class: 'n num' }, String(reps)), target ? h('span', { class: 'of num' }, `/ ${target}`) : null, h('span', { class: 'u' }, '回'), edit);
       const kicker = sp ? `${sp.out.set_no}セット目　おつかれさまでした` : '';
@@ -106,13 +115,46 @@ registerBlock('ui.card', {
         { title: '深さ', value: tries ? `${tries}回中${deep}回が十分` : '—' },
         { title: '指摘', value: notes || 'なし' },
       ]);
-      box.replaceChildren(h('div', { class: 'hero p04-hero' }, h('div', { class: 'h-kicker' }, kicker), h('div', { class: 'h-title' }, ex?.name ?? ''), num, note), facts);
+      box.replaceChildren(h('div', { class: 'hero p04-hero' }, h('div', { class: 'h-kicker' }, kicker), h('div', { class: 'h-title' }, ex?.name ?? ''), num, note), facts, auto);
     };
+    // 次のセットが残っていれば、10 秒で自動で休憩に入る（2m 先から押しに来なくてよい。§10 P04・設計 C-5）。
+    // 「止める」か「編集」で止まり、あとは下の「次のセット」で進む
+    const autoT = h('span', { class: 'p04-auto-t' }), autoBar = h('i');
+    const autoStop = h('button', { class: 'p04-auto-x' }, '止める');
+    const auto = h('div', { class: 'p04-auto', role: 'timer', style: { display: 'none' } }, h('div', { class: 'p04-auto-row' }, autoT, autoStop), h('div', { class: 'p04-auto-bar' }, autoBar));
+    let until = null, stopped = false;
+    const stopAuto = () => { stopped = true; auto.style.display = 'none'; };
+    pressable(autoStop, stopAuto);
+    c.live(() => {
+      const sp = spNode(rt)?.out || {};
+      const on = !stopped && sp.state === 'summary' && sp.sets_left > 0 && !rt.nav?.sheet;
+      if (!on) { if (auto.style.display !== 'none') auto.style.display = 'none'; if (sp.state !== 'summary') until = null; return; }
+      until ??= rt.t + 10000;
+      const left = Math.max(0, Math.ceil((until - rt.t) / 1000));
+      if (auto.style.display) auto.style.display = '';
+      const tx = `${left}秒後に休憩に入ります`;
+      if (autoT.textContent !== tx) { autoT.textContent = tx; autoBar.style.width = `${(1 - (until - rt.t) / 10000) * 100}%`; }
+      if (rt.t >= until) { stopped = true; c.exec('emit:next'); }
+    });
     draw();
     c.onData(draw);
     return box;
   },
 }, { app: APP });
+
+// プランクの結果: 主役は保てた秒数（目標つき）。崩れて時計が止まった回数を言葉で
+function holdResult(rt, row, ex, target, sp) {
+  const secs = Math.round((row.hold_ms ?? 0) / 1000);
+  const ev = rt.db.all('SELECT rule, COUNT(*) AS n FROM form_events WHERE set_id = ? GROUP BY rule', [row.id]);
+  const stops = ev.reduce((a, e) => a + (String(e.rule).startsWith('hold') ? e.n : 0), 0);
+  const num = h('div', { class: 'p04-r-num', role: 'group', 'aria-label': `保てた時間 ${secs}秒${target ? `、目標${target}秒` : ''}` },
+    h('span', { class: 'n num' }, String(secs)), target ? h('span', { class: 'of num' }, `/ ${target}`) : null, h('span', { class: 'u' }, '秒'));
+  const kicker = sp ? `${sp.out.set_no}セット目　おつかれさまでした` : '';
+  const facts = list([
+    { title: '時計が止まった', value: stops ? `${stops}回（腰の高さ）` : 'なし' },
+  ]);
+  return [h('div', { class: 'hero p04-hero' }, h('div', { class: 'h-kicker' }, kicker), h('div', { class: 'h-title' }, ex?.name ?? ''), num), facts];
+}
 
 // ---------- 深さのグラフ（十分な深さの線つき）----------
 registerBlock('ui.chart', {
@@ -126,11 +168,14 @@ registerBlock('ui.chart', {
       const set = rows[0] ? rt.db.get('sets', rows[0].set_id) : null;
       const ex = set ? rt.db.get('exercises', set.exercise_id) : null;
       const bottom = spec(ex).count?.bottom ?? null;
+      const exNow = ex || (c.scope.row?.exercise_id ? rt.db.get('exercises', c.scope.row.exercise_id) : rt.db.get('exercises', spNode(rt)?.out.item?.exercise_id));
+      if (isHold(exNow)) { box.replaceChildren(); return; }   // プランクは回ごとの深さが無い
+      const [title, foot] = DEPTH_TEXT[spec(exNow).angles?.primary?.[1]] || DEPTH_TEXT.knee;
       const data = rows.map((r) => ({ label: r.idx, y: Math.round(r.min_angle) }));
-      const ch = chart({ kind: 'line', data, unit: '°', height: 150, title: '一番しゃがんだ時の膝の角度', goal: bottom, highlight: 'none', emptyText: '2回以上数えるとグラフが出ます', a11y: `膝の角度。${bottom ? `${bottom}度より小さければ十分な深さ` : ''}` });
+      const ch = chart({ kind: 'line', data, unit: '°', height: 150, title, goal: bottom, highlight: 'none', emptyText: '2回以上数えるとグラフが出ます', a11y: `膝の角度。${bottom ? `${bottom}度より小さければ十分な深さ` : ''}` });
       const g = ch.querySelector('.goal-t');
       if (g) g.textContent = 'この線より下なら十分';
-      box.replaceChildren(section(h('div', { class: 'chart-card p04-depth-chart' }, ch), { footer: '横軸は何回目か。角度が小さいほど深くしゃがめています' }));
+      box.replaceChildren(section(h('div', { class: 'chart-card p04-depth-chart' }, ch), { footer: `横軸は何回目か。${foot}` }));
     };
     draw();
     c.onData(draw);
@@ -141,8 +186,9 @@ registerBlock('ui.chart', {
 // ---------- 休憩 ----------
 registerBlock('ui.timer', {
   render(item, c, base) {
+    if (item._cam) return holdCounter(c);
     const el = base(item, c);
-    if (item._cam || item.mode === 'stopwatch') return el;
+    if (item.mode === 'stopwatch') return el;
     el.classList.add('p04-rest');
     const hint = h('p', { class: 'p04-rest-voice' }, icon('mic.fill'), h('span', {}, '「延長」「次」と言っても操作できます'));
     el.append(hint);
@@ -150,6 +196,32 @@ registerBlock('ui.timer', {
     return el;
   },
 }, { app: APP });
+
+// ---------- プランク: カメラの右上に残りの秒（回数と同じ場所・同じ大きさ）。崩れて時計が止まると橙の枠と「止めています」----------
+function holdCounter(c) {
+  const rt = c.rt;
+  const lab = h('div', { class: 'c-label' }), num = h('span', { class: 'c-num num' }), of = h('span', { class: 'c-of' }, '秒');
+  const fill = h('i');
+  const el = h('div', { class: 'cam-count p04-hold', role: 'timer', 'aria-live': 'off' }, lab, h('div', {}, num, of), h('div', { class: 'p04-hold-bar' }, fill));
+  let key = '';
+  c.live(() => {
+    const sp = spNode(rt)?.out || {};
+    const hold = [...rt.nodes.values()].find((n) => n.cfg.type === 'proc.hold_timer')?.out || {};
+    const target = Number(sp.target) || 0, done = Number(hold.elapsed) || 0;
+    const left = Math.max(0, target - done);
+    const stop = sp.state === 'active' && hold.holding === false;
+    const setTxt = sp.sets_total > 1 ? `${sp.set_no}/${sp.sets_total}セット` : '';
+    const k = `${left}|${stop}|${setTxt}|${target}`;
+    if (k === key) return;
+    key = k;
+    lab.textContent = stop ? '止めています' : setTxt || 'のこり';
+    num.textContent = String(left);
+    fill.style.width = `${target ? Math.min(100, (done / target) * 100) : 0}%`;
+    el.classList.toggle('stop', stop);
+    el.setAttribute('aria-label', `残り${left}秒${stop ? '。姿勢が崩れたため時計を止めています' : ''}`);
+  });
+  return el;
+}
 
 // ---------- 履歴（その日のメニュー 1 行）----------
 function sessionsWithSets(rt) {
@@ -215,7 +287,7 @@ registerBlock('ui._p04_session', {
         const n = (perEx.get(name) || 0) + 1; perEx.set(name, n);
         const ev = rt.db.all('SELECT rule, COUNT(*) AS n FROM form_events WHERE set_id = ? AND rule != ? GROUP BY rule', [r.id, 'depth']);
         const notes = ev.map((e) => `${RULE_PART[e.rule] || 'フォーム'} ${e.n}回`).join('・');
-        return { title: `${name}　${n}セット目`, subtitle: `${hm(r.started_at)}${notes ? `・指摘 ${notes}` : ''}`, value: `${r.reps_corrected ?? r.reps}回`, onTap: () => c.exec('go:set_detail', { row: r }) };
+        return { title: `${name}　${n}セット目`, subtitle: `${hm(r.started_at)}${notes ? `・指摘 ${notes}` : ''}`, value: amount(rt.db.get('exercises', r.exercise_id), r), onTap: () => c.exec('go:set_detail', { row: r }) };
       });
       const mins = s.ended_at ? Math.max(1, Math.round((s.ended_at - s.started_at) / 60000)) : null;
       box.replaceChildren(
@@ -243,3 +315,50 @@ registerBlock('ui.button', {
     return el;
   },
 }, { app: APP });
+
+// ---------- メニューを終えた時のまとめ（T11。設計 C-11）----------
+// 主役は「何をどれだけやったか」: 種目ごとの合計（回数・秒）。前回比は同じメニューの前回がある時だけ（作り物の数字を出さない）
+registerBlock('ui._p04_done', {
+  render(item, c) {
+    const rt = c.rt;
+    const box = h('div', { class: 'p04-done' });
+    const draw = () => {
+      const sid = spNode(rt)?.out.session?.id;
+      const x = sid ? sessionsWithSets(rt).find((y) => y.s.id === sid) : null;
+      if (!x) { box.replaceChildren(); return; }
+      const s = x.s;
+      const mins = s.ended_at ? Math.max(1, Math.round((s.ended_at - s.started_at) / 60000)) : null;
+      const byEx = (sets) => {
+        const m = new Map();
+        for (const r of sets) {
+          const ex = rt.db.get('exercises', r.exercise_id);
+          const k = r.exercise_id;
+          const e = m.get(k) || { ex, sets: 0, reps: 0, secs: 0, stops: 0 };
+          e.sets++; e.reps += Number(r.reps_corrected ?? r.reps) || 0; e.secs += Math.round((r.hold_ms ?? 0) / 1000);
+          m.set(k, e);
+        }
+        return m;
+      };
+      const now = byEx(x.sets);
+      const prevS = s.menu_id ? rt.db.all('SELECT * FROM sessions WHERE menu_id = ? AND started_at < ? ORDER BY started_at DESC LIMIT 1', [s.menu_id, s.started_at], 'sessions')[0] : null;
+      const prev = prevS ? byEx(rt.db.all('SELECT * FROM sets WHERE session_id = ?', [prevS.id], 'sets')) : null;
+      const rows = [...now.values()].map((e) => {
+        const hold = isHold(e.ex);
+        const v = hold ? e.secs : e.reps, u = hold ? '秒' : '回';
+        const p = prev?.get(e.ex?.id);
+        const pv = p ? (hold ? p.secs : p.reps) : null;
+        const diff = pv == null ? null : v - pv;
+        const vs = diff == null ? null : diff === 0 ? '前回と同じ' : `前回より${diff > 0 ? '+' : '−'}${Math.abs(diff)}${u}`;
+        return { title: e.ex?.name ?? '', subtitle: [`${e.sets}セット`, vs].filter(Boolean).join('・'), value: `${v}${u}` };
+      });
+      box.replaceChildren(
+        h('div', { class: 'hero p04-hero' }, h('div', { class: 'h-kicker' }, '今日のメニューは終わりです'), h('div', { class: 'h-title' }, x.name),
+          h('div', { class: 'p04-done-sub' }, `${jpDate(s.started_at)} ${hm(s.started_at)}〜${s.ended_at ? hm(s.ended_at) : ''}`)),
+        h('div', { class: 'metric-grid p04-s-grid' }, metric({ label: '時間', value: mins ?? '—', unit: '分', size: 'm' }), metric({ label: 'セット', value: x.sets.length, unit: '', size: 'm' })),
+        list(rows, { header: '種目ごと', footer: prevS ? `前回（${jpDate(prevS.started_at)}）の同じメニューと比べています` : null }));
+    };
+    draw();
+    c.onData(draw);
+    return box;
+  },
+});

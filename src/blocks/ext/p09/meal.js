@@ -7,9 +7,12 @@
 // 録画の再生（画面なしの試験）では、話題 camera の scene が食卓、話題 touch の target（start/shutter/save）が操作。
 // 操作の時刻はアプリを開いてからの時間（ms）。ブラウザでは録画の操作は使わない（指で操作する）。
 import { claim } from './claim.js';
-import { SCENES, SLOT_LABEL, slotAt, ymd, nutrientsOf, sumOf, confLevel, rnd, seedSampleHistory, seedLearning, amountText } from './food.js';
+import { SCENES, SLOT_LABEL, slotAt, ymd, nutrientsOf, sumOf, confLevel, rnd, seedSampleHistory, seedLearning, amountText, lastSlotMeal, rescale, LABEL_SAMPLES } from './food.js';
 
 const headless = () => typeof document === 'undefined';
+// 過去の日に足す時の時刻（区分ごとのふつうの時刻）
+const SLOT_HM = { breakfast: [7, 30], lunch: [12, 15], dinner: [19, 0], snack: [15, 0] };
+const mdText = (date) => { const [, m, d] = date.split('-').map(Number); return `${m}月${d}日`; };
 const STAGES = ['切り出し', '端末内で判定', 'クラウドで確認', '量を推定'];
 
 function foodsOf(db) {
@@ -34,6 +37,27 @@ claim('recipe.capture_ask', {
 
     const setItems = (items) => { o.items = items.map((it, i) => ({ ...it, idx: i, n: i + 1, level: confLevel(it.conf), amount: amountText(foods[it.food], it.grams) })); o.total = sumOf(o.items); o.title = `${o.slot_label}・${o.items.length}品`; };
     const itemFor = (food, grams, extra = {}) => { const f = foods[food]; return { food, name: f?.name ?? food, unit: f?.unit, unit_g: f?.unit_g, grams, ...nutrientsOf(f || { kcal: 0, p: 0, f: 0, c: 0, salt: 0 }, grams), ...extra }; };
+
+    // 記録する日: 今日の画面で見ている日（前の日を見ていればその日。時刻は区分のふつうの時刻）
+    function target(slot) {
+      const d = rt.nodes.get('day')?.out, now = rt.now();
+      if (!d?.back) return { date: ymd(now), at: now, pre: '' };
+      const [hh, mm] = SLOT_HM[slot] || [12, 0];
+      return { date: d.date, at: d.view + (hh * 60 + mm) * 60000, pre: `${mdText(d.date)}の` };
+    }
+    // 食事の合計を中身から計算し直す。中身が無くなった食事は消す（消した行を返す）
+    function retotal(mealId) {
+      const items = db.all('SELECT * FROM meal_items WHERE meal_id = ?', [mealId], 'meal_items');
+      if (items.length) { db.update('meals', mealId, sumOf(items)); return null; }
+      const meal = db.get('meals', mealId);
+      if (meal) db.remove('meals', mealId);
+      return meal;
+    }
+    const slotMeals = (date, slot) => db.all('SELECT * FROM meals WHERE date = ? AND slot = ? ORDER BY at', [date, slot], 'meals');
+    const itemsOf = (ids) => (ids.length ? db.all(`SELECT * FROM meal_items WHERE meal_id IN (${ids.map(() => '?').join(',')}) ORDER BY created_at`, ids, 'meal_items') : []);
+    // 消した食事と中身を元に戻す（トーストの「取り消す」）
+    const putBack = (meals, items) => { for (const m of meals) if (!db.get('meals', m.id)) db.insert('meals', m); for (const it of items) if (!db.get('meal_items', it.id)) db.insert('meal_items', it); for (const m of meals) retotal(m.id); };
+    const toast = (text, undo, icon) => (rt.effect ? rt.effect({ type: 'toast', text, icon, undo }) : null);
 
     function start(scope = {}) {
       const req = scope.row && scope.row.food && scope.row.need ? scope.row : null;
@@ -104,19 +128,19 @@ claim('recipe.capture_ask', {
     }
 
     function addToSlot({ slot, method, items }) {
-      const now = rt.now(), date = ymd(now);
+      const { date, at } = target(slot);
       let meal = db.all('SELECT * FROM meals WHERE date = ? AND slot = ? ORDER BY at DESC LIMIT 1', [date, slot], 'meals')[0];
-      if (!meal) meal = db.insert('meals', { date, slot, at: now, method, kcal: 0, p: 0, f: 0, c: 0, salt: 0 });
-      for (const it of items) db.insert('meal_items', { meal_id: meal.id, food: it.food, name: it.name, grams: it.grams, kcal: it.kcal, p: it.p, f: it.f, c: it.c, salt: it.salt, source: it.source, conf: it.conf ?? null });
-      const tot = sumOf(db.all('SELECT * FROM meal_items WHERE meal_id = ?', [meal.id], 'meal_items'));
-      db.update('meals', meal.id, tot);
-      return meal;
+      const fresh = !meal;
+      if (!meal) meal = db.insert('meals', { date, slot, at, method, kcal: 0, p: 0, f: 0, c: 0, salt: 0 });
+      const added = items.map((it) => db.insert('meal_items', { meal_id: meal.id, food: it.food, name: it.name, grams: it.grams, kcal: it.kcal, p: it.p, f: it.f, c: it.c, salt: it.salt, source: it.source, conf: it.conf ?? null }));
+      retotal(meal.id);
+      return { meal, fresh, added };
     }
 
     function save() {
       if (o.state !== 'result' || !o.items.length) return;
-      const now = rt.now();
-      const meal = db.insert('meals', { date: ymd(now), slot: o.slot, at: now, method: 'photo', scene: o.scene, ...o.total });
+      const tg = target(o.slot);
+      const meal = db.insert('meals', { date: tg.date, slot: o.slot, at: tg.at, method: 'photo', scene: o.scene, ...o.total });
       for (const it of o.items) {
         const corrected = !!it.corrected;
         db.insert('meal_items', { meal_id: meal.id, food: it.food, name: it.name, grams: it.grams, kcal: it.kcal, p: it.p, f: it.f, c: it.c, salt: it.salt, conf: it.conf, est_grams: it.est_grams ?? null, corrected, source: it.source, box: it.box || null });
@@ -127,7 +151,7 @@ claim('recipe.capture_ask', {
         if (hit) { const got = rq.got + hit; db.update('data_requests', rq.id, { got, status: got >= rq.need ? 'done' : 'open' }); }
       }
       o.saved_count += 1; o.saved_kcal = o.total.kcal; o.last_items = o.items.length;
-      const label = o.slot_label;
+      const label = `${tg.pre}${o.slot_label}`;
       o.state = 'saved';
       api.signal('saved', { meal_id: meal.id, items: o.items.map((it) => ({ food: it.food, corrected: !!it.corrected })) });
       api.exec(['close', 'back', `toast:${label}を記録しました`]);
@@ -184,16 +208,61 @@ claim('recipe.capture_ask', {
           const slot = s.slot || rt.ui?.add_slot?.value || slotAt(rt.now());
           if (rt.ui) delete rt.ui.add_slot;
           addToSlot({ slot, method: 'manual', items: [itemFor(s.food, grams, { source: 'manual' })] });
-          api.exec(['close', `toast:${SLOT_LABEL[slot]}に${f.name}を追加しました`]);
+          api.exec(['close', `toast:${target(slot).pre}${SLOT_LABEL[slot]}に${f.name}を追加しました`]);
         },
-        add_product() {
+        add_product(s = {}) {
           const code = rt.nodes.get('code')?.out;
-          const p = code?.product; if (!p) return;
-          const q = { 半分: 0.5, '1個': 1, '2個': 2 }[rt.ui.qty?.value] ?? 1;
+          const p = s.product || code?.product; if (!p) return;
+          const q = s.product ? 1 : { 半分: 0.5, '1個': 1, '2個': 2 }[rt.ui.qty?.value] ?? 1;
           const it = { food: `jan:${p.barcode}`, name: p.name, grams: Math.round(p.serving_g * q), kcal: Math.round(p.kcal * q), p: Math.round(p.p * q * 10) / 10, f: Math.round(p.f * q * 10) / 10, c: Math.round(p.c * q * 10) / 10, salt: Math.round(p.salt * q * 10) / 10, source: 'barcode' };
           const slot = slotAt(rt.now());
           addToSlot({ slot, method: 'barcode', items: [it] });
-          api.exec(['close', 'back', `toast:${SLOT_LABEL[slot]}に追加しました`]);
+          api.exec(['close', 'back', `toast:${s.toast || `${target(slot).pre}${SLOT_LABEL[slot]}に追加しました`}`]);
+        },
+        // 前回と同じ: 同じ区分の前回の中身を、見ている日のその区分にまとめて足す（取り消せる）
+        copy_last(s) {
+          const slot = s?.slot || rt.ui?.add_slot?.value; if (!SLOT_LABEL[slot]) return;
+          const tg = target(slot);
+          const last = lastSlotMeal(db, slot, tg.date); if (!last) return;
+          if (rt.ui) delete rt.ui.add_slot;
+          const { meal, added } = addToSlot({ slot, method: 'manual', items: last.items.map((it) => ({ ...it, source: 'manual', conf: null })) });
+          api.signal('copied', { slot, n: added.length });
+          api.exec('close');
+          toast(`${tg.pre}${SLOT_LABEL[slot]}に前回と同じ${added.length}品を追加`, () => { for (const it of added) db.remove('meal_items', it.id); retotal(meal.id); });
+        },
+        // ---- 記録した食事を直す（食事の中身のシート）。scope.row = 今日の区切りの行（date・slot）----
+        set_item(s) {
+          const it = db.get('meal_items', s?.id); if (!it) return;
+          const g = Math.max(1, Math.round(Number(s.grams) || 0));
+          if (g === Math.round(it.grams)) return;
+          db.update('meal_items', it.id, { grams: g, ...rescale(it, foods[it.food], g), corrected: true });
+          retotal(it.meal_id);
+        },
+        remove_item(s) {
+          const it = db.get('meal_items', s?.id); if (!it) return;
+          db.remove('meal_items', it.id);
+          const gone = retotal(it.meal_id);
+          if (gone && rt.nav.sheet) api.exec('close');
+          toast(`${it.name.replace(/（.*?）/g, '')}を削除しました`, () => putBack(gone ? [gone] : [], [it]), 'trash');
+        },
+        delete_slot(s) {
+          const row = s?.row; if (!row?.slot || !row.date) return;
+          const meals = slotMeals(row.date, row.slot); if (!meals.length) return;
+          const items = itemsOf(meals.map((m) => m.id));
+          for (const it of items) db.remove('meal_items', it.id);
+          for (const m of meals) db.remove('meals', m.id);
+          api.signal('deleted', { slot: row.slot, n: items.length });
+          api.exec('close');
+          toast(`${SLOT_LABEL[row.slot]}を削除しました`, () => putBack(meals, items), 'trash');
+        },
+        move_slot(s) {
+          const row = s?.row; if (!row?.slot || !SLOT_LABEL[s.slot] || s.slot === row.slot) return;
+          const meals = slotMeals(row.date, row.slot);
+          for (const m of meals) db.update('meals', m.id, { slot: s.slot });
+          const from = row.slot;
+          row.slot = s.slot;
+          api.exec('close');
+          toast(`${SLOT_LABEL[s.slot]}に移しました`, () => { for (const m of meals) db.update('meals', m.id, { slot: from }); row.slot = from; });
         },
         save,
       },
@@ -248,10 +317,24 @@ claim('input.barcode', {
   create(api) {
     const rt = api.runtime, o = api.out;
     const order = ['2012345000018', '2099990000014', '2012345000025'];
-    Object.assign(o, { state: 'idle', value: null, product: null, frames: 0, hint: '', found_count: 0, scans: 0 });
+    Object.assign(o, { state: 'idle', value: null, product: null, frames: 0, hint: '', found_count: 0, scans: 0, label: null, mode: 'code' });
     let t0 = 0, target = null;
     return {
       update() {
+        // 栄養成分表示を読む（商品表に無かった時）: 枠に入れる → 数字を読む → 確かめるシート
+        if (o.state === 'label') {
+          const dt = api.now() - t0;
+          o.frames = dt < 900 ? 0 : Math.min(3, Math.floor((dt - 900) / 300) + 1);
+          o.hint = dt < 900 ? '栄養成分表示を枠に入れてください' : '数字を読んでいます';
+          if (dt >= 2200) {
+            const src = LABEL_SAMPLES[o.value] || { barcode: o.value, name: '', serving: '1個', serving_g: 100, kcal: 0, p: 0, f: 0, c: 0, salt: 0 };
+            o.label = { barcode: o.value, name: src.name, serving: src.serving, serving_g: src.serving_g, kcal: src.kcal, p: src.p, f: src.f, c: src.c, salt: src.salt };
+            o.state = 'label_read'; o.hint = '読み取りました';
+            api.signal('label_read', { value: o.value });
+            api.exec(['haptic:success', 'sheet:label_in']);
+          }
+          return;
+        }
         if (o.state !== 'scanning') return;
         const dt = api.now() - t0;
         o.frames = Math.min(Number(api.get('stable_frames')) || 3, Math.max(0, Math.floor((dt - 700) / 160)));
@@ -274,7 +357,26 @@ claim('input.barcode', {
           t0 = api.now();
           api.exec('go:code_scan');
         },
-        stop() { o.state = 'idle'; api.exec(rt.nav.sheet ? ['close', 'back'] : 'back'); },
+        stop() { o.state = 'idle'; o.mode = 'code'; api.exec(rt.nav.sheet ? ['close', 'back'] : 'back'); },
+        // 商品表に無い → 栄養成分表示を撮って読む
+        read_label() {
+          if (o.state !== 'missing' && o.state !== 'label_read') return;
+          Object.assign(o, { state: 'label', mode: 'label', frames: 0, label: null, hint: '栄養成分表示を枠に入れてください' });
+          t0 = api.now();
+          if (rt.nav.sheet) api.exec('close');
+        },
+        // 読んだ数字を直す（シートの欄）
+        set_label(s) { if (!o.label || !(s?.key in o.label)) return; o.label = { ...o.label, [s.key]: s.key === 'name' || s.key === 'serving' ? String(s.value) : Math.max(0, Number(s.value) || 0) }; },
+        // 商品表に足して、今の食事に記録する（次からはバーコードだけで出る）
+        save_label() {
+          const L = o.label; if (!L) return;
+          const name = (L.name || '').trim() || `商品 ${L.barcode.slice(-4)}`;
+          const p = api.db.insert('products', { barcode: L.barcode, name, short: name, serving: L.serving, serving_g: L.serving_g, kcal: L.kcal, p: L.p, f: L.f, c: L.c, salt: L.salt });
+          o.product = p; o.state = 'found'; o.mode = 'code';
+          const meal = rt.nodes.get('meal');
+          meal?.inst.actions?.add_product?.({ product: p, toast: `${name}を追加しました。次からはバーコードで出ます` });
+          api.signal('label_saved', { barcode: L.barcode });
+        },
         again() { Object.assign(o, { state: 'scanning', frames: 0 }); t0 = api.now(); target = order[o.scans++ % order.length]; o.target = target; api.exec('close'); },
       },
     };

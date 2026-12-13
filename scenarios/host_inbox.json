@@ -1,0 +1,168 @@
+{
+  "about": "土台の通知: ランチャーのベルと未読の数 → 通知（アプリごとに束ねる）→ 束を広げる → 左へ払って「あとで」→ いっぱいに払って消去（取り消せる）→ 押してその小アプリのその画面へ → 届いた通知の帯からその画面へ → すべて既読",
+  "clock": "20:40",
+  "steps": [
+    {
+      "wait": 1200
+    },
+    {
+      "note": "ランチャーの右上のベルに未読の数。小アプリの通知・リマインダー・作成の完了・PCのAIからの頼みが、ここに集まる"
+    },
+    {
+      "shot": "01-launcher"
+    },
+    {
+      "tap": "css:.l-bell"
+    },
+    {
+      "wait": 900
+    },
+    {
+      "shot": "02-inbox"
+    },
+    {
+      "note": "同じ小アプリの通知は重ねて束ねる。押すと広がる"
+    },
+    {
+      "tap": "css:.h-stack[data-app=meal_log] .h-note"
+    },
+    {
+      "wait": 700
+    },
+    {
+      "shot": "03-expanded"
+    },
+    {
+      "note": "左へ払うと「あとで」「消去」。あとでは決めた時刻にもう一度、未読で届く"
+    },
+    {
+      "drag": "css:.h-swipe[data-app=home_control] .h-note",
+      "dx": -120,
+      "dy": 0,
+      "ms": 420
+    },
+    {
+      "wait": 500
+    },
+    {
+      "shot": "04-swiped"
+    },
+    {
+      "tap": "css:.h-swipe[data-app=home_control] .h-act[aria-label=あとで]"
+    },
+    {
+      "wait": 500
+    },
+    {
+      "shot": "05-later-menu"
+    },
+    {
+      "tap": "menu:1時間後"
+    },
+    {
+      "wait": 900
+    },
+    {
+      "note": "いっぱいに払うと消去。トーストの「取り消す」で戻せる"
+    },
+    {
+      "drag": "css:.h-swipe[data-app=maps] .h-note",
+      "dx": -330,
+      "dy": 0,
+      "ms": 480
+    },
+    {
+      "wait": 700
+    },
+    {
+      "shot": "06-dismissed"
+    },
+    {
+      "note": "通知を押すと、その小アプリのその画面を直接開く（ホームではなく。§5.8）"
+    },
+    {
+      "tap": "text:火災報知器"
+    },
+    {
+      "wait": 1600
+    },
+    {
+      "shot": "07-deeplink-ambient"
+    },
+    {
+      "home": true
+    },
+    {
+      "wait": 900
+    },
+    {
+      "note": "ランチャーにいる時に届いた通知は上の帯で出る。押すとその画面へ"
+    },
+    {
+      "host": {
+        "notify": {
+          "app": "journal",
+          "text": "今日の記録がまだです",
+          "link": "dodai://journal/editor"
+        }
+      }
+    },
+    {
+      "wait": 700
+    },
+    {
+      "shot": "08-banner"
+    },
+    {
+      "tap": "css:.h-banner"
+    },
+    {
+      "wait": 1800
+    },
+    {
+      "shot": "09-banner-open"
+    },
+    {
+      "note": "日記は定義で通知の内容を隠す。開くと本人を確かめてから、通知の画面（書く）へ"
+    },
+    {
+      "tap": "text:Face IDで開く"
+    },
+    {
+      "wait": 1500
+    },
+    {
+      "shot": "09b-after-unlock"
+    },
+    {
+      "home": true
+    },
+    {
+      "wait": 800
+    },
+    {
+      "tap": "css:.l-bell"
+    },
+    {
+      "wait": 800
+    },
+    {
+      "tap": "button:その他"
+    },
+    {
+      "wait": 500
+    },
+    {
+      "shot": "10-menu"
+    },
+    {
+      "tap": "menu:すべて既読にする"
+    },
+    {
+      "wait": 700
+    },
+    {
+      "shot": "11-all-read"
+    }
+  ]
+}

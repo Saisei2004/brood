@@ -1,6 +1,6 @@
 // 画面部品（p03 の内部）: 記録中のダッシュボード（DESIGN-SYSTEM §3.4 T04・§10 P03）。
 // 上: 状態の帯（● 記録中＋経過）と鍵。中: 主数字（押すと距離 → 時間 → ペース）・副数字 3 つ・地図の小窓（押すと地図が主）。
-// 下: 一時停止（記録中）／再開（一時停止中・主）と、長押し 1 秒で終了。ロック中は鍵の長押しで解除するまで触れない。
+// 下: ラップ（記録中。灰色の地の副ボタン）・一時停止（記録中）／再開（一時停止中・主）と、長押し 1 秒で終了。ロック中は鍵の長押しで解除するまで触れない。
 import { registerBlock } from '../../../../core/registry.js';
 import { h, icon, pressable } from '../../../../ui/dom.js';
 import { button, holdToConfirm } from '../../../../ui/kit.js';
@@ -70,7 +70,10 @@ registerBlock('ui._p03_live', {
     endBtn.setAttribute('aria-label', '終了。長押しで終了します');
     const endLabel = endBtn.querySelector('.label');
     endLabel.replaceWith(h('span', { class: 'label p03-end-label' }, h('span', { class: 'l1' }, '終了'), h('span', { class: 'l2' }, '長押し')));
-    const ctl = h('div', { class: 'btn-row p03-ctl' }, pauseBtn, resumeBtn, endBtn);
+    // 手動ラップ: 押した所で区切る（1km ごとのスプリットとは別）。走っている間だけ出す
+    const lapBtn = button({ label: 'ラップ', iconName: 'flag', variant: 'secondary', size: 'big', a11y: 'ラップ。ここで区切ります', onTap: () => c.exec(`call:${id}.lap`) });
+    lapBtn.classList.add('p03-lapbtn');
+    const ctl = h('div', { class: 'btn-row p03-ctl' }, lapBtn, pauseBtn, resumeBtn, endBtn);
 
     // ロック中: 案内は鍵のすぐ下に出し、案内そのものも長押しで解除できる
     const shieldHint = h('button', { class: 'p03-shield-hint', 'aria-label': 'ロック中。長押しで解除' }, icon('lock'), h('span', {}, '長押しで解除'));
@@ -90,6 +93,14 @@ registerBlock('ui._p03_live', {
       void r;
     });
     void offLap;
+    // 手動ラップの帯: 「ラップ2　6:52・5'31"/km」（ラップの時間を先に。ストップウォッチの作法）
+    rt.on(`${id}.manual_lap`, (p) => {
+      if (!root.isConnected || !p) return;
+      const pace = p.m > 30 ? `・${paceText(p.s / (p.m / 1000))}/km` : '';
+      lapBand.textContent = `ラップ${p.n}　${clock(p.s)}${pace}`;
+      lapBand.classList.add('on');
+      clearTimeout(lapTimer); lapTimer = setTimeout(() => lapBand.classList.remove('on'), 4000);
+    });
 
     let lastState = '';
     function paint(force = false) {
@@ -105,6 +116,7 @@ registerBlock('ui._p03_live', {
         root.classList.toggle('paused', paused);
         pauseBtn.style.display = st === 'recording' || (st === 'auto_paused' && r.waiting) ? '' : 'none';
         resumeBtn.style.display = paused ? '' : 'none';
+        lapBtn.style.display = st === 'recording' ? '' : 'none';
       }
       let kind = 'recording', text = `記録中　${clock(r.elapsed_s || 0)}`;
       if (st === 'paused') { kind = 'paused'; text = `一時停止中　${clock(r.elapsed_s || 0)}`; }

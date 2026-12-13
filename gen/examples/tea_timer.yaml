@@ -1,0 +1,39 @@
+# 見本 3: お茶の蒸らしタイマー（種類を選ぶ → 残り時間の輪 → 終わったら振動と知らせ。回数を数える）
+spec: dodai/1
+meta:
+  id: tea_timer
+  name: 蒸らし
+  version: 1
+  icon: timer
+  accent: green
+  description: お茶の種類に合わせて蒸らし時間を計り、できたら知らせます
+  permissions:
+    - {kind: notifications, optional: true, reason: 画面を消していても、蒸らし終わりを知らせます}
+  entry: home
+
+settings:
+  tea: {type: "enum(緑茶|紅茶|ハーブ)", default: 緑茶, label: お茶}
+
+data:
+  tables:
+    brews:
+      elapsed_s: int
+
+nodes:
+  steep: {type: input.timer, once_after: "${settings.tea == '紅茶' ? 180 : settings.tea == 'ハーブ' ? 300 : 60}"}
+  log: {type: data.write, from: steep.done, table: brews}
+  count: {type: proc.aggregate, source: "brews where created_at >= ${today}"}
+  haptic: {type: output.haptic}
+
+rules:
+  - {when: steep.done, do: ["haptic:success", {notify: お茶が入りました}]}
+
+screens:
+  home:
+    title: 蒸らし
+    body:
+      - {type: ui.choice, items: [緑茶, 紅茶, ハーブ], bind: settings.tea, when: "steep.state != 'running'"}
+      - {type: ui.timer, seconds: "${steep.left_s}"}
+      - {type: ui.text, text: "今日${count.value}杯目", when: "count.value > 0"}
+      - {type: ui.button, label: 始める, icon: play.fill, role: primary, tap: "start:steep", when: "steep.state != 'running'"}
+      - {type: ui.button, label: 止める, icon: stop.fill, tap: "stop:steep", when: "steep.state == 'running'"}

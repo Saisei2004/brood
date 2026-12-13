@@ -1,0 +1,157 @@
+{
+ "format": "dodai-gen/1",
+ "id": "b291c746",
+ "at": "2026-12-13T16:52:03.775Z",
+ "request": "ランニングの距離とタイムを入れたら、1kmあたりのペースを出してほしい",
+ "plan": {
+  "name": "ラン記録",
+  "summary": "距離とタイムから自動でペースを計算し記録・集計する"
+ },
+ "questions": [
+  {
+   "text": "タイムはどうやって入力しますか？",
+   "choices": [
+    "数値を手入力",
+    "内蔵タイマーで計測"
+   ]
+  }
+ ],
+ "answers": [
+  "数値を手入力"
+ ],
+ "models": {
+  "build": "gemini-3.8-flash",
+  "understand": "gemini-3.8-flash"
+ },
+ "thinking": "low",
+ "prompt": {
+  "hash": "f6f2ba50f4",
+  "bytes": 33024,
+  "file": "out/gen/prompts/f6f2ba50f4.md"
+ },
+ "calls": [
+  {
+   "phase": "understand",
+   "model": "gemini-3.8-flash",
+   "usage": {
+    "prompt": 261,
+    "output": 90,
+    "thinking": 0,
+    "cached": 0
+   },
+   "ms": 1865
+  },
+  {
+   "phase": "build",
+   "model": "gemini-3.8-flash",
+   "usage": {
+    "prompt": 9906,
+    "output": 586,
+    "thinking": 0,
+    "cached": 0
+   },
+   "ms": 4971
+  }
+ ],
+ "tokens": {
+  "prompt": 10167,
+  "output": 676,
+  "thinking": 0
+ },
+ "usd": 0.0102,
+ "jpy": 1.57,
+ "seconds": 7.3,
+ "repairs": 0,
+ "ok": true,
+ "checks": [
+  {
+   "ok": true,
+   "errors": [],
+   "size": {
+    "raw": 1.7,
+    "gz": 0.8
+   }
+  }
+ ],
+ "size": {
+  "raw": 1.7,
+  "gz": 0.8
+ },
+ "result": {
+  "ok": true,
+  "app": {
+   "id": "run_log",
+   "name": "ラン記録",
+   "icon": "figure.run",
+   "accent": "orange",
+   "about": "走った距離と時間から1kmごとのペースを計算して記録します"
+  },
+  "reason": null,
+  "detail": null
+ },
+ "yaml": "spec: dodai/1\nmeta:\n  id: run_log\n  name: ラン記録\n  version: 1\n  icon: figure.run\n  accent: orange\n  description: 走った距離と時間から1kmごとのペースを計算して記録します\n  entry: home\n\ndata:\n  tables:\n    runs:\n      distance_km: real\n      duration_min: int\n      run_date: ts\n\nnodes:\n  total_dist: {type: proc.aggregate, source: runs, op: sum, field: distance_km}\n  run_count: {type: proc.aggregate, source: runs, op: count}\n  history: {type: recipe.history, table: runs, date: run_date, value: distance_km}\n\nscreens:\n  home:\n    type: tabs\n    tabs:\n      - {screen: log_screen, label: 記録, icon: figure.run}\n      - {screen: history, label: 履歴, icon: chart.bar}\n      - {screen: settings, label: 設定, icon: gearshape}\n  log_screen:\n    title: ラン記録\n    body:\n      - {type: ui.metric, label: 総距離（km）, value: \"${round(total_dist.value, 1)}\", prominence: hero}\n      - {type: ui.list, source: \"runs order by run_date desc\", row: {title: \"${distance_km}km・${duration_min}分\", subtitle: \"ペース ${floor(duration_min / distance_km)}分${round((duration_min / distance_km - floor(duration_min / distance_km)) * 60)}秒/km・${date(run_date)}\"}, swipe: [delete], empty: 走った記録がここに並びます}\n      - {type: ui.button, label: 記録, icon: plus, role: primary, tap: \"sheet:add\"}\n  add:\n    type: sheet\n    title: 走った記録\n    body:\n      - type: ui.form\n        bind: runs\n        fields:\n          - {bind: distance_km, label: 距離（km）, kind: number, step: 0.1, default: 5.0}\n          - {bind: duration_min, label: 時間（分）, kind: stepper, default: 30, min: 1, max: 600, step: 1}\n          - {bind: run_date, label: 日時, kind: datetime}\n        submit: \"write:runs\"\n",
+ "events": [
+  {
+   "t": 0,
+   "type": "stage",
+   "stage": 0,
+   "label": "理解"
+  },
+  {
+   "t": 1865,
+   "type": "plan",
+   "name": "ラン記録",
+   "summary": "距離とタイムから自動でペースを計算し記録・集計する"
+  },
+  {
+   "t": 1865,
+   "type": "questions",
+   "questions": [
+    {
+     "text": "タイムはどうやって入力しますか？",
+     "choices": [
+      "数値を手入力",
+      "内蔵タイマーで計測"
+     ]
+    }
+   ]
+  },
+  {
+   "t": 1865,
+   "type": "answers",
+   "answers": [
+    "数値を手入力"
+   ]
+  },
+  {
+   "t": 1865,
+   "type": "stage",
+   "stage": 1,
+   "label": "組み立て"
+  },
+  {
+   "t": 6840,
+   "type": "stage",
+   "stage": 2,
+   "label": "検査"
+  },
+  {
+   "t": 7289,
+   "type": "stage",
+   "stage": 3,
+   "label": "配置"
+  },
+  {
+   "t": 7289,
+   "type": "done",
+   "app": {
+    "id": "run_log",
+    "name": "ラン記録",
+    "icon": "figure.run",
+    "accent": "orange",
+    "about": "走った距離と時間から1kmごとのペースを計算して記録します"
+   },
+   "yaml": "spec: dodai/1\nmeta:\n  id: run_log\n  name: ラン記録\n  version: 1\n  icon: figure.run\n  accent: orange\n  description: 走った距離と時間から1kmごとのペースを計算して記録します\n  entry: home\n\ndata:\n  tables:\n    runs:\n      distance_km: real\n      duration_min: int\n      run_date: ts\n\nnodes:\n  total_dist: {type: proc.aggregate, source: runs, op: sum, field: distance_km}\n  run_count: {type: proc.aggregate, source: runs, op: count}\n  history: {type: recipe.history, table: runs, date: run_date, value: distance_km}\n\nscreens:\n  home:\n    type: tabs\n    tabs:\n      - {screen: log_screen, label: 記録, icon: figure.run}\n      - {screen: history, label: 履歴, icon: chart.bar}\n      - {screen: settings, label: 設定, icon: gearshape}\n  log_screen:\n    title: ラン記録\n    body:\n      - {type: ui.metric, label: 総距離（km）, value: \"${round(total_dist.value, 1)}\", prominence: hero}\n      - {type: ui.list, source: \"runs order by run_date desc\", row: {title: \"${distance_km}km・${duration_min}分\", subtitle: \"ペース ${floor(duration_min / distance_km)}分${round((duration_min / distance_km - floor(duration_min / distance_km)) * 60)}秒/km・${date(run_date)}\"}, swipe: [delete], empty: 走った記録がここに並びます}\n      - {type: ui.button, label: 記録, icon: plus, role: primary, tap: \"sheet:add\"}\n  add:\n    type: sheet\n    title: 走った記録\n    body:\n      - type: ui.form\n        bind: runs\n        fields:\n          - {bind: distance_km, label: 距離（km）, kind: number, step: 0.1, default: 5.0}\n          - {bind: duration_min, label: 時間（分）, kind: stepper, default: 30, min: 1, max: 600, step: 1}\n          - {bind: run_date, label: 日時, kind: datetime}\n        submit: \"write:runs\"\n"
+  }
+ ]
+}

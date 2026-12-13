@@ -1,14 +1,14 @@
 // p05 の描画: 手順を重ねた状態（recipe.compose の結果）を WebGL の 1 回の描画で画素に効かせる。
 // 幾何（切り抜き・水平・90°・反転）→ 消去（背景で埋める）→ 背景ぼかし → 露出・色温度・色合い・影・ハイライト・
-// コントラスト・彩度 → 部分補正（最大 4、空・人・背景・円・塗り）→ フィルタ → 周辺光量 → 背景の白黒/透明。
+// コントラスト・彩度 → 部分補正（最大 4、空・人・背景・円・塗り）→ トーンカーブ（256 の表）→ フィルタ → 周辺光量 → 背景の白黒/透明。
 // 比較（長押し）の時は元の写真をそのまま出す。範囲の表示（赤い塗り）と人の輪郭の光もここで描く。
-import { FILTERS } from '../../../ext/p05/recipe.js';
+import { FILTERS, curveFn } from '../../../ext/p05/recipe.js';
 
 const VS = `attribute vec2 p; varying vec2 vUv; void main(){ vUv = vec2(p.x*0.5+0.5, 0.5-p.y*0.5); gl_Position = vec4(p,0.,1.); }`;
 const FS = `
 precision highp float;
 varying vec2 vUv;
-uniform sampler2D tImg, tClean, tBlur, tMaskA, tMaskB, tBrush, tBlurClean;
+uniform sampler2D tImg, tClean, tBlur, tMaskA, tMaskB, tBrush, tBlurClean, tCurve; uniform float curveOn;
 uniform mat3 M; uniform vec2 srcPx; uniform float compare, time;
 uniform vec4 g1; // exposure contrast highlights shadows
 uniform vec4 g2; // saturation warmth tint vignette
@@ -68,6 +68,7 @@ void main(){
     float w = regionW(code, lShape[i], uv, mA);
     if (w > 0.002) c = mix(c, tone(c, lA[i], lB[i]), w);
   }
+  if (curveOn > 0.5) { c = clamp(c, 0.0, 1.0); c = vec3(texture2D(tCurve, vec2(c.r * 0.996 + 0.002, 0.5)).r, texture2D(tCurve, vec2(c.g * 0.996 + 0.002, 0.5)).r, texture2D(tCurve, vec2(c.b * 0.996 + 0.002, 0.5)).r); }
   if (f2.y > 0.001) {
     vec3 o = c; float l = luma(c);
     vec3 lin = toLin(c); lin *= vec3(1.0 + f1.z*0.4, 1.0, 1.0 - f1.z*0.45); c = toGam(lin);
@@ -116,10 +117,21 @@ export function createRenderer(canvas) {
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
   const loc = gl.getAttribLocation(prog, 'p'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
   const U = new Proxy({}, { get: (o, k) => (k in o ? o[k] : (o[k] = gl.getUniformLocation(prog, k))) });
-  const texNames = ['tImg', 'tClean', 'tBlur', 'tMaskA', 'tMaskB', 'tBrush', 'tBlurClean'];
+  const texNames = ['tImg', 'tClean', 'tBlur', 'tMaskA', 'tMaskB', 'tBrush', 'tBlurClean', 'tCurve'];
   const texs = texNames.map((n, i) => { const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); gl.uniform1i(U[n], i); return t; });
   const upload = (i, src) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, texs[i]); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src); };
-  let photo = null, ver = -1;
+  let photo = null, ver = -1, curveKey = '';
+  const lut = new Uint8Array(256 * 4);
+  const setCurve = (points) => {
+    const key = points ? JSON.stringify(points) : '';
+    if (key === curveKey) return;
+    curveKey = key;
+    const f = curveFn(points);
+    for (let i = 0; i < 256; i++) { const v = Math.round(f(i / 255) * 255); lut.set([v, v, v, 255], i * 4); }
+    gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D, texs[7]);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 256, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, lut);
+  };
+  setCurve(null);
   const brush = document.createElement('canvas');
   return {
     gl,
@@ -175,6 +187,8 @@ export function createRenderer(canvas) {
       gl.uniform1f(U.showReg, showRegion ? (REG[showRegion.region] ?? -1) : -1);
       const ss = showRegion?.shape || {}; gl.uniform3f(U.showShape, ss.x || 0, ss.y || 0, ss.r || 0);
       gl.uniform1f(U.glow, glow);
+      setCurve(st.curve || null);
+      gl.uniform1f(U.curveOn, st.curve ? 1 : 0);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     },
     /** 画面の点（出力の uv）→ 元の写真の uv（塗り・円の位置に使う） */

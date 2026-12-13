@@ -15,6 +15,8 @@ registerBlock('input.camera', {
         const tt = Math.max(0, t - t0);
         const c = sampleStream(cam, tt), p = sampleStream(pose, tt);
         api.set('frame', { t, brightness: c?.brightness ?? 0.55, scene: c?.scene ?? 'room', person: p?.people?.[0]?.kp ?? null, people: p?.people ?? [] });
+        // 静止画（撮った絵）: 模擬では今の映像の枠。AI に聞く部品の input: {image: "${cam.still}"} に入る
+        api.set('still', { kind: 'image', t, scene: c?.scene ?? 'room' });
         api.set('fps', Number(api.get('fps')) || 30);
         api.set('facing', api.get('facing') || 'back');
       },
