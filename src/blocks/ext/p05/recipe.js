@@ -1,0 +1,264 @@
+// 写真編集（p05）の手順（レシピ）の型。Node でも動く（DOM を使わない）。
+// 手順は非破壊: 元の写真は変えず、手順の列から毎回描き直す。1 つずつ外せる・消せる。
+//
+// 手順の種類（kind）
+//   auto    自動補正         params: {exposure, contrast, highlights, shadows, saturation, warmth}
+//   adjust  調整（1 つの値）  key, value（-100〜100。exposure だけ -100〜100 を ±2 段に読む）
+//   filter  フィルタ          name, amount（0〜1）
+//   geom    切り抜き・回転     aspect（'free'|'1:1'|'4:5'|'3:4'|'16:9'）, straighten（度）, quarter（0〜3）, flip（真偽）
+//   subject 人の切り抜き       bg（'keep'|'blur'|'mono'|'clear'）
+//   erase   消去              targets（['p1','p2']）
+//   local   部分補正          region（'sky'|'subject'|'background'|'radial'|'brush'）, shape, params, source（'hand'|'ai'）
+
+export const ADJUST_KEYS = [
+  { key: 'exposure', label: '明るさ' },
+  { key: 'contrast', label: 'コントラスト' },
+  { key: 'highlights', label: 'ハイライト' },
+  { key: 'shadows', label: '影' },
+  { key: 'saturation', label: '彩度' },
+  { key: 'warmth', label: '暖かさ' },
+  { key: 'tint', label: '色合い' },
+  { key: 'vignette', label: '周辺光量' },
+];
+export const ADJUST_LABEL = Object.fromEntries(ADJUST_KEYS.map((a) => [a.key, a.label]));
+
+/** フィルタ。値は描画（gl.js）がそのまま使う */
+export const FILTERS = [
+  { name: 'none', label: '元の色' },
+  { name: 'vivid', label: '鮮やか', sat: 0.32, contrast: 0.1, warm: 0.02 },
+  { name: 'warm', label: '暖かい', warm: 0.22, sat: 0.08, tintS: [0.02, 0.0, -0.03], tintH: [0.04, 0.02, -0.04] },
+  { name: 'cool', label: '涼しい', warm: -0.2, sat: -0.02, tintS: [-0.02, 0.0, 0.03] },
+  { name: 'film', label: 'フィルム', sat: -0.12, contrast: -0.06, fade: 0.07, tintS: [-0.02, 0.03, 0.02], tintH: [0.05, 0.03, -0.03] },
+  { name: 'dusk', label: '夕暮れ', warm: 0.16, sat: 0.05, contrast: 0.08, tintS: [0.0, -0.02, 0.06], tintH: [0.08, 0.03, -0.05] },
+  { name: 'fade', label: '退色', sat: -0.3, contrast: -0.18, fade: 0.12 },
+  { name: 'mono', label: '白黒', mono: 1, contrast: 0.08 },
+  { name: 'mono_hard', label: '硬調白黒', mono: 1, contrast: 0.42, fade: -0.02 },
+];
+export const FILTER_LABEL = Object.fromEntries(FILTERS.map((f) => [f.name, f.label]));
+
+export const ASPECTS = [
+  { key: 'free', label: '自由' },
+  { key: 'orig', label: '元の比' },
+  { key: '1:1', label: '正方形' },
+  { key: '4:5', label: '4:5' },
+  { key: '3:4', label: '3:4' },
+  { key: '16:9', label: '16:9' },
+];
+
+/** 写真ごとに分かっていること（描画の範囲と同じ。Node の試験と AI の模擬が使う） */
+export const PHOTO_META = {
+  beach_portrait: {
+    hasSky: true, skyArea: 0.36, subjects: 1, passersby: ['p1', 'p2'], tilt: 2.3, scene: '海辺',
+    auto: { exposure: 14, contrast: 16, highlights: -28, shadows: 14, saturation: 10, warmth: 6 },
+    note: '空が白っぽく、水平が 2.3° 傾いています',
+  },
+  street_dusk: {
+    hasSky: true, skyArea: 0.27, subjects: 1, passersby: ['p1'], tilt: 0, scene: '街角',
+    auto: { exposure: 18, contrast: 8, highlights: -14, shadows: 30, saturation: 6, warmth: 0 },
+    note: '影の側が暗く沈んでいます',
+  },
+  street_night: {
+    hasSky: false, skyArea: 0.03, subjects: 1, passersby: ['p1'], tilt: 0, scene: '夜の通り',
+    auto: { exposure: 30, contrast: 4, highlights: -20, shadows: 38, saturation: 0, warmth: -4 },
+    note: '全体が暗く、粒が目立ちます',
+  },
+  park_tree: {
+    hasSky: true, skyArea: 0.41, subjects: 0, passersby: ['p1'], tilt: 0, scene: '公園',
+    auto: { exposure: 6, contrast: 12, highlights: -18, shadows: 8, saturation: 8, warmth: 4 },
+    note: '明るさは整っています',
+  },
+};
+
+// ---------------------------------------------------------------- 手順の名前（履歴の一覧に出す）
+export function stepName(s) {
+  switch (s.kind) {
+    case 'auto': return '自動補正';
+    case 'adjust': return `${ADJUST_LABEL[s.key] || s.key} ${signed(s.value)}`;
+    case 'filter': return `${FILTER_LABEL[s.name] || s.name}${s.amount < 0.995 ? ` ${Math.round(s.amount * 100)}%` : ''}`;
+    case 'geom': {
+      const p = [];
+      if (s.straighten) p.push(`水平 ${signedDeg(s.straighten)}`);
+      if (s.quarter) p.push(`回転 ${s.quarter * 90}°`);
+      if (s.flip) p.push('左右反転');
+      if (s.aspect && s.aspect !== 'free' && s.aspect !== 'orig') p.push(`切り抜き ${s.aspect}`);
+      return p.join('・') || '切り抜き';
+    }
+    case 'subject': return { blur: '背景をぼかす', mono: '背景を白黒に', clear: '背景を透明に', keep: '人を選ぶ' }[s.bg] || '人の切り抜き';
+    case 'erase': return s.targets?.length > 1 ? `通行人を消す（${s.targets.length}人）` : '通行人を消す';
+    case 'local': return s.name || `${REGION_LABEL[s.region] || '部分'}を補正`;
+    default: return s.kind;
+  }
+}
+export const REGION_LABEL = { sky: '空', subject: '人', background: '背景', radial: '円の範囲', brush: '塗った範囲' };
+const signed = (v) => (v > 0 ? `+${Math.round(v)}` : `${Math.round(v)}`).replace('-', '−');
+const signedDeg = (v) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v).toFixed(1)}°`;
+export { signed, signedDeg };
+
+// ---------------------------------------------------------------- 手順の列 → 描画の状態
+/** 有効な手順を順に重ねて、描画の状態を 1 つ作る */
+export function compose(steps, { draft = null } = {}) {
+  const st = {
+    g: { exposure: 0, contrast: 0, highlights: 0, shadows: 0, saturation: 0, warmth: 0, tint: 0, vignette: 0 },
+    filter: { name: 'none', amount: 1 },
+    geom: { aspect: 'free', straighten: 0, quarter: 0, flip: false },
+    subject: 'none', erase: [], locals: [],
+  };
+  const slider = {};
+  const extra = draft == null ? [] : Array.isArray(draft) ? draft : [draft];
+  const list = [...steps.filter((s) => s.on !== false), ...extra];
+  for (const s of list) {
+    if (s.kind === 'auto') for (const [k, v] of Object.entries(s.params || {})) st.g[k] += v * (s.strength ?? 1);
+    else if (s.kind === 'adjust') slider[s.key] = s.value;
+    else if (s.kind === 'filter') st.filter = { name: s.name, amount: s.amount ?? 1 };
+    else if (s.kind === 'geom') st.geom = { aspect: s.aspect ?? st.geom.aspect, straighten: s.straighten ?? 0, quarter: s.quarter ?? 0, flip: !!s.flip };
+    else if (s.kind === 'subject') st.subject = s.bg;
+    else if (s.kind === 'erase') st.erase = [...new Set([...st.erase, ...(s.targets || [])])];
+    else if (s.kind === 'local') st.locals.push({ region: s.region, shape: s.shape || null, params: scaleParams(s.params, s.strength ?? 1) });
+  }
+  for (const [k, v] of Object.entries(slider)) st.g[k] += v;
+  for (const k of Object.keys(st.g)) st.g[k] = Math.max(-100, Math.min(100, st.g[k]));
+  st.locals = st.locals.slice(-4); // 描画は 4 つまで（それより前は README の未実装）
+  return st;
+}
+export function scaleParams(p = {}, k = 1) { const o = {}; for (const [a, v] of Object.entries(p)) o[a] = v * k; return o; }
+
+/** 調整の今の値（スライダーに出す数字）。自動補正の分は含めない＝自分で動かした値 */
+export function sliderValue(steps, key) {
+  let v = 0;
+  for (const s of steps) if (s.on !== false && s.kind === 'adjust' && s.key === key) v = s.value;
+  return v;
+}
+
+// ---------------------------------------------------------------- 言葉 → 手順（AI の模擬）
+// 本物は proc.ask_ai（端末内のモデル）に「手順の列を JSON で」と頼む。模擬は語で引く規則。
+// 返す物: { ok, text, intent, steps:[手順], lines:[説明], confidence:'high'|'mid'|'low', where:'端末内で推定' }
+//   できない時: { ok:false, reason, message, options:[{label, action}] }
+const RULES = [
+  {
+    intent: 'sky_blue', words: [/空/, /(青|蒼|澄|晴)/],
+    make: (m) => [{ kind: 'local', region: 'sky', source: 'ai', name: '空を青く', params: { warmth: -62, saturation: 46, exposure: -22, contrast: 12 } }],
+    lines: (m) => [`空の範囲（写真の ${Math.round(m.skyArea * 100)}%）を見つけました`, '色温度 −62・彩度 +46・明るさ −22'],
+    needs: 'sky',
+  },
+  {
+    intent: 'sky_sunset', words: [/空/, /(夕焼|夕日|赤く|オレンジ)/],
+    make: () => [{ kind: 'local', region: 'sky', source: 'ai', name: '空を夕焼けに', params: { warmth: 55, saturation: 30, exposure: -8, tint: 12 } }],
+    lines: (m) => [`空の範囲（写真の ${Math.round(m.skyArea * 100)}%）を見つけました`, '色温度 +55・彩度 +30・色合い +12'],
+    needs: 'sky',
+  },
+  {
+    intent: 'blur_bg', words: [/背景/, /(ぼか|ボケ|ぼけ)/],
+    make: () => [{ kind: 'subject', bg: 'blur', source: 'ai' }],
+    lines: () => ['人の範囲を見つけました', '人の外側をぼかします'],
+    needs: 'subject',
+  },
+  {
+    intent: 'erase_people', words: [/(通行人|後ろの人|奥の人|他の人|人を消|人消)/],
+    make: (m) => [{ kind: 'erase', targets: [...m.passersby], source: 'ai' }],
+    lines: (m) => [`消せる人を ${m.passersby.length} 人見つけました`, '周りの景色で埋めます'],
+    needs: 'passersby',
+  },
+  {
+    intent: 'face_bright', words: [/(顔|肌|人)/, /(明る|暗い)/],
+    make: () => [{ kind: 'local', region: 'subject', source: 'ai', name: '人を明るく', params: { exposure: 26, shadows: 20, warmth: 6 } }],
+    lines: () => ['人の範囲を見つけました', '明るさ +26・影 +20'],
+    needs: 'subject',
+  },
+  {
+    intent: 'straighten', words: [/(水平|傾|まっすぐ|真っ直ぐ)/],
+    make: (m) => [{ kind: 'geom', straighten: m.tilt || 0, aspect: 'free', quarter: 0, flip: false, source: 'ai' }],
+    lines: (m) => [m.tilt ? `水平線が ${m.tilt.toFixed(1)}° 傾いています` : '傾きは見つかりませんでした', m.tilt ? `${m.tilt.toFixed(1)}° 回して直します` : '回しません'],
+  },
+  {
+    intent: 'warm', words: [/(暖か|温か|あたたか|夕方っぽ|ぬくもり)/],
+    make: () => [{ kind: 'adjust', key: 'warmth', value: 28, source: 'ai' }],
+    lines: () => ['写真全体の色温度 +28'],
+  },
+  {
+    intent: 'cool', words: [/(涼し|冷た|青っぽ|クール)/],
+    make: () => [{ kind: 'adjust', key: 'warmth', value: -28, source: 'ai' }],
+    lines: () => ['写真全体の色温度 −28'],
+  },
+  {
+    intent: 'bright', words: [/(明るく|明るい|暗い)/],
+    make: () => [{ kind: 'adjust', key: 'exposure', value: 30, source: 'ai' }, { kind: 'adjust', key: 'shadows', value: 22, source: 'ai' }],
+    lines: () => ['明るさ +30・影 +22'],
+  },
+  {
+    intent: 'vivid', words: [/(鮮やか|色を濃|くっきり|はっきり)/],
+    make: () => [{ kind: 'adjust', key: 'saturation', value: 26, source: 'ai' }, { kind: 'adjust', key: 'contrast', value: 14, source: 'ai' }],
+    lines: () => ['彩度 +26・コントラスト +14'],
+  },
+  {
+    intent: 'mono', words: [/(白黒|モノクロ)/],
+    make: () => [{ kind: 'filter', name: 'mono', amount: 1, source: 'ai' }],
+    lines: () => ['フィルタ「白黒」'],
+  },
+  {
+    intent: 'film', words: [/(フィルム|昔|レトロ|懐かし)/],
+    make: () => [{ kind: 'filter', name: 'film', amount: 0.85, source: 'ai' }],
+    lines: () => ['フィルタ「フィルム」85%'],
+  },
+];
+
+export const PROMPT_SUGGESTIONS = ['空を青く', '背景をぼかして', '通行人を消して', '水平を直して', '顔を明るく'];
+
+export function planFromText(text, photoId) {
+  const m = PHOTO_META[photoId] || PHOTO_META.beach_portrait;
+  const said = String(text || '').trim();
+  if (!said) return { ok: false, reason: 'empty', message: 'したいことを入れてください', options: [] };
+  const rule = RULES.find((r) => r.words.every((w) => w.test(said)));
+  if (!rule) {
+    return {
+      ok: false, reason: 'unknown', text: said,
+      message: 'この言い方はまだ手順にできません。下の例から選ぶか、道具で直してください',
+      options: PROMPT_SUGGESTIONS.slice(0, 3).map((s) => ({ label: s, action: 'say', text: s })),
+    };
+  }
+  if (rule.needs === 'sky' && !m.hasSky) {
+    return {
+      ok: false, reason: 'no_sky', text: said, intent: rule.intent,
+      message: '空が見つかりませんでした',
+      options: [
+        { label: '指で空を塗る', action: 'brush' },
+        { label: '写真全体を青っぽくする', action: 'global_cool' },
+        { label: 'やめる', action: 'cancel' },
+      ],
+    };
+  }
+  if (rule.needs === 'subject' && !m.subjects) {
+    return { ok: false, reason: 'no_subject', text: said, intent: rule.intent, message: '人が見つかりませんでした', options: [{ label: '指で範囲を塗る', action: 'brush' }, { label: 'やめる', action: 'cancel' }] };
+  }
+  if (rule.needs === 'passersby' && !m.passersby.length) {
+    return { ok: false, reason: 'no_passersby', text: said, intent: rule.intent, message: '消せる人が見つかりませんでした', options: [{ label: 'やめる', action: 'cancel' }] };
+  }
+  const conf = rule.needs === 'sky' ? (m.skyArea > 0.2 ? 'high' : 'mid') : rule.needs === 'passersby' ? 'mid' : 'high';
+  return {
+    ok: true, text: said, intent: rule.intent,
+    steps: rule.make(m).map((s) => ({ ...s, by: said })),
+    lines: rule.lines(m),
+    confidence: conf, where: '端末内で推定',
+  };
+}
+export const CONFIDENCE_LABEL = { high: 'ほぼ確か', mid: 'たぶん', low: '自信なし' };
+/** 弱め・標準・強め */
+export const STRENGTHS = [{ key: 0.5, label: '弱め' }, { key: 1, label: '標準' }, { key: 1.5, label: '強め' }];
+export function applyStrength(step, k) {
+  if (k === 1) return step;
+  if (step.kind === 'local') return { ...step, strength: k };
+  if (step.kind === 'adjust') return { ...step, value: Math.round(step.value * k) };
+  if (step.kind === 'filter') return { ...step, amount: Math.min(1, step.amount * k) };
+  if (step.kind === 'auto') return { ...step, strength: k };
+  return step;
+}
+
+// ---------------------------------------------------------------- 書き出し
+export const EXPORT_FORMATS = [{ key: 'jpeg', label: 'JPEG' }, { key: 'heic', label: 'HEIC' }, { key: 'png', label: 'PNG' }];
+export const EXPORT_SIZES = [{ key: 'full', label: '原寸', long: 4032 }, { key: 'l', label: '2048', long: 2048 }, { key: 's', label: '1080', long: 1080 }];
+/** 推定のファイルの大きさ（MB） */
+export function estimateSize(fmt, sizeKey, aspect = 3 / 4) {
+  const long = EXPORT_SIZES.find((s) => s.key === sizeKey)?.long || 4032;
+  const px = long * long * Math.min(aspect, 1 / aspect);
+  const bpp = fmt === 'png' ? 11 : fmt === 'heic' ? 1.1 : 2.1;
+  return (px * bpp) / 8 / 1e6;
+}

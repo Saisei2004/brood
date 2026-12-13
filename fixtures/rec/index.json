@@ -1,7 +1,50 @@
 {
+ "activity": [
+  "sample_run_5k"
+ ],
+ "home_control": [
+  "bedroom_cooling",
+  "scene_undo",
+  "taps"
+ ],
+ "journal": [
+  "search_queries",
+  "voice_evening"
+ ],
+ "location_game": [
+  "bus_ride",
+  "walk_gps_jump",
+  "walk_morning"
+ ],
+ "maps": [
+  "noisy_wait",
+  "walk_home",
+  "wrong_turn"
+ ],
+ "meal_log": [
+  "frequent_30",
+  "lunch_karaage"
+ ],
+ "photo_editor": [
+  "export_keep",
+  "night_no_sky",
+  "sky_blue",
+  "undo_toggle"
+ ],
  "pose_fitness": [
   "squat_bad_form",
   "squat_side_30",
   "walk_out"
+ ],
+ "sound_id": [
+  "daytime_noise",
+  "demo_day",
+  "night_monitor"
+ ],
+ "visual_lens": [
+  "desk_live",
+  "desk_tour",
+  "mug_teach",
+  "sign_translate"
  ]
 }

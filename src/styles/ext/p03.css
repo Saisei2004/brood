@@ -1,0 +1,99 @@
+/* ペルソナ p03（運動記録）専用。トークンだけで書く。画面の要素は .p03-* か、レシピの画面名（data-screen="run_*"）で絞る。 */
+
+/* ---------- 記録前（T02 の簡易版）---------- */
+.p03-start { display: flex; flex-direction: column; gap: var(--space-4); padding: var(--space-2) var(--gutter) 0; }
+/* タブの中では T02 のシートがタブバーの下に潜るので、その分だけ中身を持ち上げる（REQUESTS p03-6） */
+.tabs-root .p03-start { padding-bottom: 84px; }
+.p03-start-top { display: flex; justify-content: center; }
+.p03-start .btn.block { width: 100%; }
+.p03-hint { margin: 0; font-size: var(--type-footnote); line-height: var(--lh-footnote); color: var(--label-secondary); text-align: center; }
+.pill.p03-gps { background: var(--fill-quiet); color: var(--label-primary); height: 28px; }
+.pill.p03-gps .dot { background: var(--label-tertiary); }
+.pill.p03-gps.fair .dot { background: var(--state-warning); }
+.pill.p03-gps.good .dot { background: var(--state-success); }
+.pill.p03-gps.wait .dot { animation: rec-blink 1.2s ease-in-out infinite; }
+.phone[data-reduce-motion="true"] .pill.p03-gps .dot { animation: none; }
+
+/* ---------- 記録中（T04。カメラの無い記録中ダッシュボード）---------- */
+/* 型 T04 の骨組みは黒い地のカメラ画面なので、この画面だけ地と置き場所を戻す */
+.screen[data-screen$="_live"] { background: var(--bg-base) !important; }
+.screen[data-screen$="_live"] .cam-top { inset: 0; left: 0; top: 0; display: block; }
+.p03-live { position: absolute; inset: 0; display: flex; flex-direction: column; background: var(--bg-base); color: var(--label-primary); }
+.p03-live-top { display: flex; align-items: center; justify-content: space-between; padding: calc(var(--safe-top) + var(--space-3)) var(--gutter) var(--space-3); }
+.p03-live-top .pill { background: var(--fill-quiet); }
+.p03-live-top .pill.listening .dot { background: var(--accent); }
+.p03-lock { position: relative; z-index: 30; background: var(--fill-quiet); color: var(--label-primary); }
+.p03-live.locked .p03-lock { background: var(--label-primary); color: var(--bg-base); }
+.p03-live-body { flex: 1; display: flex; flex-direction: column; padding: 0 var(--gutter) var(--space-3); gap: var(--space-6); min-height: 0; }
+.p03-main { all: unset; display: flex; flex-direction: column; align-items: center; padding-top: var(--space-5); cursor: pointer; }
+.p03-main .m-label { font-size: var(--type-headline); color: var(--label-secondary); }
+.p03-main .m-value { font-size: 96px; line-height: 100px; font-family: var(--font-rounded); font-weight: var(--w-bold); font-variant-numeric: tabular-nums; letter-spacing: -2px; display: flex; align-items: baseline; gap: var(--space-2); }
+.p03-main .m-unit { font-size: var(--type-title2); letter-spacing: 0; color: var(--label-secondary); font-family: var(--font-text); font-weight: var(--w-semibold); }
+.p03-subs { display: grid; grid-template-columns: repeat(3, 1fr); text-align: center; border-top: 0.5px solid var(--separator); padding-top: var(--space-5); }
+.p03-subs .metric { align-items: center; }
+.p03-subs .metric + .metric { border-left: 0.5px solid var(--separator); }
+.p03-subs .m-unit { font-size: 0.5em; }
+.p03-minimap { all: unset; display: block; height: 168px; flex: 1 1 168px; max-height: 300px; min-height: 150px; border-radius: var(--radius-l); overflow: hidden; background: var(--fill-quiet); cursor: pointer; }
+.p03-minimap svg { display: block; width: 100%; height: 100%; }
+.p03-live.map-main .p03-minimap { height: 360px; flex: 0 0 360px; max-height: none; order: -1; }
+.p03-live.map-main .p03-main { padding-top: 0; }
+.p03-live.map-main .p03-main .m-value { font-size: var(--type-metric-l); line-height: var(--lh-metric-l); }
+.p03-live-bottom { padding: var(--space-4) var(--gutter) calc(var(--safe-bottom) + var(--space-4)); }
+.p03-ctl { gap: var(--space-5); }
+.p03-ctl > * { flex: 1; min-height: 64px; }
+.p03-ctl .hold { flex: 1; }
+.p03-live.paused .p03-main, .p03-live.paused .p03-subs { opacity: 0.55; }
+.p03-band { margin: 0; }
+.p03-lap { display: none; align-self: center; padding: var(--space-3) var(--space-6); border-radius: var(--radius-full); background: var(--accent-container); color: var(--accent); font-size: var(--type-headline); font-weight: var(--w-semibold); font-variant-numeric: tabular-nums; }
+.p03-lap.on { display: block; }
+.p03-shield { display: none; position: absolute; inset: 0; z-index: 20; background: color-mix(in srgb, var(--bg-base) 35%, transparent); }
+.p03-live.locked .p03-shield { display: block; }
+.p03-shield-hint { position: absolute; left: 50%; bottom: calc(var(--safe-bottom) + 112px); transform: translateX(-50%); display: flex; align-items: center; gap: var(--space-3); padding: var(--space-3) var(--space-5); border-radius: var(--radius-full); background: var(--label-primary); color: var(--bg-base); font-size: var(--type-subhead); font-weight: var(--w-semibold); white-space: nowrap; }
+.p03-shield-hint .icon { width: 16px; height: 16px; }
+
+/* ---------- まとめ・詳細（T11）---------- */
+.p03-summary { display: flex; flex-direction: column; gap: var(--space-6); padding-top: calc(var(--safe-top) + 52px); }
+.p03-head { padding: 0 var(--gutter); }
+.p03-title { all: unset; display: inline-flex; align-items: center; gap: var(--space-3); font-size: var(--type-title1); line-height: var(--lh-title1); font-weight: var(--w-bold); cursor: pointer; }
+.p03-title .icon { width: 18px; height: 18px; color: var(--label-tertiary); }
+.p03-title-input { font-size: var(--type-title2); width: 100%; }
+.p03-when { margin-top: var(--space-2); font-size: var(--type-subhead); color: var(--label-secondary); }
+.p03-route { margin: 0 var(--gutter); height: 250px; border-radius: var(--radius-l); overflow: hidden; background: var(--fill-quiet); }
+.p03-route svg { display: block; width: 100%; height: 100%; }
+.p03-pb { margin: 0 var(--gutter); display: flex; align-items: center; gap: var(--space-4); padding: var(--space-4) var(--space-5); border-radius: var(--radius-m); background: var(--accent-container); }
+.p03-pb .ic { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: var(--accent); color: var(--on-accent); flex: none; }
+.p03-pb .ic .icon { width: 18px; height: 18px; }
+.p03-pb.plain { background: var(--surface-card); }
+.p03-pb.plain .ic { background: var(--fill-quiet-2); color: var(--label-primary); }
+.p03-pb .tx { flex: 1; display: flex; flex-direction: column; }
+.p03-pb .t { font-size: var(--type-headline); font-weight: var(--w-semibold); }
+.p03-pb .s { font-size: var(--type-footnote); color: var(--label-secondary); }
+.p03-pb .v { font-family: var(--font-rounded); font-size: var(--type-title2); font-weight: var(--w-semibold); font-variant-numeric: tabular-nums; }
+.p03-grid { grid-template-columns: 1fr 1fr 1fr; gap: var(--space-5) var(--space-4); }
+.p03-grid .m-value { font-size: 24px; line-height: 30px; }
+.p03-card { background: var(--surface-card); border-radius: var(--radius-l); margin: 0 var(--gutter); padding: var(--space-3) var(--space-5); }
+.p03-splits { display: flex; flex-direction: column; }
+.p03-split { scroll-margin-bottom: 140px; display: grid; grid-template-columns: 44px 64px 1fr; align-items: center; gap: var(--space-3); min-height: 34px; font-variant-numeric: tabular-nums; font-size: var(--type-subhead); }
+.p03-split.head { min-height: 28px; font-size: var(--type-footnote); color: var(--label-secondary); }
+.p03-split .k { color: var(--label-secondary); }
+.p03-split .bar { height: 14px; border-radius: 0 var(--radius-xs) var(--radius-xs) 0; overflow: hidden; }
+.p03-split .bar i { display: block; height: 100%; background: color-mix(in srgb, var(--accent) 40%, transparent); border-radius: 0 var(--radius-xs) var(--radius-xs) 0; }
+.p03-split.best .bar i { background: var(--accent); }
+.p03-split.best .p { font-weight: var(--w-semibold); color: var(--accent); }
+
+/* ---------- 履歴と振り返り（T01）---------- */
+.p03-seg { padding: var(--space-2) var(--gutter) var(--space-4); }
+.p03-week .chart, .p03-month .cal { margin: 0; }
+.p03-week { padding-left: var(--space-5); padding-right: var(--space-3); }
+.p03-week-note { font-size: var(--type-footnote); color: var(--label-secondary); margin-top: var(--space-2); min-height: 18px; }
+.p03-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--space-4); margin-top: var(--space-4); padding-top: var(--space-4); border-top: 0.5px solid var(--separator); }
+.p03-stats .m-value { font-size: 22px; line-height: 28px; }
+.p03-stats .m-label { font-size: var(--type-footnote); }
+.p03-month .p03-stats { margin-left: var(--space-5); margin-right: var(--space-5); }
+.p03-month .cal { padding: 0 var(--space-3); }
+.cal-grid .d.p03-heat::after { display: none; }
+.cal-grid .d.p03-heat span { background: color-mix(in srgb, var(--accent) calc(var(--heat) * 100%), transparent); color: var(--label-primary); font-weight: var(--w-semibold); }
+.p03-thumb { display: block; width: 56px; height: 56px; }
+.p03-thumb svg { display: block; width: 100%; height: 100%; }
+.p03-thumb .map-route path:first-child { stroke-width: 5px; }
+.p03-thumb .map-route path:last-child { stroke-width: 3px; }

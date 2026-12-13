@@ -1,0 +1,61 @@
+// p08 の画面の共通: 通知の帯（端末の通知の見た目）、絵の受け口（T10 へ渡す）、地図の小窓。
+import { h, icon, pressable } from '../../../../ui/dom.js';
+import { registerT10Media } from '../../../../app/tpl/T10.js';
+import { cityOf } from '../../../ui/ui.map.js';
+import { coverArt } from './art.js';
+import { toXY } from '../../../ext/p08/catalog.js';
+
+const mounted = new WeakSet();
+
+/** 通知（notify の効果）を、画面の上から降りてくる端末の通知の形で出す。押せる操作つき */
+export function mountNotices(view) {
+  if (mounted.has(view)) return;
+  mounted.add(view);
+  const off = view.rt.on('effect', (e) => { if (e.type === 'notify') showNotice(view, e); });
+  view.offs?.push(off);
+}
+function showNotice(view, e) {
+  const host = view.overlay;
+  host.querySelector('.p08-notice')?.remove();
+  const acts = (e.actions || []).map((label, i) => {
+    const b = h('button', { class: 'p08-n-act' }, label);
+    pressable(b, () => { view.rt.exec(i === 1 ? 'call:notify.reject' : 'call:notify.ack', { event_id: e.event_id }); hide(); });
+    return b;
+  });
+  const el = h('div', { class: `p08-notice glass ${e.interruption === 'time_sensitive' ? 'ts' : ''}`, role: 'alert', 'aria-label': `${e.title}、${e.text}` },
+    h('div', { class: 'p08-n-head' }, h('span', { class: 'p08-n-app', 'data-accent': view.rt.def.meta.accent }, icon('waveform')), h('span', { class: 'p08-n-name' }, e.title || ''),
+      e.interruption === 'time_sensitive' ? h('span', { class: 'p08-n-ts' }, '時間指定') : null, h('span', { class: 'p08-n-time' }, 'いま')),
+    h('div', { class: 'p08-n-text' }, e.text),
+    e.silent ? h('div', { class: 'p08-n-sub' }, '夜の時間帯なので、音なし・振動だけで知らせました') : null,
+    acts.length ? h('div', { class: 'p08-n-acts' }, acts) : null);
+  host.append(el);
+  requestAnimationFrame(() => el.classList.add('show'));
+  const t = setTimeout(hide, 7000);
+  function hide() { clearTimeout(t); el.classList.remove('show'); setTimeout(() => el.remove(), 400); }
+}
+
+/** 行の地図上の座標（自宅に丸めた行は、登録地の位置） */
+export function rowXY(rt, r) {
+  if (r.lat != null && r.lon != null) return toXY(r.lat, r.lon);
+  if (r.precision === 'masked' && rt.db.has('places')) {
+    const p = rt.db.all('SELECT * FROM "places" WHERE name = ?', [r.place], 'places')[0];
+    if (p) return toXY(p.lat, p.lon);
+  }
+  return null;
+}
+
+/** 小さな地図（1 点）。手続きの街（src/render/map.js、種 7） */
+export function miniMap(view, r, { height = 150 } = {}) {
+  const p = rowXY(view.rt, r);
+  if (!p) return null;
+  const city = cityOf(7);
+  const el = h('div', { class: 'p08-minimap', role: 'img', 'aria-label': `地図。${r.place || ''}` });
+  el.innerHTML = city.renderSVG({ width: 370, height, center: p, zoom: 1.3, theme: view.theme === 'dark' ? 'dark' : 'light', pins: [{ x: p.x, y: p.y, id: r.id, label: r.place }], padding: 30 });
+  return el;
+}
+
+registerT10Media('sound_id', {
+  media: (r, size) => coverArt(r.art ?? 1, size, { label: size > 100 ? `${r.title} のジャケット（抽象の図柄）` : null }),
+  map: (r, view) => miniMap(view, r),
+  mount: (view) => mountNotices(view),
+});

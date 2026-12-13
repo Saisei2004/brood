@@ -1,0 +1,13 @@
+{
+  "about": "01 位置ゲーム: バスに乗ると（5.5m/s 超が 20 秒）ノラリを隠し「歩いている時だけ遊べます」。降りて歩くと戻る",
+  "steps": [
+    {"tap": "launcher.icon:location_game"},
+    {"wait": 900},
+    {"advanceSim": 60000},
+    {"wait": 800},
+    {"shot": "01-walking"},
+    {"advanceSim": 80000, "note": "バスの速さが 20 秒続いた"},
+    {"wait": 800},
+    {"shot": "02-vehicle"}
+  ]
+}

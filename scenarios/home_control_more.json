@@ -1,0 +1,263 @@
+{
+ "about": "10 家電操作の残り: 自動（一覧・作る）、履歴（なぜ動いたか・失敗だけ・空の状態）、エアコン・鍵・PC の詳細、リモコンを撮る流れ（VLM の下書きの模擬）、自動実行が動く（模擬の時計を進める）、修正モード",
+ "steps": [
+  {
+   "tap": "launcher.icon:home_control"
+  },
+  {
+   "wait": 1000
+  },
+  {
+   "tap": "tab:autos",
+   "note": "自動実行の一覧"
+  },
+  {
+   "wait": 700
+  },
+  {
+   "shot": "11-autos"
+  },
+  {
+   "tap": "text:自動実行を追加"
+  },
+  {
+   "wait": 800
+  },
+  {
+   "tap": "button:室温"
+  },
+  {
+   "wait": 300
+  },
+  {
+   "tap": "text:寝室のエアコンを暖房20℃"
+  },
+  {
+   "wait": 500
+  },
+  {
+   "shot": "12-auto-new"
+  },
+  {
+   "tap": "button:保存"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "tap": "tab:log",
+   "note": "操作の履歴"
+  },
+  {
+   "wait": 700
+  },
+  {
+   "tap": "css:.p10-log .seg:nth-child(4)"
+  },
+  {
+   "wait": 500
+  },
+  {
+   "tap": "css:.p10-log .section:first-of-type .p10-lwrap:first-child .p10-lrow"
+  },
+  {
+   "wait": 500
+  },
+  {
+   "shot": "13-log-chain"
+  },
+  {
+   "wait": 200
+  },
+  {
+   "tap": "css:.p10-log .seg:nth-child(3)"
+  },
+  {
+   "wait": 500
+  },
+  {
+   "shot": "14-log-failed"
+  },
+  {
+   "tap": "tab:home"
+  },
+  {
+   "wait": 600
+  },
+  {
+   "tap": "button:リビング"
+  },
+  {
+   "wait": 500
+  },
+  {
+   "tap": "css:.t6-tile[data-key=liv_aircon] .t6-more",
+   "note": "› で詳細"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "tap": "button:1度上げる"
+  },
+  {
+   "wait": 300
+  },
+  {
+   "shot": "15-aircon"
+  },
+  {
+   "tap": "button:閉じる"
+  },
+  {
+   "wait": 500
+  },
+  {
+   "tap": "button:玄関"
+  },
+  {
+   "wait": 500
+  },
+  {
+   "tap": "css:.t6-tile[data-key=ent_lock]",
+   "note": "解錠は長押し"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "shot": "16-lock"
+  },
+  {
+   "tap": "button:閉じる"
+  },
+  {
+   "wait": 500
+  },
+  {
+   "tap": "button:書斎"
+  },
+  {
+   "wait": 500
+  },
+  {
+   "longPress": "css:.t6-tile[data-key=desk_pc]"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "shot": "17-pc"
+  },
+  {
+   "tap": "button:閉じる"
+  },
+  {
+   "wait": 500
+  },
+  {
+   "tap": "button:リモコンを撮る",
+   "note": "カメラでリモコンを写す"
+  },
+  {
+   "wait": 1200
+  },
+  {
+   "shot": "18-scan"
+  },
+  {
+   "tap": "css:.shutter"
+  },
+  {
+   "wait": 2300
+  },
+  {
+   "shot": "19-scan-reading"
+  },
+  {
+   "until": "home.scan.phase == 'draft'",
+   "timeout": 8000
+  },
+  {
+   "wait": 900
+  },
+  {
+   "shot": "20-scan-draft"
+  },
+  {
+   "tap": "button:保存"
+  },
+  {
+   "wait": 1000
+  },
+  {
+   "tap": "button:リビング"
+  },
+  {
+   "wait": 600
+  },
+  {
+   "shot": "21-added"
+  },
+  {
+   "longPress": "css:.t6-tile[data-key=ir_14]",
+   "note": "写真から作ったリモコン。まだ操作していない（空の状態）"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "shot": "21b-new-remote"
+  },
+  {
+   "tap": "button:閉じる"
+  },
+  {
+   "wait": 500
+  },
+  {
+   "tap": "button:寝室",
+   "note": "寝室が冷えていく。18℃を下回って 10 分続くと暖房が入る"
+  },
+  {
+   "advanceSim": 1140000
+  },
+  {
+   "wait": 1200
+  },
+  {
+   "shot": "22-auto-fired"
+  },
+  {
+   "mode": "edit",
+   "note": "修正モード: 部品に触れて話す"
+  },
+  {
+   "wait": 400
+  },
+  {
+   "touch": "part:場面のボタン"
+  },
+  {
+   "say": "これは要らない"
+  },
+  {
+   "wait": 1800
+  },
+  {
+   "shot": "23-edit-proposal"
+  },
+  {
+   "tap": "button:適用"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "shot": "24-edit-applied"
+  },
+  {
+   "mode": "none"
+  }
+ ]
+}

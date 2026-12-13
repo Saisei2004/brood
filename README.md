@@ -60,6 +60,35 @@ shots/core/              確認用のスクリーンショット
 部品の置き場所・主ボタンの位置・余白は型が決める。例: カメラの型では大きな数字は右上、目盛りは右端、一時の文字は下の帯、
 進行のレシピ（`recipe.set_progress`）があれば状態の帯・一時停止・長押しで終了を土台が足す。
 
+**T05 エディタ**（`src/app/tpl/T05.js`、担当 p05）: 本文に `ui.image_editor`（または `ui.text_editor`・`ui.free_screen`）があると、
+[上の帯] キャンセル ↶ ↷ 比較 履歴 完了 ／ [中央] 写真 ／ [下] 操作パネル＋道具の列 の枠になり、編集中は暗い地に固定する。
+エディタの部品は `c.t05 = {el, top, stage, panel, tools}` を受け取って帯に中身を入れ、返した要素は stage に置かれる。
+ほかの部品は操作パネルの上に並ぶ。エディタの部品が無い T05（先頭が `ui.chart` の画面）は大見出し＋中身＋下端のボタンで描く。
+画面定義に template を書けないため、今は `proc.image_pipeline` が `ui.image_editor` を含む画面に T05 を付けている（REQUESTS.md）。
+
+**T06 ダッシュボード**（`src/app/tpl/T06.js`、担当 p10。p09 の今日のまとめも使う）: 画面の本文を上から見て置き場所を決める。
+- `ui.choice` → 見出しの下の segment（値は `ui.<id>.value`）。`ui.card`（`kind: chip`・`source` あり）→ 場面チップの横並び。押すと確認なしで `tap` を実行し、5 秒の「取り消す」トーストを出す（`tap` が `call:<部品>.<動作>` なら取り消しは `call:<部品>.undo`）。
+- `ui.device_card`・`ui.metric`・`ui.gauge`・`ui.chart` → タイル。続けて並んだ物は 1 つの 2 列の格子にまとめる（小 1×1・横長 2×1・大 2×2）。`ui.button`（primary）→ 下端（タブの中ならタブバーの上）。ほかの部品はそのまま。
+- タイルは押す = 最もよく使う 1 動作、長押し・右上の › = 詳細シート。送信中（`sending`）は押しても何もしない、失敗（`failed`）は理由を赤字で出して揺れる、応答なし（`unreachable`）は記号に斜線で、押すと詳細。
+- 作り方の差し替え: `defineTileAdapter(type, adapter, { app })`。`adapter(item, c, fallback)` がタイルの記述 `{key, size: s|w|l, group, name, icon, state, value, unit, on, status, note, tag, body(), bodyKey, tap(), detail(api), detailTitle, detailDetent}` の配列を返す。`app`（meta.id）を付けるとそのアプリだけに効く。`fallback`／`TILE_DEFAULTS` が既定の作り方。`{tiles, empty}` の形なら、タイルが 1 枚も無い時の空の状態（`{icon, title, body}`）も出せる。`'scene_toast'` は場面チップのトーストの文。
+- 詳細シートの `api`: `live(fn)`（開いている間だけ毎フレーム）・`onData(fn)`・`close()`・`refresh()`。
+- 画面定義に template を書けないので、今は `ui.device_card` を含む画面だけが T06 になる（ほかは REQUESTS.md の p09）。
+
+**T02 地図＋下シート**（`src/app/tpl/T02.js`、担当 p02。p01 位置ゲーム・p03 運動記録・p06 ひび帳も使う）: 画面の `type: map` がこの型になる。見た目は `src/styles/ext/p02.css` の `.t02-*`。
+- 置き場所: 本文の最初の `ui.map` → 全面の地図。`ui.metric`（`prominence: hero`）→ 上の案内板（矢印の記号＋距離＋文）。`ui.banner` → 上に浮く帯。`ui.button`（`role: primary`・`prominence: large`）→ 下中央の色付きガラス。残りの部品 → 下シート。残りがボタンだけならシートを作らず、下に 1 枚のガラスの列にする。
+- `ui.map` の項目: `pins`（`{source, title, selected, tap, deselect}`。source は表への問い合わせか `${…}` の配列。行は `x, y` と `id`／`ref`）、`track`（点の列 `[{x,y}]`、または候補の列 `[{points, selected}]`。選ばれていない線は淡く描く）、`circles`（`[{x,y,r}]`）、`follow`（`none`・`user`・`heading`）、`zoom`。現在地は `input.location`（または `proc.gps_clean`）の出口 `location`／`fix` から自動で取る。
+- 地図の操作: ドラッグ・ホイール・ダブルタップ。ピンを押すと `pins.tap`（scope に row）、何も無い所を押すと `pins.deselect`。ピンを選ぶとシートの上の真ん中に来るよう地図をずらす。ピンの組が変わると全部が入るように合わせ、線が変わると線全体に合わせる。`follow` の時は現在地を追い、案内板がある時は進む向きを上にして現在地を下寄りに置く。
+- 浮き（右上の 1 枚のガラス）: 現在地・地図の種類（標準／色を抑える）・北を上（回っている時だけ）。
+- シートの段: low（先頭の 1〜2 個が見える高さ。中身が少なければ全部）・mid（画面の約半分）・high（上まで。地図は暗くなり触れない）。つまみでも中身でもドラッグで動き、mid までは地図も触れる。見えている部品の組（`when`）が変わった時だけ段を決め直す: 検索欄を開いた → high、ピンを選んだ・`${…}` の一覧（検索結果・候補）・`ui.card kind: header` → mid、それ以外 → low。
+- シートの中の描き方: `ui.search`（右に声の記号。開いている時は「キャンセル」）、`ui.list`（`style: grid` はよく使う場所のチップ、`cards` は候補の比較、`compact`・既定は行）、`ui.card kind: header`＋閉じる、`ui.choice`（`mode` で segment）、`ui.button_row`（記号＋文字の横並び）、`photo_grid`（`kind: map` の札は地図の切り抜き）、`ui.metric` の列＋終了ボタン。ほかの部品は土台の描き方。
+- 記号: 土台の icon-map に無い SF 名は `T02.icons.js`（Lucide の形。`node tools/gen-t02-icons.cjs` で作る）で描く。`import { sym } from '../app/tpl/T02.js'` で使える。
+
+**T10 1 ボタン待受**（`src/app/tpl/T10.js`、担当 p08）: 本文に `ui.button`（`prominence: half_screen`、`tap: run:<部品>`）があると、中央の大ボタン（168px）＋下の「最近」の行の画面になる。
+- ボタンの見た目は対象の部品の出力で決まる: `state`（idle・listening・searching・found・none・denied）、`level`（0〜1、輪が音量に反応。動きを減らす設定では太さだけ）、`elapsed`・`limit`・`hint`、`auto`（長押しで自動で聴き続ける。上に止める札）、`result`（見つかった物）。動作は `run`・`stop`・`auto`・`retry`・`close` を呼ぶ。
+- 見つからない時はヒントと「もう一度」、`when` が真のほかの `ui.button` を並べる。結果は下から出るパネル（下へ引いて閉じる。開いている間はタブバーを隠す）。
+- 結果の中身（ジャケット・地図）は `registerT10Media(appId, {media(row,size), map(row,view), mount(view)})` でアプリが差し替える。`ui.card kind: header` の `source` 行を持つ画面は T11 の変種（全画面の詳細）として同じ描き方を使う。
+- inferTemplate に T10 の規則が無いため、今は p08 の `input.song_recognize` が 'ready' で画面に template を付けている（REQUESTS.md の p08）。
+
 ## 部品の足し方
 
 1. 処理系なら `src/blocks/<type>.js`、画面部品なら `src/blocks/ui/<type>.js` を作る。
@@ -135,10 +164,97 @@ node mock/tools/run-test.mjs --app pose_fitness --test T-COUNT-01
 ## 未実装・割り切り
 
 - 処理系: `recipe.voice_note`・`recipe.search`・`input.mic`・`input.location`・`input.photo_pick`・`input.weather`・`proc.geocode`・`proc.ask_ai`・`data.query`・`proc.aggregate`・`ctrl.job_queue`・`output.notify`・`output.export` ほか（06 ひび帳は開くが、これらは空の部品）。
-- 画面部品: `ui.audio`・`ui.image_view`・`ui.ar_view`・`ui.image_editor`・`ui.free_screen`・`ui.canvas` と later の物。T02（地図＋下シート）・T05・T06・T10 は推す規則と骨組みだけで、専用の作り込みは T01・T03/T04・T07・T09・T11・T12。
+- 画面部品: `ui.audio`・`ui.image_view`・`ui.ar_view`・`ui.image_editor`・`ui.free_screen`・`ui.canvas` と later の物。T05・T06 は推す規則と骨組みだけで（T02 は p02、T10 は p08 が作り込み済み）、専用の作り込みは T01・T03/T04・T07・T09・T11・T12。
 - 規則の時刻の条件（毎朝 7 時など）、通知、iPad の 2 列、Android の見た目、横向き。
 - 修正モードの「案」は模擬（触れた部品と言葉から、消す・名前を変える・並びを変える・色を変える・主ボタンにする の 5 型だけ）。本物は AI が作る。
 - 録画モードは模擬の映像の入力（再生中の録画）を書き出す。本物のカメラ・マイクは使わない。
 - 声は字幕だけで、読み上げの音は出さない。ランチャーの「作る」と長押しの「共有」は未接続。
 - ランチャーの 6 本（散歩ログ・近所の地図ほか）は並びの見本で定義は未収録（押すと「見本」と表示）。
 - 文字の大きさの設定（Dynamic Type）、VoiceOver の通しの確認はしていない（aria の名前・役割は付けてある）。
+
+### p07 なにこれカメラ（ペルソナ 07、id visual_lens）
+
+- 定義: `../spec/apps/07-visual_lens.yaml`（生 4KB 弱）。T03 の 1 画面で「調べる・文字・翻訳」を切り替え、流れは `recipe.capture_ask`（live → 止める → 結果 → 範囲の選び直し → 保存）。教える流れは `recipe.teach` が作る camera 画面 `teach`。
+- 部品（`src/blocks/ext/p07/`・`src/blocks/ui/ext/p07/`）: `input.image_classify`（model: own で教えた物）・`input.text`・`input.barcode`・`proc.translate`（枠に収まらない数 overflow を出す）・`proc.ask_ai`（VLM の模擬。答えを流す）・`proc.redact`（素通し）・`recipe.capture_ask`・`recipe.teach`、画面は `ui.camera_view`・`ui.choice`・`ui.list`・`ui.image_view`・`ui.card`。共有の型名なので `p07/claim.js` で「visual_lens の時だけ」に包む。
+- 映像: `src/render/ext/p07.js`（机の上のポトス・マグカップ・眼鏡・ノート／英語の教科書のページ／れんが壁の駅の案内／台所のグラノーラの箱と本物の EAN-13／固定カメラのマグカップ。向きで取っ手と柄が回る）。物と行の位置の正解は `src/blocks/ext/p07/world.js` にあり、絵と認識の両方が同じ表を見る。
+- 録画（`tools/fixtures/p07.mjs`）: `desk_tour`（舞台用）・`desk_live`・`sign_translate`・`mug_teach`。試験は画面が無いので、録画の `touch`（act: mode/shutter/pick/again）と `speech` を部品が自分で読む。試験 T-DET-01・T-TRN-01・T-TEACH-01。
+- 割り切り・未実装: 認識・訳・答えは場面ごとの決まった値（質問は物ごとに 1〜3 個の例だけ。自由入力は無い）。「調べる（ウェブ）」は効果 open を出すだけ。「写真から」は模擬の 4 枚。ライトは見た目だけ。ピンチの拡大、訳す言語の切り替え、手書き文字、QR の中身の表示、教えた物の一覧・削除、学習の本物（PC 側）は無い。人物の特定と可食の判定は断る文言だけで、顔の検出は無い。
+
+### p02 道帳（ペルソナ 02、id maps）
+
+- 定義: `../spec/apps/02-maps.yaml`（生 8.9KB・gzip 2.9KB）。画面は 探す（T02: 検索・結果・詳細・経路の候補 3 本）・案内中（T02: 案内板・外れの帯・到着）・保存した場所（T01）・その地図（T02）。部品は `src/blocks/ext/p02/`（`input.location`・`proc.place_search`・`proc.route`・`proc.route_tracker`。maps の時だけ自分の実装、`own.js`）。
+- 街: `src/render/ext/p02.js` が `map.js` の手続き生成の街に店 23 軒・住所・営業時間・道のグラフ（最短路・別の候補）・早緑線（中央駅↔弥生町駅、7 分ごと）を足す。地名も店も架空。
+- 試験（`node tools/run-test.mjs --app maps --test <id>`）: T-ARRIVE-01（到着の通知が本当の到着から ±10 秒）・T-OFFROUTE-01（外れてから 8 秒以内に気づく）・T-NOISE-01（止まって揺れるだけでは外れも到着も出さない）。録画は `tools/fixtures/p02.mjs`（walk_home・wrong_turn・noisy_wait）。
+- 台本: `scenarios/maps.json`（探す→詳細→経路→案内→到着）、`scenarios/maps_more.json`（声で検索・保存・見つからない時・電車の候補・外れの帯・保存した場所・修正モード）。
+- 未実装: 文字の入力（声か台本の `say` だけ）・看板やカメラで探す・オフラインの地図・駐車位置・2D/3D の切り替えと航空写真・ピンの集約（多い時に数でまとめる）・お店の写真（地図の札だけ）・電車は 1 路線だけで乗り換えなし・車の渋滞と通行止め・「共有」「電話」「写真を追加」は押しても何も起きない・標準の地図アプリへの引き渡しは効果の名前だけ。
+
+### p05 写真なおし（ペルソナ 05）
+
+- 作った物: `proc.image_pipeline`（手順・取り消し 50 段・1 つずつ外す・言葉の計画・書き出し）、`ui.image_editor`（WebGL で画素に効かせる。
+  自動・調整 8 種・フィルタ 9 種・切り抜き/水平/90°/反転・人の切り抜き（背景のぼかし/白黒/透明）・通行人の消去・部分補正（空/人/背景/円/塗る）・言葉）、
+  型 T05、模擬の写真 4 枚（`src/render/ext/p05.js`。範囲と「人のいない背景」も同時に描く）。
+- 言葉の編集の計画は `proc.ask_ai` が未実装のため、`src/blocks/ext/p05/recipe.js` の語の規則で模擬（空を青く・夕焼け・背景ぼかし・人を消す・顔を明るく・水平・暖かく・明るく・鮮やか・白黒・フィルム）。
+- 写真を選ぶのは模擬のシート（`input.photo_pick` 未実装）。カメラで撮る・文字入れ（tools の text）・トーンカーブ・ピンチの拡大・HDR/P3 の表示は無い。
+- 部分補正は描画で同時に 4 つまで（古い物から外れる）。塗りの範囲は 1 枚を共有。消去は決まった通行人だけ（任意の場所をなぞる修復は無い）。
+- 書き出しは手順の記録（表 exports）と効果だけで、ファイルは作らない。マイクの許可の問い合わせは出さない。
+- 録画の再生（流れ `edit`）は Node の試験と `?rec=` を付けた時だけ行う（舞台が自動で読む録画では動かさない）。
+
+### p06 ひび帳（ペルソナ 06、id journal）
+
+- 定義: `../spec/apps/06-journal.yaml`（生 7KB 台・gzip 2.7KB）。タブは 記録（T12: 週の帯⇔月のカレンダー・1年前の今日・今週のまとめ・日ごとの記録）・写真・地図（T02。p02 の本実装、印は `proc.aggregate op: group`）・探す・設定。ほかに 書く・読む・1年前の今日・今週のまとめ の画面。開くと模擬のロック（Face ID／パスコード）。
+- 処理（`src/blocks/ext/p06/`）: `recipe.voice_note`（声→句点を付けて本文へ・止めると音声と文字の区切りを添付）、`recipe.search`（題名・本文・タグ・場所・声の文字。かな/カナ・全角/半角・大小をそろえる。録画の語で recall@10 と p95 を測る）、`input.location`・`proc.geocode`（模擬の街の店名か町名）・`input.weather`（日時から決まる天気。日付を変えると取り直す）、`input.photo_pick`（模擬のカメラロール 12 枚）、`data.query`・`proc.aggregate`（連続日数／場所ごと）、`proc.ask_ai`（問いかけ・2 文の要約・週のまとめ。端末内の模擬で、本文の文だけを使う）。部品名は全員で共有なので `p06/claim.js` で「journal の時だけ」に包む。
+- 画面（`src/blocks/ui/ext/p06/`）: `ui.calendar`・`ui.list`・`ui.card`・`ui.text_editor`・`ui.photo_grid`・`ui.audio` を journal の時だけ差し替え、探す画面は内部の型 `ui._p06_search`。写真は `src/render/ext/p06.js` の手続きの 12 場面。
+- 全文検索: sql.js（SQLite 3.54）には FTS5 が無い（`no such module: fts5`。FTS4 はあるが trigram が無い）ので、起動時に FTS5 を試し、無ければ正規化した一時表への LIKE。15 語で recall@10 = 1.0・p95 数 ms。
+- 見本: `tools/fixtures/p06.mjs` → `shared/journal/samples_ja_v1.json`（2026/11/13〜12/12 の 27 件＋1 年前・2 年前の同じ日。写真 18 枚・声 4 件）。画面に「見本」と出し、記録の帯の「見本を消す」でまとめて消せる。試験 T-SEARCH-01・T-VOICE-01（`fixtures/rec/journal/`）。
+- 未実装: 本物の端末認証と 60 秒での再ロック・画面を隠す（shield）、通知（毎日の時刻・1 年前の今日）、iCloud 同期と競合、書き出し（PDF・Markdown）、ゴミ箱の画面（部品は作ったが定義に入れていない）、写真の全画面での拡大・地図の印の束ね（同じ場所は 1 つの印にまとめるだけ）、テンプレートの編集、場所の名前の検索、録音中の一時停止、声の文字の後からの直し、気分の推移の表示（点数化しない方針）。設定の権限名 `location_when_in_use`・`device_auth` は土台の表に無く英語のまま。
+
+### p03 運動記録（ペルソナ 03、id activity）
+
+- 定義: `../spec/apps/03-activity.yaml`（生 2KB 台）。画面は `recipe.session_recorder`（`src/blocks/ext/p03/`）が作る: `run_start`（T02。p02 の本実装に `ui.map follow: user`＋浮いた「開始」）、`run_live`（T04。中身は `ui._p03_live`）、`run_summary`・`run_detail`（T11）、`run_list`（T01。週の棒・月の濃さの暦・一覧）。
+- 共有の型名（`input.location`・`input.pedometer`・`input.activity`・`input.ble`・`proc.gps_clean`・`proc.distance_speed`・`output.live_activity`・`output.keep_awake`・`recipe.session_recorder`）は、p01・p02 と同じく「activity の時だけ p03 の実装」に包む（`p03/_util.js` の provide）。既定の出口は先に登録した担当の物なので、定義では `gps.fix`・`clean.point` と名前で書く。
+- 出口: `gps.fix`{t,x,y,lat,lon,accuracy,speed,alt}・`gps.quality`・`gps.ready`、`clean.point`・`clean.dropped`、`dist.distance_m`・`speed`・`pace_s`・`max_jump_mps`・`history`、`run.state`（idle|recording|auto_paused|paused|finished）・`moving`・`waiting`・`distance_m`・`moving_s`・`elapsed_s`・`splits`・`lap_text`・`route`・`pos`・`locked`・`last_row`。出来事 `run.start/auto_pause/auto_resume/pause/resume/lap/finish`。
+- 録画の話題: `location`（1Hz）・`pedometer`（2 秒ごと）・`activity`（5Hz の energy＝1 秒窓の加速度の分散）・`motion_activity`・`heart_rate`。街の座標は種 7、緯度経度の原点は 35.6, 139.6。
+- フィクスチャ: `tools/fixtures/p03.mjs` → `fixtures/rec/activity/sample_run_5k.json`（早緑川の遊歩道を 5.0km、信号で 3 回＋最後に止まる、GPS が 1 回 110m 飛ぶ、橋の下で精度 40m の点）と履歴の見本パック `shared/run/demo_history_v1.json`。
+- 試験（`node tools/run-test.mjs --app activity --test <id>`）: T02-DIST（距離 ±3%）・T03-JUMP（飛びを捨てる）・T05-STOP（止まるまで中央値 2 秒以下・最大 3.5 秒以下）・T06-GO（再開まで中央値 1.5 秒以下・最大 2.5 秒以下）・T09-MOVING（移動時間 ±3 秒）。ラベルは `label.stop`・`label.go`・`label.value.course_m` など（recTruth に追加）。
+- 未実装: 記録を捨てる操作、トンネルの補間（dead_reckoning）、区間（セグメント）の照合、止め忘れの通知、心拍計のつなぎ込みの画面、ロック画面の表示は出口だけ、記録中の点の表（track_points）は持たず道は記録の行の route に間引いて入れる。履歴の空の状態は見本パックがあるため台本では撮っていない。自転車の速さの表示は数字だけで、自転車用の画面は作っていない。
+
+### p08 音の認識（ペルソナ 08、id sound_id）
+
+- 定義: `../spec/apps/08-sound_id.yaml`（生 8.6KB・gzip 3.3KB）。タブは 聴く（T10）・履歴・周りの音・設定。曲の結果は T10 のパネルと全画面の詳細（T11 変種）。曲名・歌手・ジャケットはすべて架空（`src/blocks/ext/p08/catalog.js` の 7 曲、絵は `ui/ext/p08/art.js` が描く抽象の図柄）。
+- 処理（`src/blocks/ext/p08/`）: `input.song_recognize`（聴く→探す→結果／見つからない／騒がしい時は 1 回だけ 8 秒延長／同じ曲を 30 分以内なら回数だけ増やす／自動で聴き続ける）、`input.sound_classify`（0.75 秒の窓で上位 3 つと 3 分のタイムライン）、`proc.threshold`（しきい値を 3 窓続けて超えたら確定、届かなかった物は候補として残す）、`proc.filter`（同じ音は 60 秒出さない）、`output.notify`（時間指定・夜は音なし・確認した／違う）、`ctrl.background`（見守り・止まった理由を必ず知らせる・まとめ）、`proc.geocode`（自宅は「自宅」だけにぼかす）。共有の部品名は `p08/claim.js` で「sound_id の時だけ」に包む。
+- 画面（`src/blocks/ui/ext/p08/`）: 履歴（曲／周りの音、日ごとの区切り、検索、地図で見る、長押しで場所だけ消す、左へ払って削除）、周りの音（いま聞こえる音・しきい値の線・タイムライン・知らせる音・記録・まとめ）、新しい音を教える（名前→普段の音 30 秒→鳴らして 8 回自動切り出し→似た別の音→簡易版ですぐ使う→PC で本学習と試験）、通知の帯（効果 `notify` を画面の上に出す）。
+- 録画: `tools/fixtures/p08.mjs` → `fixtures/rec/sound_id/`（demo_day 330 秒・night_monitor 30 分・daytime_noise 10 分。話題 mic・sound（0.75 秒ごとの各音の点数）・song・loc）。
+- 試験: T-DEMO（曲 1 回・5 秒以内、泣き声 1 回、ドアチャイム 0.65 は候補止まり）・T-AMB-MISS（見逃し: 泣き声 3・火災 1、テレビの 2 窓の泣き声と 1 窓の火災は出さない）・T-AMB-FP（誤検知: しきい値付近の音 10 分で通知 0）。
+- 台本: `sound_id`（聴く・探す・結果・最近・見つからない・自動・履歴と地図・詳細・見守り・通知・候補の長押し・音を教える 6 段・まとめ）、`sound_id_more`（周りの音の空の履歴・払って削除・見つからない→周りの音を見る・設定・教える最初・修正モード）。
+- 未実装: 本物の照合とクラウド（目録は架空 7 曲の決まった答え）、ハミング検索、オフラインの照合、ライブアクティビティ（出力を写すだけ）、PC の本学習と自作の音の埋め込み（模擬）、夜の音なしでも火災報知器だけは鳴らす例外、マイクを拒否した状態を舞台から作る切り替え（画面は作ってある）、設定の権限名の日本語（土台）。`auto_listen` はペルソナに合わせて既定オン（DESIGN-SYSTEM はオフ）。
+
+### p09 食事記録（ペルソナ 09、id meal_log）
+
+- 定義: `../spec/apps/09-meal_log.yaml`（生 8KB・gzip 3KB）。画面は 今日（T06 の大きなタイル＋食事の区切り）・撮る（T03）・判定の結果（シート）・バーコード（T03）→商品（シート）・手入力（シート）・食事の中身（シート）・振り返り・体重・体重の入力・学習。作成中の見本の行は `meal_log_wip` に改名して残した。
+- 処理（`src/blocks/ext/p09/`）: `recipe.capture_ask`（撮る→切り出し→端末内で判定→確信度 0.7 未満だけクラウドで確認→量→直す→記録）、`input.image_classify`（今使っているモデルの版）、`input.depth`、`proc.ask_ai`（クラウドの模擬）、`input.barcode`（3 フレーム一致で確定）、`proc.aggregate`（今日・週・体重）、`data.sample_collect`（学習用の写真）、`output.pc`（PC に送る→学習 12 回→Core ML に変換して配置→写真の少ない料理の追加撮影を依頼）。部品名は全員で共有なので `p09/claim.js` の claim で「meal_log の時だけ p09 の実装」に包む（他のアプリは元の実装のまま）。
+- 栄養の値は架空の見本の表 `shared/meal/foods_sample_v1.json`（食品 36・商品 3）。画面に「見本」の札と注記を出す。過去 6 日の食事と 3 週の体重も見本として初回に入れる（`sample=1`）。
+- 映像: `src/render/ext/p09.js`（真上から撮った朝の和定食・唐揚げ定食・包装のバーコード）。判定の枠は描画と同じ座標（`food.js` の SCENES）。
+- 試験: T-SHOT-01（唐揚げ定食 1 回: 5 品・判定まで p95 5 秒以下）・T-TOP1-01（30 回の 1 位正解率 0.8 以上）。録画は `tools/fixtures/p09.mjs` → `fixtures/rec/meal_log/`（話題 camera の scene と touch の操作）。
+- 台本: `meal_log`（撮る→判定→候補から直す→記録→振り返り→学習と配置）、`meal_log_more`（バーコード・手入力・食事の中身・体重・依頼から撮る）。
+- 未実装: ヘルスケアへの書き込みと体重の読み込み（`output.health_write` は空の部品・許可の問い合わせも出さない）、通知、ラベル（栄養成分表示）の文字読み取り、声での追加、月の暦、食事の削除・時刻の変更、写真の保存、オンボーディング、量のスライダー以外の量の直し方（皿の大きさの指定など）。判定は場面ごとの決まった答えに乱数の揺れを足した模擬で、任意の写真は判定しない。T06 のアダプター（`ui.metric`・`ui.gauge`）は全アプリ共通のため、meal_log 以外では T06 の既定と同じ作り方に戻している。
+
+
+### p10 家電操作（ペルソナ 10、id home_control）
+
+- 定義: `../spec/apps/10-home_control.yaml`（生 2.9KB・gzip 1.3KB）。画面は 家（T06）・自動・履歴・設定のタブと、リモコンを撮る（T03）。機器 13・場面 4・自動実行 4・昨夜からの履歴は共有パック `shared/home/house_v1.json`（`tools/fixtures/p10.mjs` が作る）。
+- 処理（`src/blocks/ext/p10/`）: `output.device_control`（経路ごとの遅れで送る・送信中の連打は送らない・ハブの無応答で失敗して戻る・応答なしの機器には送らない・場面は 0.3 秒ずつずらして送り取り消せる・自動実行（時刻・帰宅・室温が N 分続いたら）・切る予定・リモコンの写真の読み取りの模擬）、`input.device_event`（温湿度計を部屋の模型で動かす。録画の `climate` があればそれに従う）。自動・履歴・リモコンを撮る画面はこの部品が作る（中身は `src/blocks/ui/ext/p10/screens.js`）。
+- 画面（`src/blocks/ui/ext/p10/`）: T06 のアダプター（home_control の時だけ）と機器ごとの詳細シート（照明: 縦の太いスライダーと色、エアコン: ±とモード、カーテン: 位置、テレビ・オーディオ: リモコンのボタン、ヒーター・鍵・PC のシャットダウン: 長押し、温湿度計: 24 時間のグラフ、応答なし: 原因の候補と再試行）。家電の記号は `icons-data.js`（Lucide の一部）を土台の表に足している。
+- 映像: `src/render/ext/p10.js`（机の上のオーディオのリモコン。送る前にリモコンの外をぼかす）。
+- 試験: T-AUTO-01（寝室が 18℃ を下回って 10 分続いたら 1 回だけ暖房。途中で一度戻る記録）・T-TAP-01（6 回押す: 連打 1・失敗 1・応答なし 1 → 送ったのは 4）・T-UNDO-01（おやすみを押して 2 秒後に取り消す → 照明が元に戻る）。
+- 台本: `home_control`（押す・送信中・失敗して戻る・照明の詳細・場面と取り消し・応答なしと再試行・部屋の切り替え）、`home_control_more`（自動の一覧と作る・履歴のなぜ・失敗だけ・エアコン・鍵・PC・リモコンを撮る→下書き→保存・空の状態・自動実行が動く・修正モード）。
+- 未実装: 本物の機器との通信（SwitchBot・HomeKit・PC の常駐ソフト）と機器の登録（T08 の権限→T07 の名前・部屋）、外出先からの操作の確認ダイアログ（設定だけある）、タイルの並べ替え（編集）、自動実行の編集と削除（作る・オン/オフだけ）、帰宅の位置情報（`call:home.arrive` を呼べば動く）、声での操作、通知の表示（効果 `notify` を出すだけ）、写真から作ったリモコンの「対応なし」のボタンを覚えさせる流れ。読み取りは決まった 1 枚の模擬で、任意の写真は読まない。
+
+### p01 ノラリさんぽ（ペルソナ 01、id location_game）
+
+- 定義: `../spec/apps/01-location_game.yaml`（生 6.8KB・gzip 2.9KB）。種類 24 と持ち物は `shared/norari/species_v1.json`。ノラリの絵は `src/render/ext/p01/creatures.js`（SVG で手描き、番号から描く）、カメラ映像の模擬は `src/render/ext/p01/scene.js`（すみか 4 種）。
+- 画面: 冒険（型 T02G＝自分中心・50° 傾けた色を落とした地図、ノラリは地面に立つ絵、40m の輪、下に浮く「ノラリ帳・メニュー・近く」）→ 出会い（T03、ui.ar_view。床を探す → 上へはじいて投げる → 揺れる。輪・おやつ・AR の入り切り・逃げる）→ 捕まえた（T11。回せる絵・つよさ・場所・日時、紙吹雪はここだけ 1 回）→ ノラリ帳（3 列、捕まえた=色・見かけた=影＋名前・まだ=影＋番号、すみかで絞る）→ 種類。近くのシート・メニュー（持ち物）・捕まえたノラリの一覧。
+- 出現は scripts.spawn（55m のマス × 15 分の枠、近くの公園・川・駅前で「すみか」を決める）。捕まえる確率は scripts.catch_roll（輪の小ささ・投げの良さ・レア度・おやつ）。
+- 録画: `walk_morning`（駅の中で GPS が弱い → 歩く → 44 秒でポストンのそばに止まる。ランチャーの既定）、`walk_gps_jump`（120m の飛び）、`bus_ride`（バス 2 分）。`tools/fixtures/p01.mjs`。
+- 試験: T-JUMP-01（飛びを捨てる・距離が増えすぎない）、T-BUS-01（乗り物の間は数えない）、T-SPAWN-01（歩くとノラリが 3 匹以上出る）。
+- 台本: `location_game`（本筋）、`location_game_more`（空のノラリ帳・近くのシート・メニュー・空の一覧・AR を切った舞台・逃げる）、`location_game_bus`（`--url rec=bus_ride` で乗り物の帯）。
+- 未実装: みちしるべ（回すと持ち物が出る場所）・まゆとかえる・おとも・育成と進化（種類の画面に「進化」の行だけ出す）・さんぽの記録の画面・ノラリの名前の付け直し・お気に入り・逃がす・夜の出現の確認（模擬の時計が朝）・本物の床の検出と端末の傾き（射影は固定）・投げる時の回転（カーブ）・音の素材（効果の記録だけ）・VoiceOver の実機確認（球のボタンは Enter/ダブルタップでまっすぐ投げる）。

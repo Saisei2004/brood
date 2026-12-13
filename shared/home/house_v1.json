@@ -1,0 +1,653 @@
+{
+ "about": "ペルソナ 10（家電操作）の模擬の家。機器 13・場面 4・自動実行 4 と、昨夜からの操作の履歴。時刻は 2026-12-13 07:40 を今とした値",
+ "tables": {
+  "devices": [
+   {
+    "pos": 5,
+    "slug": "liv_climate",
+    "name": "リビングの温湿度",
+    "room": "リビング",
+    "kind": "sensor",
+    "driver": "switchbot_cloud",
+    "tile": "l",
+    "reach": "ok",
+    "state": {
+     "temp": 20.6,
+     "hum": 44
+    },
+    "spec": {}
+   },
+   {
+    "pos": 1,
+    "slug": "liv_light",
+    "name": "照明",
+    "room": "リビング",
+    "kind": "light",
+    "driver": "switchbot_cloud",
+    "tile": "s",
+    "reach": "ok",
+    "state": {
+     "power": true,
+     "level": 80,
+     "ct": 3500
+    },
+    "spec": {}
+   },
+   {
+    "pos": 2,
+    "slug": "liv_aircon",
+    "name": "エアコン",
+    "room": "リビング",
+    "kind": "aircon",
+    "driver": "switchbot_cloud",
+    "tile": "s",
+    "reach": "ok",
+    "state": {
+     "power": true,
+     "mode": "heat",
+     "set": 22
+    },
+    "spec": {
+     "ir": true,
+     "est": true
+    }
+   },
+   {
+    "pos": 3,
+    "slug": "liv_curtain",
+    "name": "カーテン",
+    "room": "リビング",
+    "kind": "curtain",
+    "driver": "switchbot_ble",
+    "tile": "s",
+    "reach": "ok",
+    "state": {
+     "pos": 100
+    },
+    "spec": {}
+   },
+   {
+    "pos": 4,
+    "slug": "liv_tv",
+    "name": "テレビ",
+    "room": "リビング",
+    "kind": "tv",
+    "driver": "switchbot_cloud",
+    "tile": "s",
+    "reach": "ok",
+    "state": {
+     "power": false
+    },
+    "spec": {
+     "ir": true,
+     "est": true,
+     "fail_first": 1,
+     "keys": [
+      "電源",
+      "音量＋",
+      "音量−",
+      "チャンネル＋",
+      "チャンネル−",
+      "入力切替",
+      "消音"
+     ]
+    }
+   },
+   {
+    "pos": 6,
+    "slug": "bed_climate",
+    "name": "寝室の温湿度",
+    "room": "寝室",
+    "kind": "sensor",
+    "driver": "switchbot_cloud",
+    "tile": "w",
+    "reach": "ok",
+    "state": {
+     "temp": 18.4,
+     "hum": 52
+    },
+    "spec": {}
+   },
+   {
+    "pos": 7,
+    "slug": "bed_light",
+    "name": "照明",
+    "room": "寝室",
+    "kind": "light",
+    "driver": "homekit",
+    "tile": "s",
+    "reach": "ok",
+    "state": {
+     "power": false,
+     "level": 30,
+     "ct": 2700
+    },
+    "spec": {}
+   },
+   {
+    "pos": 8,
+    "slug": "bed_aircon",
+    "name": "エアコン",
+    "room": "寝室",
+    "kind": "aircon",
+    "driver": "switchbot_cloud",
+    "tile": "s",
+    "reach": "ok",
+    "state": {
+     "power": false,
+     "mode": "heat",
+     "set": 20
+    },
+    "spec": {
+     "ir": true,
+     "est": true
+    }
+   },
+   {
+    "pos": 9,
+    "slug": "bed_heater",
+    "name": "ヒーター",
+    "room": "寝室",
+    "kind": "heater",
+    "driver": "switchbot_cloud",
+    "tile": "s",
+    "reach": "ok",
+    "state": {
+     "power": false
+    },
+    "spec": {
+     "plug": true,
+     "watt": 1200
+    }
+   },
+   {
+    "pos": 10,
+    "slug": "desk_pc",
+    "name": "PC",
+    "room": "書斎",
+    "kind": "pc",
+    "driver": "pc_agent",
+    "tile": "s",
+    "reach": "ok",
+    "state": {
+     "power": "on",
+     "locked": false,
+     "vol": 30
+    },
+    "spec": {}
+   },
+   {
+    "pos": 11,
+    "slug": "desk_light",
+    "name": "デスクライト",
+    "room": "書斎",
+    "kind": "light",
+    "driver": "homekit",
+    "tile": "s",
+    "reach": "ok",
+    "state": {
+     "power": false,
+     "level": 100,
+     "ct": 5000
+    },
+    "spec": {}
+   },
+   {
+    "pos": 12,
+    "slug": "ent_light",
+    "name": "照明",
+    "room": "玄関",
+    "kind": "light",
+    "driver": "switchbot_cloud",
+    "tile": "s",
+    "reach": "unreachable",
+    "state": {
+     "power": false,
+     "level": 100
+    },
+    "spec": {
+     "hub": "玄関のハブ",
+     "last_seen": 1797106320000
+    }
+   },
+   {
+    "pos": 13,
+    "slug": "ent_lock",
+    "name": "鍵",
+    "room": "玄関",
+    "kind": "lock",
+    "driver": "switchbot_ble",
+    "tile": "s",
+    "reach": "ok",
+    "state": {
+     "locked": true
+    },
+    "spec": {
+     "battery": 64
+    }
+   }
+  ],
+  "scenes": [
+   {
+    "pos": 1,
+    "slug": "come_home",
+    "name": "帰宅",
+    "icon": "house",
+    "actions": [
+     {
+      "dev": "ent_light",
+      "set": {
+       "power": true
+      }
+     },
+     {
+      "dev": "liv_light",
+      "set": {
+       "power": true,
+       "level": 80
+      }
+     },
+     {
+      "dev": "liv_aircon",
+      "set": {
+       "power": true,
+       "mode": "heat",
+       "set": 22
+      }
+     }
+    ]
+   },
+   {
+    "pos": 2,
+    "slug": "goodnight",
+    "name": "おやすみ",
+    "icon": "moon",
+    "actions": [
+     {
+      "dev": "*light",
+      "set": {
+       "power": false
+      }
+     },
+     {
+      "dev": "liv_aircon",
+      "set": {
+       "power": false
+      }
+     },
+     {
+      "dev": "liv_tv",
+      "set": {
+       "power": false
+      }
+     },
+     {
+      "dev": "liv_curtain",
+      "set": {
+       "pos": 0
+      }
+     },
+     {
+      "dev": "bed_aircon",
+      "set": {
+       "power": true,
+       "mode": "heat",
+       "set": 20
+      }
+     },
+     {
+      "dev": "ent_lock",
+      "set": {
+       "locked": true
+      }
+     }
+    ]
+   },
+   {
+    "pos": 3,
+    "slug": "leave",
+    "name": "外出",
+    "icon": "door.left.hand.open",
+    "actions": [
+     {
+      "dev": "*all",
+      "set": {
+       "power": false
+      }
+     },
+     {
+      "dev": "ent_lock",
+      "set": {
+       "locked": true
+      }
+     }
+    ]
+   },
+   {
+    "pos": 4,
+    "slug": "all_off",
+    "name": "すべて消す",
+    "icon": "lightbulb.slash",
+    "actions": [
+     {
+      "dev": "*light",
+      "set": {
+       "power": false
+      }
+     }
+    ]
+   }
+  ],
+  "automations": [
+   {
+    "pos": 1,
+    "name": "朝の暖房",
+    "trigger": {
+     "kind": "time",
+     "at": "06:50",
+     "days": [
+      "mon",
+      "tue",
+      "wed",
+      "thu",
+      "fri"
+     ]
+    },
+    "action": {
+     "dev": "liv_aircon",
+     "set": {
+      "power": true,
+      "mode": "heat",
+      "set": 22
+     }
+    },
+    "enabled": true,
+    "last_run": 1796939400000
+   },
+   {
+    "pos": 2,
+    "name": "帰ってきたら",
+    "trigger": {
+     "kind": "arrive"
+    },
+    "action": {
+     "scene": "come_home"
+    },
+    "enabled": true,
+    "last_run": 1797068520000
+   },
+   {
+    "pos": 3,
+    "name": "寝室が冷えたら暖房",
+    "trigger": {
+     "kind": "temp",
+     "dev": "bed_climate",
+     "below": 18,
+     "for_min": 10
+    },
+    "action": {
+     "dev": "bed_aircon",
+     "set": {
+      "power": true,
+      "mode": "heat",
+      "set": 20
+     }
+    },
+    "enabled": true,
+    "last_run": 1796848260000
+   },
+   {
+    "pos": 4,
+    "name": "夜のおやすみ",
+    "trigger": {
+     "kind": "time",
+     "at": "23:30",
+     "days": []
+    },
+    "action": {
+     "scene": "goodnight"
+    },
+    "enabled": false
+   }
+  ],
+  "commands": [
+   {
+    "created_at": 1797068520000,
+    "updated_at": 1797068520000,
+    "dev": "ent_light",
+    "name": "玄関の照明",
+    "what": "点ける",
+    "status": "failed",
+    "source": "auto",
+    "via": "クラウド",
+    "reason": "玄関のハブが応答しませんでした",
+    "scene": "帰宅",
+    "auto": "帰ってきたら",
+    "why": "家に近づいた（200m）",
+    "ms": 900
+   },
+   {
+    "created_at": 1797068520000,
+    "updated_at": 1797068520000,
+    "dev": "liv_light",
+    "name": "リビングの照明",
+    "what": "点ける",
+    "status": "ok",
+    "source": "auto",
+    "via": "クラウド",
+    "reason": null,
+    "scene": "帰宅",
+    "auto": "帰ってきたら",
+    "why": "家に近づいた（200m）",
+    "ms": 900
+   },
+   {
+    "created_at": 1797068520000,
+    "updated_at": 1797068520000,
+    "dev": "liv_aircon",
+    "name": "リビングのエアコン",
+    "what": "暖房22℃で入れる",
+    "status": "ok",
+    "source": "auto",
+    "via": "赤外線（ハブ経由）",
+    "reason": null,
+    "scene": "帰宅",
+    "auto": "帰ってきたら",
+    "why": "家に近づいた（200m）",
+    "ms": 1180
+   },
+   {
+    "created_at": 1797077100000,
+    "updated_at": 1797077100000,
+    "dev": "liv_tv",
+    "name": "リビングのテレビ",
+    "what": "点ける",
+    "status": "ok",
+    "source": "tap",
+    "via": "赤外線（ハブ経由）",
+    "reason": null,
+    "scene": null,
+    "auto": null,
+    "why": null,
+    "ms": 1220
+   },
+   {
+    "created_at": 1797081000000,
+    "updated_at": 1797081000000,
+    "dev": "liv_tv",
+    "name": "リビングのテレビ",
+    "what": "消す",
+    "status": "failed",
+    "source": "tap",
+    "via": "赤外線（ハブ経由）",
+    "reason": "リビングのハブが応答しませんでした",
+    "scene": null,
+    "auto": null,
+    "why": null,
+    "ms": 8000
+   },
+   {
+    "created_at": 1797081000000,
+    "updated_at": 1797081000000,
+    "dev": "liv_tv",
+    "name": "リビングのテレビ",
+    "what": "消す",
+    "status": "ok",
+    "source": "retry",
+    "via": "赤外線（ハブ経由）",
+    "reason": null,
+    "scene": null,
+    "auto": null,
+    "why": null,
+    "ms": 1150
+   },
+   {
+    "created_at": 1797086460000,
+    "updated_at": 1797086460000,
+    "dev": "liv_light",
+    "name": "リビングの照明",
+    "what": "消す",
+    "status": "ok",
+    "source": "scene",
+    "via": "クラウド",
+    "reason": null,
+    "scene": "おやすみ",
+    "auto": null,
+    "why": null,
+    "ms": 900
+   },
+   {
+    "created_at": 1797086460000,
+    "updated_at": 1797086460000,
+    "dev": "liv_aircon",
+    "name": "リビングのエアコン",
+    "what": "止める",
+    "status": "ok",
+    "source": "scene",
+    "via": "赤外線（ハブ経由）",
+    "reason": null,
+    "scene": "おやすみ",
+    "auto": null,
+    "why": null,
+    "ms": 1160
+   },
+   {
+    "created_at": 1797086460000,
+    "updated_at": 1797086460000,
+    "dev": "liv_curtain",
+    "name": "リビングのカーテン",
+    "what": "閉める",
+    "status": "ok",
+    "source": "scene",
+    "via": "Bluetooth",
+    "reason": null,
+    "scene": "おやすみ",
+    "auto": null,
+    "why": null,
+    "ms": 1420
+   },
+   {
+    "created_at": 1797086520000,
+    "updated_at": 1797086520000,
+    "dev": "bed_aircon",
+    "name": "寝室のエアコン",
+    "what": "暖房20℃で入れる",
+    "status": "ok",
+    "source": "scene",
+    "via": "赤外線（ハブ経由）",
+    "reason": null,
+    "scene": "おやすみ",
+    "auto": null,
+    "why": null,
+    "ms": 1130
+   },
+   {
+    "created_at": 1797112680000,
+    "updated_at": 1797112680000,
+    "dev": "liv_curtain",
+    "name": "リビングのカーテン",
+    "what": "開ける",
+    "status": "ok",
+    "source": "tap",
+    "via": "Bluetooth",
+    "reason": null,
+    "scene": null,
+    "auto": null,
+    "why": null,
+    "ms": 1380
+   },
+   {
+    "created_at": 1797112920000,
+    "updated_at": 1797112920000,
+    "dev": "liv_light",
+    "name": "リビングの照明",
+    "what": "点ける",
+    "status": "ok",
+    "source": "tap",
+    "via": "クラウド",
+    "reason": null,
+    "scene": null,
+    "auto": null,
+    "why": null,
+    "ms": 900
+   },
+   {
+    "created_at": 1797113100000,
+    "updated_at": 1797113100000,
+    "dev": "liv_aircon",
+    "name": "リビングのエアコン",
+    "what": "暖房22℃で入れる",
+    "status": "ok",
+    "source": "tap",
+    "via": "赤外線（ハブ経由）",
+    "reason": null,
+    "scene": null,
+    "auto": null,
+    "why": null,
+    "ms": 1170
+   },
+   {
+    "created_at": 1797114660000,
+    "updated_at": 1797114660000,
+    "dev": "desk_pc",
+    "name": "書斎のPC",
+    "what": "起こす",
+    "status": "ok",
+    "source": "tap",
+    "via": "PC の常駐ソフト",
+    "reason": null,
+    "scene": null,
+    "auto": null,
+    "why": null,
+    "ms": 650
+   }
+  ],
+  "automation_runs": [
+   {
+    "created_at": 1796848260000,
+    "name": "寝室が冷えたら暖房",
+    "why": "寝室の温湿度が18℃を下回って10分続いた（17.8℃）",
+    "result": "寝室のエアコンを暖房20℃で入れた"
+   },
+   {
+    "created_at": 1796939400000,
+    "name": "朝の暖房",
+    "why": "平日 06:50",
+    "result": "リビングのエアコンを暖房22℃で入れた"
+   },
+   {
+    "created_at": 1797068520000,
+    "name": "帰ってきたら",
+    "why": "家に近づいた（200m）",
+    "result": "帰宅を実行（1件は応答なし）"
+   }
+  ]
+ },
+ "labels": {
+  "name": "名前",
+  "room": "部屋",
+  "what": "操作",
+  "status": "結果",
+  "via": "経路"
+ }
+}

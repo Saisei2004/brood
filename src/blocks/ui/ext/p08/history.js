@@ -1,0 +1,181 @@
+// p08 履歴（T01 一覧の変種: 媒体つきの行・日付の区切り・地図の切り替え）。画面定義の body を読んで描く:
+//   ui.choice（曲 / 周りの音）・ui.search・ui.map（settings.history_map の時）・ui.list（曲）・ui.chart（音の日ごとの棒）・ui.list（音）
+// 行は左へ払うと「削除」。長押しで「場所だけ消す」などのメニュー。
+import { defineTemplate, navbar } from '../../../../app/templates.js';
+import { h, icon, pressable, clear, relDay, jpDate } from '../../../../ui/dom.js';
+import { iconButton, segment, searchField, emptyState, section } from '../../../../ui/kit.js';
+import { chart } from '../../../../ui/chart.js';
+import { openMenu } from '../../../../ui/overlays.js';
+import { runQuery } from '../../_shared.js';
+import { cityOf } from '../../../ui/ui.map.js';
+import { coverArt } from './art.js';
+import { mountNotices, rowXY } from './common.js';
+import { SOUND_ICON } from '../../../ext/p08/catalog.js';
+
+const hm = (ms) => { const d = new Date(ms); return `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`; };
+const dayKey = (ms) => { const d = new Date(ms); return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`; };
+
+defineTemplate('p08.history', (view, sd, c, o) => {
+  const rt = view.rt;
+  mountNotices(view);
+  const body = sd.body || [];
+  const choice = body.find((b) => b.type === 'ui.choice');
+  const lists = body.filter((b) => b.type === 'ui.list');
+  const songList = lists.find((l) => /song_matches/.test(l.source)), soundList = lists.find((l) => /sound_events/.test(l.source));
+  const chartItem = body.find((b) => b.type === 'ui.chart');
+  const mapItem = body.find((b) => b.type === 'ui.map');
+  const searchItem = body.find((b) => b.type === 'ui.search');
+  const title = sd.title || o.title;
+
+  const el = h('div', { class: `screen grouped p08-history ${o.inTabs ? 'has-tabbar' : ''}` });
+  const scroll = h('div', { class: 'scroll' });
+  const mapBtn = iconButton('map', { a11y: '地図で見る', onTap: () => { c.exec(sd.toolbar?.[0]?.tap || 'toggle:history_map'); draw(); } });
+  const bar = navbar(view, { title, canBack: o.canBack, right: [mapBtn] });
+  scroll.append(h('h1', { class: 'large-title' }, title));
+  const items = choice?.items || ['曲', '周りの音'];
+  const kind = () => rt.ui[choice?.id]?.value || items[0];
+  const seg = segment(items, { value: kind(), a11y: '表示する記録', onChange: (v) => { rt.uiEvent(choice, 'change', {}, v); draw(); } });
+  let q = '';
+  const search = searchField({ placeholder: searchItem?.placeholder || '検索', onInput: (v) => { q = v.trim(); draw(); } });
+  const content = h('div', { class: 'p08-h-content' });
+  scroll.append(h('div', { class: 'p08-h-controls' }, seg, search), content);
+  el.append(scroll, bar);
+  scroll.addEventListener('scroll', () => bar.classList.toggle('scrolled', scroll.scrollTop > 40), { passive: true });
+
+  function draw() {
+    clear(content);
+    const isSong = kind() === items[0];
+    search.style.display = isSong ? '' : 'none';
+    mapBtn.style.visibility = isSong ? '' : 'hidden';
+    mapBtn.classList.toggle('on', !!rt.settings.history_map);
+    mapBtn.setAttribute('aria-pressed', String(!!rt.settings.history_map));
+    if (isSong) drawSongs(); else drawSounds();
+  }
+
+  function drawSongs() {
+    let rows = runQuery(c, songList.source) || [];
+    if (q) rows = rows.filter((r) => [r.title, r.artist, r.place, r.album].some((x) => String(x || '').includes(q)));
+    if (mapItem && rt.settings.history_map && rows.length) content.append(historyMap(rows));
+    if (!rows.length) {
+      content.append(q ? emptyState({ iconName: 'magnifyingglass', title: `「${q}」に合う曲はありません`, body: '曲名・歌手・場所の名前で探せます' })
+        : emptyState({ iconName: 'music.note', title: songList.empty || '見つけた曲がここに並びます', body: '「聴く」で曲を当てると、場所と時刻つきで残ります' }));
+      return;
+    }
+    for (const [key, group] of byDay(rows, 'matched_at')) {
+      const box = h('div', { class: 'inset', role: 'list' });
+      for (const r of group) box.append(swipeRow(songRow(r), () => removeRow('song_matches', r)));
+      content.append(section(box, { header: dayHeader(group[0].matched_at) }));
+      void key;
+    }
+    content.append(h('p', { class: 'section-f p08-h-foot' }, '自宅で聴いた曲は、正確な位置の代わりに「自宅」と残します。'));
+  }
+
+  function songRow(r) {
+    const el2 = h('button', { class: 'row media p08-h-row', role: 'listitem', 'aria-label': `${r.title}、${r.artist}、${r.place || '場所なし'}、${hm(r.matched_at)}` },
+      h('span', { class: 'lead thumb' }, coverArt(r.art, 56)),
+      h('span', { class: 'main' }, h('span', { class: 'title' }, r.title), h('span', { class: 'subtitle' }, r.artist),
+        h('span', { class: 'p08-h-where' }, icon(r.precision === 'masked' ? 'house' : r.place ? 'mappin' : 'location'), r.place || '場所なし')),
+      h('span', { class: 'p08-h-right' }, h('span', { class: 'p08-h-time' }, hm(r.matched_at)), (r.repeat || 1) > 1 ? h('span', { class: 'p08-badge' }, `${r.repeat}回`) : null));
+    el2.style.setProperty('--sep-left', '88px');
+    pressable(el2, () => c.act(songList, { row: r }), { longPress: (e) => menuFor(e, r) });
+    return el2;
+  }
+  function menuFor(e, r) {
+    const host = view.overlay, hr = host.getBoundingClientRect(), k = hr.width / 402 || 1;
+    openMenu(host, { x: (e.clientX - hr.left) / k, y: (e.clientY - hr.top) / k, head: r.title, items: [
+      { label: '場所だけ消す', icon: 'mappin', onTap: () => { rt.db.update('song_matches', r.id, { lat: null, lon: null, acc_m: null, place: null, precision: 'none' }); rt.effect({ type: 'toast', text: '場所を消しました' }); } },
+      'sep',
+      { label: '削除', icon: 'trash', destructive: true, onTap: () => removeRow('song_matches', r) },
+    ] });
+  }
+
+  function historyMap(rows) {
+    const city = cityOf(7);
+    // 同じ場所（自宅など）は 1 つのピンにまとめて件数を出す
+    const groups = new Map();
+    for (const r of rows) { const p = rowXY(rt, r); if (!p) continue; const k = r.precision === 'masked' ? `m:${r.place}` : `${Math.round(p.x / 40)}:${Math.round(p.y / 40)}`; const g = groups.get(k) || { ...p, n: 0, label: r.place, id: r.id }; g.n++; groups.set(k, g); }
+    const pins = [...groups.values()].map((g) => ({ x: g.x, y: g.y, id: g.id, label: g.n > 1 ? `${g.label}（${g.n}）` : g.label }));
+    if (!pins.length) return section(h('div', { class: 'inset p08-h-nomap' }, h('div', { class: 'row' }, h('span', { class: 'main' }, h('span', { class: 'title' }, '場所つきの記録はありません'), h('span', { class: 'subtitle' }, '位置がオフの時に見つけた曲は、地図に出ません')))));
+    const xs = pins.map((p) => p.x), ys = pins.map((p) => p.y);
+    const center = { x: (Math.min(...xs) + Math.max(...xs)) / 2, y: (Math.min(...ys) + Math.max(...ys)) / 2 };
+    const span = Math.max(300, Math.max(...xs) - Math.min(...xs), (Math.max(...ys) - Math.min(...ys)) * 1.4);
+    const m = h('div', { class: 'p08-h-map', role: 'img', 'aria-label': `地図。${pins.length}か所` });
+    m.innerHTML = city.renderSVG({ width: 370, height: 260, center, zoom: Math.min(1.2, 300 / span), theme: view.theme === 'dark' ? 'dark' : 'light', pins, padding: 36 });
+    return section(m, { cls: 'p08-h-mapsec' });
+  }
+
+  function drawSounds() {
+    const rows = runQuery(c, soundList.source) || [];
+    if (!rows.length) { content.append(emptyState({ iconName: 'ear', title: soundList.empty || '聞き分けた音がここに並びます', body: '「周りの音」で見守りを始めると、知らせた音と、しきい値に届かなかった音が残ります' })); return; }
+    // 日ごとの棒（知らせる音の確定だけ。7 日）
+    if (chartItem) {
+      const conf = rows.filter((r) => r.status === 'confirmed');
+      const labels = [...new Set(conf.map((r) => r.name))].slice(0, 4);
+      const today = new Date(rt.now()); today.setHours(0, 0, 0, 0);
+      const data = [];
+      for (let i = 6; i >= 0; i--) {
+        const d0 = today.getTime() - i * 86400000, d1 = d0 + 86400000;
+        const day = conf.filter((r) => r.started_at >= d0 && r.started_at < d1);
+        data.push({ label: i === 0 ? '今日' : `${new Date(d0).getDate()}日`, ys: labels.map((n) => day.filter((r) => r.name === n).length) });
+      }
+      if (labels.length) content.append(section(h('div', { class: 'chart-card' }, chart({ kind: 'stacked_bar', data, series: labels.map((n) => ({ name: n })), unit: '回', height: 150, title: '確定した音（7 日）', highlight: 'latest' })), { cls: 'p08-h-chart' }));
+    }
+    for (const [, group] of byDay(rows, 'started_at')) {
+      const box = h('div', { class: 'inset', role: 'list' });
+      for (const r of group) box.append(swipeRow(soundRow(view, c, r), () => removeRow('sound_events', r)));
+      content.append(section(box, { header: dayHeader(group[0].started_at) }));
+    }
+  }
+
+  function removeRow(table, r) {
+    rt.db.remove(table, r.id);
+    rt.effect({ type: 'toast', text: '削除しました', undo: true });
+  }
+  function dayHeader(ms) { const rel = relDay(ms, rt.now()); return rel === '今日' || rel === '昨日' ? `${rel}・${jpDate(ms)}` : jpDate(ms); }
+
+  draw();
+  c.onData(() => draw());
+  c.live(() => { if (el._map !== rt.settings.history_map) { el._map = rt.settings.history_map; draw(); } });
+  return el;
+});
+
+function byDay(rows, col) {
+  const m = new Map();
+  for (const r of rows) { const k = dayKey(r[col]); if (!m.has(k)) m.set(k, []); m.get(k).push(r); }
+  return m;
+}
+
+/** 周りの音の 1 行（履歴と「周りの音」で共通） */
+export function soundRow(view, c, r, { onTap } = {}) {
+  const st = r.status === 'candidate' ? { t: '未確定', cls: 'cand' } : r.status === 'rejected' ? { t: '違う音', cls: 'rej' } : r.notified ? { t: '知らせた', cls: 'fired' } : { t: '記録だけ', cls: 'log' };
+  const name = r.status === 'candidate' ? `${r.name}?` : r.name;
+  const el = h('button', { class: `row p08-s-row ${st.cls}`, role: 'listitem', 'aria-label': `${name}、信頼度 ${r.conf}、${st.t}、${hm(r.started_at)}` },
+    h('span', { class: 'lead sym p08-s-ic' }, icon(SOUND_ICON[r.label] || (String(r.label).startsWith('custom_') ? 'waveform' : 'waveform'))),
+    h('span', { class: 'main' }, h('span', { class: 'title' }, name), h('span', { class: 'subtitle' }, `${hm(r.started_at)}・信頼度 ${Number(r.conf).toFixed(2)}`)),
+    h('span', { class: `p08-chip ${st.cls}` }, st.t));
+  if (onTap) pressable(el, onTap, { longPress: onTap });
+  else pressable(el, (e) => soundMenu(view, c, r, e), { longPress: (e) => soundMenu(view, c, r, e) });
+  return el;
+}
+export function soundMenu(view, c, r, e) {
+  const rt = view.rt, host = view.overlay, hr = host.getBoundingClientRect(), k = hr.width / 402 || 1;
+  const x = e?.clientX != null ? (e.clientX - hr.left) / k : 200, y = e?.clientY != null ? (e.clientY - hr.top) / k : 400;
+  const items = [];
+  if (r.status !== 'rejected') items.push({ label: '違う音だった', icon: 'xmark.circle', onTap: () => { rt.db.update('sound_events', r.id, { status: 'rejected', feedback: 'false_positive' }); rt.effect({ type: 'toast', text: '違う音として記録しました' }); } });
+  if (!String(r.label).startsWith('custom_')) items.push({ label: 'この音を覚えさせる', icon: 'plus', onTap: () => { rt.ui.p08_teach = { step: 0, from: r.label, name: r.label === 'door_bell' ? 'うちのチャイム' : `うちの${r.name}` }; rt.navigate('teach'); } });
+  openMenu(host, { x, y, head: `${r.name}・${hm(r.started_at)}`, items, align: x > 200 ? 'right' : 'left' });
+}
+
+/** 左へ払うと「削除」が出る行 */
+export function swipeRow(row, onDelete) {
+  const wrap = h('div', { class: 'p08-swipe' });
+  const del = h('button', { class: 'p08-swipe-del', 'aria-label': '削除' }, icon('trash'), h('span', {}, '削除'));
+  pressable(del, () => onDelete());
+  wrap.append(del, row);
+  let x0 = null, dx = 0, open = false;
+  row.addEventListener('pointerdown', (e) => { x0 = e.clientX; dx = 0; row.style.transition = 'none'; wrap.classList.add('dragging'); });
+  row.addEventListener('pointermove', (e) => { if (x0 == null) return; dx = Math.min(0, e.clientX - x0 + (open ? -88 : 0)); if (Math.abs(dx) > 8) row.style.transform = `translateX(${Math.max(-120, dx)}px)`; });
+  const end = () => { if (x0 == null) return; x0 = null; wrap.classList.remove('dragging'); row.style.transition = ''; open = dx < -50; row.style.transform = open ? 'translateX(-88px)' : ''; wrap.classList.toggle('open', open); };
+  row.addEventListener('pointerup', end); row.addEventListener('pointercancel', end);
+  return wrap;
+}

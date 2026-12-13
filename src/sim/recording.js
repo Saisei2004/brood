@@ -54,13 +54,22 @@ export function recTruth(rec) {
   const reps = labels.filter((l) => l.kind === 'rep_end');
   const bad = labels.filter((l) => l.kind === 'bad_form');
   const out = labels.find((l) => l.kind === 'out');
-  return {
+  const truth = {
     count: reps.length ? Math.max(...reps.map((l) => Number(l.value) || 0)) : 0,
     reps: reps.map((l) => l.t),
     bad_form: bad.map((l) => ({ t: l.t, rule: l.rule })),
     out: out ? out.t : null,
     duration: rec?.duration_ms ?? 0,
+    value: {},
   };
+  // ほかの種類のラベル（p03 で追加）: label.<種類> = 時刻の列、label.value.<種類> = 最後の値。上の鍵は上書きしない
+  for (const l of labels) {
+    if (!l.kind || l.kind === 'rep_end' || l.kind === 'bad_form' || l.kind === 'out') continue;
+    if (!(l.kind in truth)) truth[l.kind] = [];
+    if (Array.isArray(truth[l.kind])) truth[l.kind].push(l.t);
+    if (l.value != null) truth.value[l.kind] = l.value;
+  }
+  return truth;
 }
 
 /** スクワットのフィクスチャ（src/sim/fixtures/squat.js の形）を dodai-rec/1 にする */

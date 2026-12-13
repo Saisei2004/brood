@@ -1,15 +1,18 @@
 {
   "about": "ランチャーに並ぶ小アプリ。definition はモックの根（mock/）からの道。/spec/ は ../spec を指す。status: ready | building | failed。definition の無い物は並びの見本（押すと説明だけ出る）",
   "apps": [
+    { "id": "location_game", "definition": "/spec/apps/01-location_game.yaml", "status": "ready", "new": true, "replay": "walk_morning", "about": "街にいる架空の生き物を、歩いて探して捕まえる（ペルソナ 01）" },
     { "id": "pose_fitness", "definition": "/spec/examples/04-pose-fitness.yaml", "status": "ready", "new": true },
-    { "id": "journal", "definition": "/spec/examples/06-journal.yaml", "status": "ready" },
+    { "id": "journal", "definition": "/spec/apps/06-journal.yaml", "status": "ready" },
+    { "id": "activity", "definition": "/spec/apps/03-activity.yaml", "status": "ready", "new": true },
     { "id": "walk_log", "name": "散歩ログ", "icon": "figure.walk", "accent": "teal", "status": "ready", "about": "歩いた道と距離を地図に残す（ペルソナ 03）" },
-    { "id": "town_map", "name": "近所の地図", "icon": "map", "accent": "blue", "status": "ready", "about": "行きたい店や場所に印を付けて探す（ペルソナ 02）" },
-    { "id": "photo_fix", "name": "写真の手直し", "icon": "photo", "accent": "pink", "status": "ready", "about": "明るさと傾きを直して書き出す（ペルソナ 05）" },
-    { "id": "lens", "name": "見て調べる", "icon": "camera.viewfinder", "accent": "cyan", "status": "ready", "about": "映した物の名前を調べて記録する（ペルソナ 07）" },
-    { "id": "sound_id", "name": "鳥の声", "icon": "waveform", "accent": "indigo", "status": "ready", "about": "聞こえた鳥の声を聞き分けて記録する（ペルソナ 08）" },
-    { "id": "home_ctl", "name": "家の明かり", "icon": "lightbulb", "accent": "yellow", "status": "ready", "about": "部屋ごとの明かりとエアコンを操作する（ペルソナ 10）" },
-    { "id": "meal_log", "name": "食事記録", "icon": "fork.knife", "accent": "green", "status": "building", "stage": 2,
+    { "id": "maps", "definition": "/spec/apps/02-maps.yaml", "status": "ready", "new": true },
+    { "id": "photo_editor", "definition": "/spec/apps/05-photo_editor.yaml", "status": "ready", "new": true },
+    { "id": "visual_lens", "definition": "/spec/apps/07-visual_lens.yaml", "status": "ready", "new": true, "replay": "desk_tour", "about": "映した物の名前・文字・訳を調べて残す（ペルソナ 07）" },
+    { "id": "sound_id", "definition": "/spec/apps/08-sound_id.yaml", "status": "ready", "new": true },
+    { "id": "home_control", "definition": "/spec/apps/10-home_control.yaml", "status": "ready", "new": true },
+    { "id": "meal_log", "definition": "/spec/apps/09-meal_log.yaml", "status": "ready", "new": true },
+    { "id": "meal_log_wip", "name": "食事記録", "icon": "fork.knife", "accent": "green", "status": "building", "stage": 2,
       "question": { "text": "通知は要りますか？", "choices": ["昼と夜だけ", "要らない"] } }
   ]
 }

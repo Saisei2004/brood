@@ -1,0 +1,1 @@
+{"format":"dodai-rec/1","app":"photo_editor","name":"night_no_sky","started_at":"2026-12-13T07:40:00+09:00","duration_ms":4000,"streams":{"edit":{"kind":"events","samples":[{"t":400,"op":"open","photo":"street_night"},{"t":1500,"op":"say","text":"空を青く"}]}},"labels":[{"t":1500,"kind":"expect_reason","value":"no_sky"}]}
