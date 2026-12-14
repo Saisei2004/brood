@@ -5,7 +5,7 @@
   "type": "module",
   "engines": { "node": ">=24" },
   "scripts": {
-    "setup": "npm ci --prefix simulator && npm ci --prefix pc-server",
+    "setup": "npm ci --prefix simulator && npm ci --prefix pc-server && pip install -r spec/tools/requirements.txt",
     "dev": "node simulator/serve.mjs",
     "test": "npm run test:runtime && npm run test:pc",
     "test:runtime": "node simulator/tools/test-all.mjs",

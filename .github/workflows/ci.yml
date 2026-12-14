@@ -20,7 +20,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install pyyaml
+          cache: pip
+          cache-dependency-path: spec/tools/requirements.txt
       - run: npm run setup
         env:
           PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"
