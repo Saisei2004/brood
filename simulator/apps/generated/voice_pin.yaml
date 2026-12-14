@@ -1,0 +1,53 @@
+spec: brood/1
+meta:
+  id: voice_pin
+  name: 声ピン
+  version: 1
+  icon: mic
+  accent: teal
+  description: 声でメモすると今いる場所といっしょに残し、地図にピンで並べます
+  permissions:
+    - {kind: microphone, reason: 話した内容を文字にしてメモに残します}
+    - {kind: location_when_in_use, reason: メモを残した場所を地図に並べます}
+  entry: home
+
+data:
+  tables:
+    memos:
+      text: text
+      lat: real?
+      lon: real?
+
+nodes:
+  voice: {type: input.speech}
+  loc: {type: input.location, mode: once}
+  save: {type: data.write, from: voice.heard, table: memos, values: {lat: "${loc.lat}", lon: "${loc.lon}"}}
+  haptic: {type: output.haptic}
+
+rules:
+  - {when: app.open, do: "start:loc"}
+  - {when: data.memos.insert, do: "haptic:success"}
+
+screens:
+  home:
+    type: tabs
+    tabs:
+      - {screen: record, label: 話す, icon: mic}
+      - {screen: pins, label: 地図, icon: map}
+      - {screen: memo_list, label: 履歴, icon: list.bullet}
+      - {screen: settings, label: 設定, icon: gearshape}
+  record:
+    title: 声でメモ
+    body:
+      - {type: ui.text, text: "${voice.partial}", when: "voice.partial != null"}
+      - {type: ui.list, title: 最近のメモ, source: "memos order by created_at desc limit 5", row: {title: "${text}", subtitle: "${hm(created_at)}"}, empty: 声のメモがここに並びます}
+      - {type: ui.button, label: 話す, icon: mic.fill, role: primary, tap: "start:voice"}
+  pins:
+    title: 地図
+    body:
+      - {type: ui.map, source: memos}
+      - {type: ui.list, source: "memos order by created_at desc limit 10", row: {title: "${text}", subtitle: "${date(created_at)}"}, empty: ピンがここに並びます}
+  memo_list:
+    title: 履歴
+    body:
+      - {type: ui.list, source: "memos order by created_at desc", row: {title: "${text}", subtitle: "${date(created_at)} ${hm(created_at)}"}, swipe: [delete], empty: 声のメモがここに並びます}

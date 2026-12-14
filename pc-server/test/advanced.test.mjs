@@ -119,6 +119,33 @@ test('部品: 字面の検査をすり抜けても、試しの node ではファ
   assert.ok(r.errors.some((e) => /selfTest/.test(e)), r.errors.join(' / '));
 });
 
+test('外の機能 google: 目録の scopes の分だけ。下書きは作れても送る道は無い。鍵は小アプリに返さない', async () => {
+  const { createGoogle, tokenFile } = await import('../src/services/google.mjs');
+  const { writeFileSync, mkdirSync } = await import('node:fs');
+  const sent = [];
+  const fetchImpl = async (url, o = {}) => {
+    sent.push({ url: String(url), method: o.method || 'GET', body: o.body ? String(o.body) : '' });
+    if (String(url).includes('oauth2')) return new Response(JSON.stringify({ access_token: 'at-test', expires_in: 3600 }));
+    if (String(url).includes('/events?')) return new Response(JSON.stringify({ items: [{ id: 'e1', summary: '見積もり提出', start: { dateTime: '2026-12-18T10:00:00+09:00' }, end: { dateTime: '2026-12-18T11:00:00+09:00' } }] }));
+    if (String(url).includes('/drafts')) return new Response(JSON.stringify({ id: 'd1' }));
+    return new Response('{}');
+  };
+  const g = createGoogle(env.cfg, { fetchImpl });
+  await assert.rejects(g.ops.calendar_list('a', {}, { use: 'google', scopes: ['calendar.read'] }), /google-auth/);
+  mkdirSync(env.cfg.store, { recursive: true });
+  writeFileSync(tokenFile(env.cfg), JSON.stringify({ client_id: 'c', client_secret: 's', refresh_token: 'rt-test' }));
+  const r = await g.ops.calendar_list('a', {}, { use: 'google', scopes: ['calendar.read'] });
+  assert.equal(r.events[0].title, '見積もり提出');
+  assert.ok(!JSON.stringify(r).includes('at-test') && !JSON.stringify(r).includes('rt-test'));
+  await assert.rejects(g.ops.gmail_search('a', { q: 'x' }, { use: 'google', scopes: ['calendar.read'] }), /scopes/);
+  await assert.rejects(g.ops.gmail_draft('a', { to: 'a@b.jp\r\nBcc: x@y.jp', body: 'x' }, { use: 'google', scopes: ['gmail.draft'] }), /アドレス/);
+  const d = await g.ops.gmail_draft('a', { to: 'a@example.com', subject: '件名\r\nBcc: x@y.jp', body: '本文' }, { use: 'google', scopes: ['gmail.draft'] });
+  assert.equal(d.draft_id, 'd1');
+  const raw = Buffer.from(JSON.parse(sent.at(-1).body).message.raw, 'base64url').toString();
+  assert.ok(!/^Bcc:/m.test(raw), '件名から見出しを足せない');
+  assert.ok(!Object.keys(g.ops).some((k) => /send/.test(k)), '送る道は無い');
+});
+
 test('外の機能: 目録に無い物・許していない物は呼べない', async () => {
   const s = createServices(env.cfg);
   await assert.rejects(s.call({ app: A, use: 'gcp', op: 'status' }), /目録/);

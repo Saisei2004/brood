@@ -67,6 +67,12 @@ await brood.camera.photo({ source: 'camera' });                 // 1 枚選ぶ�
 await brood.service.call('postgres', 'exec', { sql: 'create table if not exists bought (name text, at timestamptz default now())' });
 await brood.service.call('postgres', 'query', { sql: 'select * from bought where name = $1', params: ['牛乳'] });
 await brood.service.call('slack', 'post', { channel: '#home', text: '買い物が終わりました' });
+// Google（目録に { "use": "google", "scopes": ["calendar.read", "calendar.write", "gmail.read", "gmail.draft"] } の要る物だけ）
+await brood.service.call('google', 'calendar_list', { from, to });     // { events: [{ title, start, end, all_day, location }] }
+await brood.service.call('google', 'calendar_create', { title, start, end, location });
+await brood.service.call('google', 'gmail_search', { q: 'newer_than:7d 見積もり' });   // { messages: [{ id, from, subject, date, snippet }] }
+await brood.service.call('google', 'gmail_read', { id });              // { subject, from, text }
+await brood.service.call('google', 'gmail_draft', { to, subject, body });   // 下書きだけ。メールを送る道は無い（送るのは本人が Gmail で）
 
 // 共有: 同じネットワークの人にこの小アプリを開いてもらう（目録に "share": { "lan": true }）。開いた人どうしは room で同じ値を見る
 await brood.room.set('items', [...]); const st = await brood.room.get(); brood.on('room', (st) => …);

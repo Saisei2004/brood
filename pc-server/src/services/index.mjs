@@ -8,6 +8,7 @@ import { createGcp } from './gcp.mjs';
 import { createHttp } from './http.mjs';
 import { createPostgres } from './postgres.mjs';
 import { createSlack } from './slack.mjs';
+import { createGoogle } from './google.mjs';
 
 /** 許可（store/grants.json）。出すのも消すのも利用者（土台の画面）だけ。MCP からは読むだけ */
 export class Grants {
@@ -26,7 +27,7 @@ export class Grants {
 
 export function createServices(cfg, deps = {}) {
   const bundles = new Bundles(cfg), grants = new Grants(cfg);
-  const impl = { postgres: createPostgres(cfg), slack: createSlack(cfg, deps), http: createHttp(cfg, deps), gcp: createGcp(cfg) };
+  const impl = { postgres: createPostgres(cfg), slack: createSlack(cfg, deps), http: createHttp(cfg, deps), gcp: createGcp(cfg), google: createGoogle(cfg, deps) };
   const logDir = ensureDir(path.join(cfg.store, 'logs'));
   const log = (rec) => { try { appendFileSync(path.join(logDir, `services-${new Date().toISOString().slice(0, 10)}.jsonl`), JSON.stringify(rec) + '\n'); } catch {} };
 

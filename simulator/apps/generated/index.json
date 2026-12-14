@@ -30,6 +30,36 @@
    "accent": "indigo",
    "about": "会話を録って文字にし、日時・担当・やることの表にして書き出します",
    "made_at": "2026-12-14T03:56:31.647Z"
+  },
+  {
+   "id": "voice_pin",
+   "definition": "/apps/generated/voice_pin.yaml",
+   "status": "ready",
+   "name": "声ピン",
+   "icon": "mic",
+   "accent": "teal",
+   "about": "声でメモすると今いる場所といっしょに残し、地図にピンで並べます",
+   "made_at": "2026-12-14T03:57:13.440Z"
+  },
+  {
+   "id": "eng_subtitle",
+   "definition": "/apps/generated/eng_subtitle.yaml",
+   "status": "ready",
+   "name": "英語字幕",
+   "icon": "character.bubble",
+   "accent": "indigo",
+   "about": "聞こえた英語をその場で日本語の字幕にして見せます",
+   "made_at": "2026-12-14T03:57:33.856Z"
+  },
+  {
+   "id": "meal_voice",
+   "definition": "/apps/generated/meal_voice.yaml",
+   "status": "ready",
+   "name": "食事記録",
+   "icon": "fork.knife",
+   "accent": "orange",
+   "about": "食べた物を話すと料理名と量を拾い、一日のカロリーの目安を表にします",
+   "made_at": "2026-12-14T03:58:10.830Z"
   }
  ]
 }

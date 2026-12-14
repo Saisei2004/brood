@@ -1,0 +1,51 @@
+spec: brood/1
+meta:
+  id: eng_subtitle
+  name: 英語字幕
+  version: 1
+  icon: character.bubble
+  accent: indigo
+  description: 聞こえた英語をその場で日本語の字幕にして見せます
+  permissions:
+    - {kind: microphone, reason: 英語の話を聞き取って字幕にします}
+  entry: home
+
+data:
+  tables:
+    lines:
+      english: text
+      japanese: text
+
+nodes:
+  ear: {type: input.speech, locale: en-US}
+  tr:
+    type: proc.ask_ai
+    engine: on_device_then_cloud
+    prompt: 英語の文を自然な日本語の字幕に訳す
+    input: {text: "${ear.text}"}
+    output: {japanese: str}
+  save: {type: data.write, table: lines, values: {english: "${ear.text}", japanese: "${tr.result.japanese}"}}
+
+rules:
+  - {when: ear.final, do: "run:tr"}
+  - {when: tr.result, do: "run:save"}
+
+screens:
+  home:
+    type: tabs
+    tabs:
+      - {screen: live, label: 字幕, icon: character.bubble}
+      - {screen: past, label: 履歴, icon: clock}
+      - {screen: settings, label: 設定, icon: gearshape}
+  live:
+    title: 字幕
+    body:
+      - {type: ui.text, text: "${tr.result.japanese}", when: "tr.result != null"}
+      - {type: ui.text, text: "${ear.partial}", when: "ear.partial != null"}
+      - {type: ui.text, text: 訳しています, when: "tr.state == 'thinking'"}
+      - {type: ui.button, label: 聞く, icon: mic.fill, role: primary, tap: "start:ear"}
+      - {type: ui.button, label: 止める, icon: stop.fill, tap: "stop:ear"}
+  past:
+    title: 履歴
+    body:
+      - {type: ui.list, title: 訳した字幕, source: "lines order by created_at desc limit 50", row: {title: "${japanese}", subtitle: "${english}"}, swipe: [delete], empty: 訳した字幕がここに並びます}

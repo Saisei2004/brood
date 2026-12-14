@@ -1,0 +1,52 @@
+spec: brood/1
+meta:
+  id: meal_voice
+  name: 食事記録
+  version: 1
+  icon: fork.knife
+  accent: orange
+  description: 食べた物を話すと料理名と量を拾い、一日のカロリーの目安を表にします
+  permissions:
+    - {kind: microphone, reason: 食べた物を声で記録するために使います}
+  entry: home
+
+settings:
+  goal_kcal: {type: int, default: 2000, min: 800, max: 4000, label: 1日の目安（kcal）}
+
+data:
+  tables:
+    meals:
+      dish: text
+      amount: text?
+      kcal: int?
+
+nodes:
+  voice: {type: input.speech, max: 30s}
+  ai:
+    type: proc.ask_ai
+    prompt: 話された文から、食べた物ごとに料理名・量・カロリーの目安（kcal の整数）を取り出す。1 品だけ返す。
+    input: {text: "${voice.text}"}
+    output: {dish: str, amount: str, kcal: int}
+  save: {type: data.write, from: ai.result, table: meals}
+  total: {type: proc.aggregate, source: "meals where created_at >= ${today}", op: sum, field: kcal}
+  count: {type: proc.aggregate, source: "meals where created_at >= ${today}", }
+  history: {type: recipe.history, table: meals, date: created_at, value: kcal}
+
+rules:
+  - {when: voice.final, do: "run:ai"}
+
+screens:
+  home:
+    type: tabs
+    tabs:
+      - {screen: today_screen, label: 今日, icon: fork.knife}
+      - {screen: history, label: 履歴, icon: chart.bar}
+      - {screen: settings, label: 設定, icon: gearshape}
+  today_screen:
+    title: 今日
+    body:
+      - {type: ui.gauge, label: 今日の合計（kcal）, value: "${total.value}", max: "${settings.goal_kcal}"}
+      - {type: ui.text, text: "${voice.partial}", when: "voice.partial != null"}
+      - {type: ui.text, text: 読み取っています, when: "ai.state == 'thinking'"}
+      - {type: ui.list, title: 今日の食事, source: "meals where created_at >= ${today} order by created_at desc", row: {title: "${dish}", subtitle: "${amount}・${hm(created_at)}", trailing: "${kcal}kcal"}, swipe: [delete], empty: 食べた物がここに並びます}
+      - {type: ui.button, label: 話す, icon: mic.fill, role: primary, tap: "start:voice"}

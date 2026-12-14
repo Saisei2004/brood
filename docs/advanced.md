@@ -232,6 +232,7 @@ PC の常駐（`pc-server/`）に置きます。鍵は PC の環境変数か `se
 | `slack` | `post`（投稿）・`history`。Slack からの言葉を受信箱へ（Socket Mode なので外に URL を開けない） | `SLACK_BOT_TOKEN`・`SLACK_APP_TOKEN` |
 | `gcp` | コード小アプリを Cloud Run に載せる（`deploy`・`status`・`delete`）。Cloud Storage に置く | `gcloud` のログインと `BROOD_GCP_PROJECT` |
 | `http` | 目録に書いた相手（`hosts`）にだけ取りに行く | なし |
+| `google` | カレンダー（`calendar_list`・`calendar_create`）と Gmail（`gmail_search`・`gmail_read`・`gmail_draft`）。目録の `scopes`（`calendar.read`・`calendar.write`・`gmail.read`・`gmail.draft`）に書いた分だけ。**メールを送る道は作っていない**。下書きまでで、送るのは本人が Gmail で確かめてから。予定を消す・変える道も無い | Google Cloud の OAuth クライアント（デスクトップ アプリ）を作り、`node pc-server/src/google-auth.mjs` で 1 回同意する。refresh token は `store/google-token.json`（PC の中だけ） |
 
 呼び出しの道は 1 本です。
 
