@@ -1,0 +1,18 @@
+{
+  "name": "dodai",
+  "private": true,
+  "description": "Describe an app in words; an AI assembles it from vetted blocks instead of writing code.",
+  "type": "module",
+  "engines": { "node": ">=24" },
+  "scripts": {
+    "setup": "npm ci --prefix simulator && npm ci --prefix pc-server",
+    "dev": "node simulator/serve.mjs",
+    "test": "npm run test:runtime && npm run test:pc",
+    "test:runtime": "node simulator/tools/test-all.mjs",
+    "test:pc": "npm test --prefix pc-server",
+    "lint": "node simulator/tools/lint.mjs",
+    "spec": "python spec/tools/gen.py && python spec/tools/catalog.py",
+    "make": "node simulator/gen/cli.mjs",
+    "eval": "node simulator/gen/eval.mjs"
+  }
+}

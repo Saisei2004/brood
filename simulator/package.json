@@ -1,21 +1,19 @@
 {
   "name": "dodai-simulator",
-  "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
-  "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
-  },
-  "keywords": [],
-  "author": "",
-  "license": "ISC",
+  "private": true,
+  "description": "Reference runtime and iPhone-frame simulator for dodai app definitions, plus the AI build pipeline.",
   "type": "module",
-  "devDependencies": {
-    "js-yaml": "^5.6.0",
-    "playwright": "^1.66.0"
+  "scripts": {
+    "start": "node serve.mjs",
+    "test": "node tools/test-all.mjs",
+    "lint": "node tools/lint.mjs"
   },
   "dependencies": {
     "lucide-static": "^1.91.0",
     "sql.js": "^1.17.0"
+  },
+  "devDependencies": {
+    "js-yaml": "^5.6.0",
+    "playwright": "^1.66.0"
   }
 }

@@ -1,0 +1,40 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: |
+            simulator/package-lock.json
+            pc-server/package-lock.json
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install pyyaml
+      - run: npm run setup
+        env:
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"
+
+      # The schema and the block catalog are generated from spec/blocks.yaml.
+      # Fail if someone edited the YAML without regenerating.
+      - name: spec is up to date
+        run: |
+          npm run spec
+          git diff --exit-code -- spec
+
+      - name: replay tests (40 recorded scenarios)
+        run: npm run test:runtime
+      - name: pc-server tests
+        run: npm run test:pc
+      - name: lint app definitions
+        run: npm run lint
