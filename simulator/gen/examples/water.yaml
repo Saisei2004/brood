@@ -1,5 +1,5 @@
 # 見本 1: 水を飲んだ量（記録して、今日の合計を目標と比べる。振り返り）
-spec: dodai/1
+spec: brood/1
 meta:
   id: water_log
   name: 水分

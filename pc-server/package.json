@@ -1,5 +1,5 @@
 {
-  "name": "dodai-pc",
+  "name": "brood-pc",
   "version": "0.1.0",
   "private": true,
   "description": "土台アプリの PC 常駐（受信口 HTTP と MCP サーバー）",

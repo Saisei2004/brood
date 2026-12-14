@@ -87,7 +87,7 @@ export default function make(out) {
   console.log(`${f}  記録 ${samples.entries.length}・添付 ${samples.attachments.length}`);
   const queries = ['雨', '珈琲', 'こもれび', 'コモレビ', 'イチョウ', 'いちょう', '発表 質問', '鍋', 'ゼミ', '母 電話', 'みかん', '２８日', 'ﾌﾞﾚﾝﾄﾞ', '走', 'xyz'];
   const qs = queries.map((q, i) => ({ t: 500 + i * 400, q, expect: truth(samples, q) }));
-  const rec = (name, streams, duration_ms, labels = []) => ({ format: 'dodai-rec/1', app: 'journal', name, started_at: '2026-12-13T21:00:00+09:00', duration_ms, device: { model: 'iPhone（模擬）' }, streams, labels });
+  const rec = (name, streams, duration_ms, labels = []) => ({ format: 'brood-rec/1', app: 'journal', name, started_at: '2026-12-13T21:00:00+09:00', duration_ms, device: { model: 'iPhone（模擬）' }, streams, labels });
   out('journal', 'search_queries', rec('search_queries', { query: { kind: 'query', samples: qs } }, 500 + queries.length * 400 + 600, qs.map((x) => ({ t: x.t, text: x.q, kind: 'query', value: x.expect.length }))));
   const said = ['今日は研究室で一日データの整理をした', '夕方に先輩と次のゼミの順番を相談した', '帰り道は風が冷たかったけど星がきれいだった', '明日は朝のうちに表の続きをやる'];
   let t = 1200;

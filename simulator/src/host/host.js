@@ -72,7 +72,7 @@ export class Host {
     }
     for (const r of this.reminders) {
       if (!r.on || r.done || r.place || r.next == null || r.next > now) continue;
-      this.push({ app: r.app || 'host', kind: 'remind', text: r.title, link: r.link || 'dodai://host/reminders', t: r.next, remind: r.id }, { quiet: initial });
+      this.push({ app: r.app || 'host', kind: 'remind', text: r.title, link: r.link || 'brood://host/reminders', t: r.next, remind: r.id }, { quiet: initial });
       r.last = r.next;
       r.next = r.repeat === 'none' ? null : nextFire(r, r.next);
       if (r.repeat === 'none') r.done = true;
@@ -126,7 +126,7 @@ export class Host {
   /** 小アプリの効果 notify を受ける（開いている小アプリが出した物） */
   fromEffect(appId, e) {
     // 前面の小アプリが自分で出す知らせ（トースト・帯）はそのまま。土台の通知にも積み、押せばその画面へ
-    const link = e.link || `dodai://${appId}/${this.stage.view?.currentScreen() || ''}`;
+    const link = e.link || `brood://${appId}/${this.stage.view?.currentScreen() || ''}`;
     this.push({ app: appId, kind: 'app', text: e.text || '', link }, { quiet: true });
   }
 
@@ -278,7 +278,7 @@ export class Host {
   arrive(place) {
     for (const r of this.reminders) {
       if (!r.on || r.done || r.place !== place) continue;
-      this.push({ app: r.app || 'host', kind: 'remind', text: r.title, link: r.link || 'dodai://host/reminders', remind: r.id });
+      this.push({ app: r.app || 'host', kind: 'remind', text: r.title, link: r.link || 'brood://host/reminders', remind: r.id });
       if (r.repeat === 'none') r.done = true;
     }
   }

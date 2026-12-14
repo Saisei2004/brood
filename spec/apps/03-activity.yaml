@@ -1,9 +1,9 @@
-# 03 運動記録（dodai/1。担当 p03）
+# 03 運動記録（brood/1。担当 p03）
 # 元の定義（personas/03 の 4 章、約 22KB）から:
 #   - 記録の状態機械・自動一時停止・ラップ・区間・自己ベスト → recipe.session_recorder 1 つ（auto_pause は種目の名前で値の組を選ぶ）
 #   - 記録前（T02）・記録中（T04）・まとめ（T11）・履歴と週・月の振り返り（T01）の画面はレシピが作る（run_start などの名前）
 #   - 履歴の見本はパック（shared/run）。既定値と同じ設定は書かない
-spec: dodai/1
+spec: brood/1
 meta:
   id: activity
   name: 運動記録

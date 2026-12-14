@@ -1,5 +1,5 @@
 # 見本 3: お茶の蒸らしタイマー（種類を選ぶ → 残り時間の輪 → 終わったら振動と知らせ。回数を数える）
-spec: dodai/1
+spec: brood/1
 meta:
   id: tea_timer
   name: 蒸らし

@@ -167,11 +167,11 @@ F01–F16、F20、F26、F27、F28、F44。合計 21 項目。F17・F18 は部品
 | WebBox | 自由画面部品（WKWebView） |
 | Assets | 共有ライブラリ（SF Symbols、効果音、3D 素体、量子化モデル）と、アプリ固有の素材パック |
 
-**PC 側**: `dodai-pc`（受信の常駐プロセス）、`dodai-mcp`（MCP サーバー）、PC の Claude（Claude Code が MCP の道具を使う）。
+**PC 側**: `brood-pc`（受信の常駐プロセス）、`brood-mcp`（MCP サーバー）、PC の Claude（Claude Code が MCP の道具を使う）。
 
 **データベース**
 
-- 土台の DB: `dodai.sqlite`（表: `apps`, `app_versions`, `build_requests`, `permission_grants`, `recordings`, `edit_sessions`, `edit_commands`, `sync_outbox`, `run_log`, `test_runs`）
+- 土台の DB: `brood.sqlite`（表: `apps`, `app_versions`, `build_requests`, `permission_grants`, `recordings`, `edit_sessions`, `edit_commands`, `sync_outbox`, `run_log`, `test_runs`）
 - 小アプリの DB: `apps/norari/app.sqlite`（表は §5。`species`, `cells`, `spawns`, `encounters`, `creatures`, `dex`, `items`, `item_log`, `waypoints`, `waypoint_visits`, `walks`, `walk_points`, `daily_steps`, `cocoons`, `buddy`, `photos`, `biome_labels`, `kv`）
 
 **表の書き方**: 各ステップは「人間の行動の説明」の後に、7 つの視点の表を置く。DB 欄は `表名(主な列)←読む / →書く` と書く。
@@ -193,7 +193,7 @@ F01–F16、F20、F26、F27、F28、F44。合計 21 項目。F17・F18 は部品
 | 入力センサー | なし（タッチのみ） |
 | 出力 | 画面表示のみ |
 | バックエンド | Launcher が `apps` を読んでアイコンを並べる。SyncAgent が PC の生存確認（`GET /health`、Tailscale の 100.x アドレス、1 秒で打ち切り） |
-| データベース | `dodai.sqlite`: `apps(id,name,icon,status)`←読む。`run_log`→書く（起動時刻） |
+| データベース | `brood.sqlite`: `apps(id,name,icon,status)`←読む。`run_log`→書く（起動時刻） |
 | 要素技術 | SwiftUI `LazyVGrid`、`URLSession`（タイムアウト 1 s）、Tailscale（OS の VPN として常駐） |
 
 #### A-2 「＋作って」を押して、声で頼む
@@ -227,9 +227,9 @@ F01–F16、F20、F26、F27、F28、F44。合計 21 項目。F17・F18 は部品
 | フロントエンド | 依頼シートの下に質問カード 3 枚（カード部品＋ボタン部品）。上部に「PC で作っています…」の進行表示 |
 | 入力センサー | なし |
 | 出力 | 質問が来たときに軽い振動（`.light`） |
-| バックエンド | SyncAgent が依頼を PC へ送る（`POST /requests`、文字＋音声）。`dodai-pc` が受け、PC の Claude に渡す。Claude は CONCEPT.md の方針（頼まれた機能だけ・実在作品を真似ない・権限は最小）と、部品カタログ（`dodai-mcp` の `list_parts`）を見て、不明点を `ask_user` で返す |
+| バックエンド | SyncAgent が依頼を PC へ送る（`POST /requests`、文字＋音声）。`brood-pc` が受け、PC の Claude に渡す。Claude は CONCEPT.md の方針（頼まれた機能だけ・実在作品を真似ない・権限は最小）と、部品カタログ（`brood-mcp` の `list_parts`）を見て、不明点を `ask_user` で返す |
 | データベース | `build_requests.status`: `draft→sent→asking`。答えは `build_requests.answers_json`→書く |
-| 要素技術 | Tailscale 上の HTTPS、PC の Claude（Claude Code）と MCP（`dodai-mcp` の道具 `list_parts`, `ask_user`） |
+| 要素技術 | Tailscale 上の HTTPS、PC の Claude（Claude Code）と MCP（`brood-mcp` の道具 `list_parts`, `ask_user`） |
 
 #### A-4 PC の Claude がアプリ定義を組み立てる
 
@@ -297,7 +297,7 @@ PC の Claude は配置前に、定義の大きさと起動時間の予算を確
 | フロントエンド | なし |
 | 入力センサー | なし |
 | 出力 | なし |
-| バックエンド | `dodai-mcp` の `validate` が大きさ・部品数・権限数を数える |
+| バックエンド | `brood-mcp` の `validate` が大きさ・部品数・権限数を数える |
 | データベース | `app_versions.size_bytes`→書く |
 | 要素技術 | — |
 
@@ -810,7 +810,7 @@ PC の Claude は配置前に、定義の大きさと起動時間の予算を確
 | 入力センサー | 全部: GPS、方位、IMU（100 Hz）、気圧、歩数、移動の種類、マイク（常時）、タッチ、画面状態。カメラは AR 画面の間だけ |
 | 出力 | 画面 |
 | バックエンド | Recorder が MCAP ファイルを開き、各チャンネルを書く（下表）。容量の目安: カメラなし 10 分 ≒ 6 MB、AR 中のカメラ（720p・15 fps・H.264）10 分 ≒ 120 MB |
-| データベース | `dodai.sqlite`: `recordings(id,app_id,started_at,path,channels_json)`→書く |
+| データベース | `brood.sqlite`: `recordings(id,app_id,started_at,path,channels_json)`→書く |
 | 要素技術 | MCAP（土台の Swift 実装、チャンク圧縮 zstd）、`AVAssetWriter`（映像）、`CMMotionManager.startDeviceMotionUpdates(using: .xArbitraryCorrectedZVertical)`、`CMAltimeter.startRelativeAltitudeUpdates` |
 
 録画のチャンネル:
@@ -879,7 +879,7 @@ PC の Claude は配置前に、定義の大きさと起動時間の予算を確
 
 #### E-5 PC の Claude が録画を見て、試験を作る
 
-本人が PC で Claude に「さっきの録画で試験して」と言う（またはスマホの依頼欄から）。Claude は `dodai-mcp` で録画一覧を出し、ラベルを読む。
+本人が PC で Claude に「さっきの録画で試験して」と言う（またはスマホの依頼欄から）。Claude は `brood-mcp` で録画一覧を出し、ラベルを読む。
 
 | 視点 | 内容 |
 |---|---|
@@ -888,7 +888,7 @@ PC の Claude は配置前に、定義の大きさと起動時間の予算を確
 | 入力センサー | — |
 | 出力 | — |
 | バックエンド | Claude が道具を呼ぶ: `list_recordings` → `view_recording(id, channels=['/labels','/loc/raw','/loc/clean','/app/events'])` → ラベル「今GPS飛んだ」の前後 30 秒の `/loc/raw` を見て、飛び幅 280 m・2 秒を確認 → 試験を書く: 「この区間で `walks.distance_m` の増分が、徒歩の妥当な距離（歩数計の距離 ±15%）に収まる」「このラベルの区間で捕獲範囲の判定が出ない」。池のラベルからは「池のマスでは 15 分枠 8 回中、みずの出現が 50% 以上」 |
-| データベース | `dodai.sqlite`（PC 側の写し）: `test_runs` の準備 |
+| データベース | `brood.sqlite`（PC 側の写し）: `test_runs` の準備 |
 | 要素技術 | MCP、MCAP の読み取り（PC 側は Python の `mcap` ライブラリ） |
 
 #### E-6 録画の再生で試験する
@@ -1191,7 +1191,7 @@ scheduler ─► (15分枠の切替・待ち時間・毎晩の集計と送信)
 - この版は場面 A 直後（version 1）に、場面 C-12（さんぽ記録）と E-3（すみかを教える）、E-7・F-6 の修正を反映した version 5 相当。
 
 ```yaml
-schema: dodai.app/v1
+schema: brood.app/v1
 app:
   id: norari
   name: ノラリさんぽ
@@ -1612,7 +1612,7 @@ edit_mode:
 
 ```
 <土台のApplication Support>/
-  dodai.sqlite                       … 土台の表（apps, app_versions, recordings, edit_* …）
+  brood.sqlite                       … 土台の表（apps, app_versions, recordings, edit_* …）
   apps/norari/
     app.sqlite                       … この小アプリの表（下の CREATE TABLE）
     species/01.png … 24.png          … 生成した絵（512×512 透過 PNG、各 80〜200 KB）
@@ -1871,7 +1871,7 @@ CREATE TABLE sync_state (
 | 待ち時間 | `waypoint_visits WHERE waypoint_id=? ORDER BY at DESC LIMIT 1` | `idx_wpv_wp_at` |
 | 振り返り | `daily_steps WHERE date BETWEEN ? AND ?`、`walk_points WHERE t BETWEEN ? AND ? AND rejected=0` | 主キー、`idx_wp_t` |
 
-### 5.3 土台側の表（dodai.sqlite、この小アプリが使う行）
+### 5.3 土台側の表（brood.sqlite、この小アプリが使う行）
 
 | 表 | この小アプリの行 |
 |---|---|

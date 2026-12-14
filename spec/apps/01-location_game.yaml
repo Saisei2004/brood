@@ -1,4 +1,4 @@
-# 01 位置ゲーム「ノラリさんぽ」（dodai/1）。設計書 personas/01-location-game.md の 4 章を正式形式に直した初版。
+# 01 位置ゲーム「ノラリさんぽ」（brood/1）。設計書 personas/01-location-game.md の 4 章を正式形式に直した初版。
 # 元の定義（約 20KB）から:
 #   - 出現（マス目×15 分の枠×端末の種）と捕まえる確率は逃げ道のスクリプト（spawn・catch_roll）。後回しの部品 spawn_grid の代わり
 #   - 投げる操作・輪・床の検出・2D への切り替えは ui.ar_view（place: creature）が持つ
@@ -9,7 +9,7 @@
 #   - まゆは歩いた距離で進む（開いている間は walk、閉じていた間は歩数計 pedo の履歴）。かえるのは地図に戻った時（hatch 画面）
 #   - 育成・進化の決まりは mock の src/blocks/ext/p01/game.js（かけらは進化の前後で共通）
 #   - さんぽ記録（画面を消して歩く）は次の版（README の未実装）
-spec: dodai/1
+spec: brood/1
 meta:
   id: location_game
   name: ノラリさんぽ

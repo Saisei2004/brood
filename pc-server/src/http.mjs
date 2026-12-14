@@ -17,7 +17,7 @@ export function createHandler(cfg, key, log = () => {}) {
   const recs = new Recordings(cfg), sync = new Sync(cfg), inbox = new Inbox(cfg), apps = new Apps(cfg);
 
   const routes = [
-    ['GET', /^\/v1\/health$/, async () => ({ ok: true, service: 'dodai-pc', time: new Date().toISOString() }), { open: true }],
+    ['GET', /^\/v1\/health$/, async () => ({ ok: true, service: 'brood-pc', time: new Date().toISOString() }), { open: true }],
     ['POST', /^\/v1\/recordings$/, async (req) => recs.init(await readJson(req, cfg.jsonMax))],
     ['GET', /^\/v1\/recordings\/uploads\/([^/]+)$/, async (req, m) => recs.status(m[1])],
     ['PUT', /^\/v1\/recordings\/uploads\/([^/]+)$/, async (req, m, url) => {
@@ -48,7 +48,7 @@ export function createHandler(cfg, key, log = () => {}) {
     if (origin && LOCAL_ORIGIN.test(origin)) {
       res.setHeader('Access-Control-Allow-Origin', origin);
       res.setHeader('Vary', 'Origin');
-      res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type, X-Dodai-Key, X-Offset, If-None-Match');
+      res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type, X-Brood-Key, X-Offset, If-None-Match');
       res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, OPTIONS');
       res.setHeader('Access-Control-Expose-Headers', 'ETag');
     }
@@ -60,7 +60,7 @@ export function createHandler(cfg, key, log = () => {}) {
       const r = hit.find(x => x.meth === req.method);
       need(r, `${req.method} は使えません（使えるのは ${hit.map(x => x.meth).join(', ')}）`, 405);
       if (!r.opt?.open) {
-        const got = (req.headers.authorization || '').replace(/^Bearer\s+/i, '') || req.headers['x-dodai-key'] || '';
+        const got = (req.headers.authorization || '').replace(/^Bearer\s+/i, '') || req.headers['x-brood-key'] || '';
         need(got && timingSafeEqual(h(got), keyHash), '鍵が違うか、ありません（Authorization: Bearer <鍵>）', 401);
       }
       const out = await r.fn(req, r.m, url, res);

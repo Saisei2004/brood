@@ -1,7 +1,7 @@
 {
-  "name": "dodai-simulator",
+  "name": "brood-simulator",
   "private": true,
-  "description": "Reference runtime and iPhone-frame simulator for dodai app definitions, plus the AI build pipeline.",
+  "description": "Reference runtime and iPhone-frame simulator for Brood app definitions, plus the AI build pipeline.",
   "type": "module",
   "scripts": {
     "start": "node serve.mjs",

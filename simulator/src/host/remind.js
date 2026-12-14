@@ -13,9 +13,9 @@ export const PLACES = ['自宅', '弥生町駅', '会社'];
 const WEEK = '日月火水木金土';
 
 export const REMIND_SEED = [
-  { id: 'r-lunch', title: '昼食を記録する', time: '12:30', repeat: 'weekdays', app: 'meal_log', link: 'dodai://meal_log/today', on: true },
+  { id: 'r-lunch', title: '昼食を記録する', time: '12:30', repeat: 'weekdays', app: 'meal_log', link: 'brood://meal_log/today', on: true },
   { id: 'r-pill', title: '薬を飲む', time: '22:00', repeat: 'daily', app: null, on: true },
-  { id: 'r-key', title: '玄関の鍵を確かめる', place: '自宅', repeat: 'daily', app: 'home_control', link: 'dodai://home_control/home', on: true },
+  { id: 'r-key', title: '玄関の鍵を確かめる', place: '自宅', repeat: 'daily', app: 'home_control', link: 'brood://home_control/home', on: true },
 ];
 
 /** after より後で、次に鳴る時刻（場所のリマインダーは null） */

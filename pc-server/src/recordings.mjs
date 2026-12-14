@@ -14,7 +14,7 @@ export class Recordings {
   constructor(cfg) {
     this.root = ensureDir(path.join(cfg.store, 'recordings'));
     this.uploads = ensureDir(path.join(this.root, '_uploads'));
-    this.ffmpeg = process.env.DODAI_FFMPEG || 'ffmpeg';
+    this.ffmpeg = process.env.BROOD_FFMPEG || 'ffmpeg';
   }
 
   // ---------- 受け取り ----------
@@ -286,7 +286,7 @@ export function summarizeMcap(buf, win) {
   };
 }
 
-// JSON の束（dodai-rec/1）: { format, app, started_at, streams: {topic: {kind, samples: [{t, ...}]}}, labels: [{t, text}], frames: [{t, jpeg_base64}] }
+// JSON の束（brood-rec/1）: { format, app, started_at, streams: {topic: {kind, samples: [{t, ...}]}}, labels: [{t, text}], frames: [{t, jpeg_base64}] }
 // 平らな形 { events: [{t, topic, ...}] } も受ける。
 export function summarizeJson(text, win) {
   let doc;

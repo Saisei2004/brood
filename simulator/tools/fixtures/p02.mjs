@@ -40,7 +40,7 @@ function noisy(truth, { seed, sigma = 3, acc = () => 6 }) {
   });
 }
 const rec = (name, samples, labels) => ({
-  format: 'dodai-rec/1', app: 'maps', name, started_at: new Date(2026, 11, 13, 7, 40).getTime(),
+  format: 'brood-rec/1', app: 'maps', name, started_at: new Date(2026, 11, 13, 7, 40).getTime(),
   duration_ms: samples.at(-1).t, device: { kind: 'sim', note: '街の種 7。座標は街の m' },
   streams: { location: { kind: 'location', samples } }, labels,
 });

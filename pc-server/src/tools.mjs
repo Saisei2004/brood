@@ -32,10 +32,10 @@ export function makeTools(cfg) {
       description: '定義の YAML を検査（spec/tools/check.py: スキーマ・from の参照・大きさの予算 生 16KB/gzip 6KB）して、通れば新しい版として保存する。meta.version は自動で 1 つ上がる（YAML に書いた値は上書き）。' +
         '検査に落ちたら保存せず errors を返すので、直して呼び直す。既にあるアプリでは base_version（app_get で読んだ版）が必須で、間に別の版が入っていたら衝突として断る。' +
         '部品・つなぎ（from）・値を変える時も、YAML 全体を直して渡す。既定値と同じ値は書かない（warnings に「省ける」と出る）。配置はしない（deploy は別）。' +
-        '例（新規）: {"yaml": "spec: dodai/1\\nmeta:\\n  id: water\\n  name: 水分\\n  version: 1\\n  icon: drop.fill\\n  accent: blue\\n  entry: home\\nscreens:\\n  home: {type: stack, body: [...]}\\n", "note": "初版"}' +
+        '例（新規）: {"yaml": "spec: brood/1\\nmeta:\\n  id: water\\n  name: 水分\\n  version: 1\\n  icon: drop.fill\\n  accent: blue\\n  entry: home\\nscreens:\\n  home: {type: stack, body: [...]}\\n", "note": "初版"}' +
         ' 例（更新）: {"yaml": "…直した全文…", "base_version": 3, "note": "休憩を 90 秒に"}',
       schema: {
-        yaml: z.string().describe('定義の YAML 全文（dodai/1）'),
+        yaml: z.string().describe('定義の YAML 全文（brood/1）'),
         base_version: z.number().int().positive().optional().describe('直す元にした版（既存のアプリでは必須）'),
         note: z.string().optional().describe('何を変えたかの一言（履歴に残る）'),
       },
@@ -44,7 +44,7 @@ export function makeTools(cfg) {
     {
       name: 'app_validate',
       description: '保存せずに検査だけする。yaml を渡すとその本文を、id を渡すと保存済みの版を検査する。返り値: ok・errors（NG の行）・warnings（省ける既定値など）・size（生/gzip の大きさ）。' +
-        '例: {"yaml": "spec: dodai/1\\n…"} / {"id": "journal", "version": 2}',
+        '例: {"yaml": "spec: brood/1\\n…"} / {"id": "journal", "version": 2}',
       schema: { yaml: z.string().optional(), id: appId.optional(), version: z.number().int().positive().optional() },
       run: ({ yaml, id, version }) => {
         need(yaml || id, 'yaml か id のどちらかを渡してください');
@@ -166,7 +166,7 @@ function runTest(cfg, apps, app, test, timeout_s) {
   return new Promise((resolve) => {
     const args = [cfg.runTest, '--app', app, '--test', test];
     const p = spawn(process.execPath, args, { cwd: cfg.root, windowsHide: true,
-      env: { ...process.env, DODAI_STORE: cfg.store, ...(appFile ? { DODAI_APP_FILE: appFile } : {}) } });
+      env: { ...process.env, BROOD_STORE: cfg.store, ...(appFile ? { BROOD_APP_FILE: appFile } : {}) } });
     let stdout = '', stderr = '', killed = false;
     const timer = setTimeout(() => { killed = true; p.kill(); }, timeout_s * 1000);
     p.stdout.on('data', d => stdout += d);

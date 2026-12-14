@@ -1,4 +1,4 @@
-// p01 位置ゲームの録画のフィクスチャ（dodai-rec/1）。tools/make-fixtures.mjs から呼ぶ。
+// p01 位置ゲームの録画のフィクスチャ（brood-rec/1）。tools/make-fixtures.mjs から呼ぶ。
 //   walk_morning     駅の中（GPS が弱い）→ 外へ → 歩く → ノラリのそばで立ち止まる（捕まえる）→ 公園へ歩く
 //   walk_gps_jump    歩いている途中で位置が 120m 飛ぶ（6 秒）。ラベル「今GPS飛んだ」
 //   bus_ride         歩く → バス（9m/s・2 分）→ 歩く。ラベル「バスに乗った」「降りた」
@@ -76,7 +76,7 @@ function stand(at, t0, secs, seed = 3) {
 }
 const len = (pts) => pts.slice(1).reduce((s, p, i) => s + Math.hypot(p.x - pts[i].x, p.y - pts[i].y), 0);
 function rec(app, name, streams, labels, durS, note) {
-  return { format: 'dodai-rec/1', app, name, started_at: new Date(T0).toISOString(), duration_ms: Math.round(durS * 1000), note, streams, labels };
+  return { format: 'brood-rec/1', app, name, started_at: new Date(T0).toISOString(), duration_ms: Math.round(durS * 1000), note, streams, labels };
 }
 
 export function makeP01(out) {

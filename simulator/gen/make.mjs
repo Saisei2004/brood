@@ -1,4 +1,4 @@
-// PC 側の生成: 頼む言葉 → アプリ定義（dodai/1 の YAML）。serve.mjs の POST /api/make と持ち帰りの試験（gen/eval.mjs）が使う。
+// PC 側の生成: 頼む言葉 → アプリ定義（brood/1 の YAML）。serve.mjs の POST /api/make と持ち帰りの試験（gen/eval.mjs）が使う。
 //
 // 段（ランチャーの輪の 4 段と同じ）:
 //   0 理解     … 頼みを読んで、名前・記号・色を決め、足りない情報があれば選択肢付きの質問（2 個まで）を作る（速い模型）
@@ -24,11 +24,11 @@ const mockRoot = resolve(here, '..');
 const factoryRoot = resolve(mockRoot, '..');
 
 // ---- 模型（models の一覧で確かめた物。gen/README の「模型の選び方」）----
-// 作る役: claude（既定。PC で Claude Code のセッションが作る）/ gemini（Gemini の API で作る）。DODAI_GEN_BUILDER で替える
-export const BUILDER = process.env.DODAI_GEN_BUILDER || 'claude';
+// 作る役: claude（既定。PC で Claude Code のセッションが作る）/ gemini（Gemini の API で作る）。BROOD_GEN_BUILDER で替える
+export const BUILDER = process.env.BROOD_GEN_BUILDER || 'claude';
 export const MODELS = {
-  build: process.env.DODAI_GEN_MODEL || 'gemini-3.8-flash',
-  understand: process.env.DODAI_GEN_UNDERSTAND || 'gemini-3.8-flash',
+  build: process.env.BROOD_GEN_MODEL || 'gemini-3.8-flash',
+  understand: process.env.BROOD_GEN_UNDERSTAND || 'gemini-3.8-flash',
 };
 // 料金の概算（USD / 100 万トークン。入力・出力（考えた分を含む））。公開の値が無い模型は同じ系の値で見積もる
 export const PRICES = {
@@ -42,8 +42,8 @@ export const PRICES = {
 };
 export const JPY_PER_USD = 155;
 const MAX_REPAIRS = 3;
-// 生成の中で開いて試す（DODAI_OPEN_CHECK=0 で止める）
-export const OPEN_CHECK = process.env.DODAI_OPEN_CHECK !== '0';
+// 生成の中で開いて試す（BROOD_OPEN_CHECK=0 で止める）
+export const OPEN_CHECK = process.env.BROOD_OPEN_CHECK !== '0';
 
 // ---- 鍵 ----
 let KEY = null;
@@ -334,7 +334,7 @@ function finish(job, ev, out, save) {
 export function logRecord(job) {
   const tok = job.calls.reduce((a, c) => ({ prompt: a.prompt + c.usage.prompt, output: a.output + c.usage.output, thinking: a.thinking + c.usage.thinking }), { prompt: 0, output: 0, thinking: 0 });
   return {
-    format: 'dodai-gen/1', id: job.id, builder: job.builder || 'gemini', session: job.session || null, workdir: job.dir || null, note: job.note || null, at: new Date(job.t0).toISOString(), request: job.text, plan: job.plan, questions: job.questions || [], answers: job.answers || null,
+    format: 'brood-gen/1', id: job.id, builder: job.builder || 'gemini', session: job.session || null, workdir: job.dir || null, note: job.note || null, at: new Date(job.t0).toISOString(), request: job.text, plan: job.plan, questions: job.questions || [], answers: job.answers || null,
     models: job.models, thinking: job.thinking, prompt: { hash: job.promptHash, bytes: job.promptBytes, file: job.promptHash ? `out/gen/prompts/${job.promptHash}.md` : null },
     calls: job.calls, tokens: tok, usd: Math.round(job.usd * 10000) / 10000, jpy: Math.round(job.usd * JPY_PER_USD * 100) / 100,
     seconds: job.seconds, repairs: job.repairs, ok: job.status === 'done', checks: job.checks || [], size: job.size || null,

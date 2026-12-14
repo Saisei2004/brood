@@ -22,7 +22,7 @@ export class Apps {
     if (doc.errors.length) return { ok: false, errors: doc.errors.map(e => `YAML: ${e.message}`), warnings: [] };
     const js = doc.toJS();
     if (!js || typeof js !== 'object') return { ok: false, errors: ['YAML の一番上が物（鍵: 値）になっていません'], warnings: [] };
-    const dir = mkdtempSync(path.join(tmpdir(), 'dodai-check-'));
+    const dir = mkdtempSync(path.join(tmpdir(), 'brood-check-'));
     const file = path.join(dir, `${(js.meta?.id && APP_ID.test(js.meta.id)) ? js.meta.id : 'app'}.yaml`);
     writeFileSync(file, yamlText, 'utf8');
     try {

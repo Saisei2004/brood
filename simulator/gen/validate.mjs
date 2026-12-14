@@ -75,7 +75,7 @@ function actions(def) {
 }
 
 function runCheckPy(text) {
-  const dir = mkdtempSync(join(tmpdir(), 'dodai-gen-'));
+  const dir = mkdtempSync(join(tmpdir(), 'brood-gen-'));
   const f = join(dir, 'app.yaml');
   writeFileSync(f, text);
   const py = process.env.PYTHON || 'python';

@@ -1,16 +1,16 @@
 // 深いリンク（アプリ定義の画面と記録を指す）。通知・リマインダー・まとめて頼むが使う。
 //
-//   dodai://<アプリid>/<画面>[/<画面>…][?row=<表>:<id>|<表>:latest[:<並べる列>]]
+//   brood://<アプリid>/<画面>[/<画面>…][?row=<表>:<id>|<表>:latest[:<並べる列>]]
 //     画面は上から順に開く（タブ → その中の画面、のように）。row はその画面の scope.row になる。
-//     例 dodai://journal/editor                       ひび帳の「書く」
-//        dodai://activity/run_list/run_detail?row=activities:latest:started_at   運動記録の最新の記録
-//   dodai://host/<inbox|reminders|settings|building>[/<id>]   土台の画面
+//     例 brood://journal/editor                       ひび帳の「書く」
+//        brood://activity/run_list/run_detail?row=activities:latest:started_at   運動記録の最新の記録
+//   brood://host/<inbox|reminders|settings|building>[/<id>]   土台の画面
 //
 // 定義の画面 id だけを使う（画面の中の位置や部品は指さない）。定義が変わって画面が無くなれば、
 // 開ける所まで開いて解説パネルに出す（アプリの入口は必ず開く）。
 
 export function parseLink(s) {
-  const m = /^dodai:\/\/([\w-]+)((?:\/[\w.-]+)*)\/?(?:\?(.*))?$/.exec(String(s || ''));
+  const m = /^brood:\/\/([\w-]+)((?:\/[\w.-]+)*)\/?(?:\?(.*))?$/.exec(String(s || ''));
   if (!m) return null;
   const params = Object.fromEntries(new URLSearchParams(m[3] || ''));
   return { app: m[1], path: m[2].split('/').filter(Boolean), params };
@@ -18,7 +18,7 @@ export function parseLink(s) {
 
 export function makeLink(app, path = [], params = {}) {
   const q = new URLSearchParams(params).toString();
-  return `dodai://${app}/${[path].flat().filter(Boolean).join('/')}${q ? `?${q}` : ''}`;
+  return `brood://${app}/${[path].flat().filter(Boolean).join('/')}${q ? `?${q}` : ''}`;
 }
 
 /** 画面の人の名前（タブの名前 → 画面の title → 型の名前の候補） */

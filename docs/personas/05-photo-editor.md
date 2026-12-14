@@ -508,7 +508,7 @@ CONCEPT.md の部品の層（入力・処理・出力・画面部品・データ
 - 大きさ: 下の YAML は約 21KB（コメント込み）、コメントを除いて約 19KB、圧縮（deflate）で約 7KB。**「定義は数 KB」の予算を、生の YAML では大きく超え、圧縮後でもぎりぎり**（9 章の問題 Q1）。
 
 ```yaml
-schema: dodai.app/v0.3
+schema: brood.app/v0.3
 app:
   id: photo-retouch
   name: 写真なおし

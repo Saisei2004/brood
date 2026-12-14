@@ -1,4 +1,4 @@
-// ペルソナ 09（食事記録）の録画のフィクスチャ（dodai-rec/1）。tools/make-fixtures.mjs から読まれる。
+// ペルソナ 09（食事記録）の録画のフィクスチャ（brood-rec/1）。tools/make-fixtures.mjs から読まれる。
 // 話題 camera: 食卓の場面（scene）と明るさ。話題 touch: 操作（start / shutter / save）。t はアプリを開いてからの ms。
 // ラベル: 撮った食卓の料理（kind: dish, value: 食品コード）。
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -23,7 +23,7 @@ function rec(name, shots, gap) {
     touch.push({ t: T + gap - 1000, target: 'save' });
     for (const d of SCENES[scene].dishes) labels.push({ t: T + 1500, text: d.food, kind: 'dish', value: d.food });
   });
-  return { format: 'dodai-rec/1', app: 'meal_log', name, started_at: '2026-12-13T12:20:00+09:00', duration_ms: shots.length * gap, streams: { camera: { kind: 'camera', samples: camera }, touch: { kind: 'touch', samples: touch } }, labels };
+  return { format: 'brood-rec/1', app: 'meal_log', name, started_at: '2026-12-13T12:20:00+09:00', duration_ms: shots.length * gap, streams: { camera: { kind: 'camera', samples: camera }, touch: { kind: 'touch', samples: touch } }, labels };
 }
 write('lunch_karaage', rec('lunch_karaage', ['karaage'], 7000));
 write('frequent_30', rec('frequent_30', Array.from({ length: 30 }, (_, k) => (k % 3 === 1 ? 'karaage' : 'asa')), 6000));

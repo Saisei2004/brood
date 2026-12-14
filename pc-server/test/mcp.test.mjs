@@ -14,7 +14,7 @@ test('MCP: 道具の一覧と呼び出し（stdio）', async () => {
   const client = new Client({ name: 'test', version: '0' });
   const transport = new StdioClientTransport({
     command: process.execPath, args: [MCP],
-    env: { ...process.env, DODAI_STORE: env.cfg.store, DODAI_LOG_DIR: path.join(env.dir, 'logs') }, stderr: 'ignore',
+    env: { ...process.env, BROOD_STORE: env.cfg.store, BROOD_LOG_DIR: path.join(env.dir, 'logs') }, stderr: 'ignore',
   });
   try {
     await client.connect(transport);

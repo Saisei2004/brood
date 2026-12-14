@@ -319,7 +319,7 @@ python spec/tools/check.py spec/examples/*.yaml
 | `recipe.voice_note` | 拡張 | 声で書く（録音＋逐次の文字起こしを入力欄へ。録音ファイルも残す） | — | text:text, file:any | `insert_into: str!`<br>`keep_audio: bool=true`<br>`vocabulary: str` | 03,06,09,10 | 土台共通 | 土台共通 |
 <!-- END:blocks -->
 
-## 4. アプリ定義の正式な形（dodai/1）の要点
+## 4. アプリ定義の正式な形（brood/1）の要点
 
 スキーマの本体は `spec/app-definition.schema.json`。ここでは決めごとだけを書く。
 
@@ -327,7 +327,7 @@ python spec/tools/check.py spec/examples/*.yaml
 
 | 鍵 | 必須 | 中身 |
 |---|---|---|
-| `spec` | ○ | `dodai/1` 固定 |
+| `spec` | ○ | `brood/1` 固定 |
 | `meta` | ○ | `id`・`name`・`version`（整数）・`icon`（SF Symbols 名）・`accent`（パレットの列挙）・`permissions`・`entry`・`entry_points`・`orientation`・`privacy` |
 | `settings` |  | 利用者が変えられる値。`bool=true` のような短い書き方。設定画面（`type: settings`）は土台がここから自動で作る |
 | `data` |  | `tables`（表の宣言）・`indexes`・`search`（全文検索）・`packs`（共有ライブラリのデータ）・`seed`・`files`・`sync`・`retention` |

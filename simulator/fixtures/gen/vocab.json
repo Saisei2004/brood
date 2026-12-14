@@ -1,5 +1,5 @@
 {
- "format": "dodai-gen/1",
+ "format": "brood-gen/1",
  "id": "ef8ff5d3",
  "at": "2026-12-13T16:51:57.666Z",
  "request": "英単語を覚えたい。単語と意味を登録して、覚えたかどうか印をつけたい",
@@ -89,7 +89,7 @@
   "reason": null,
   "detail": null
  },
- "yaml": "spec: dodai/1\nmeta:\n  id: vocab_cards\n  name: 単語帳\n  version: 1\n  icon: book.closed\n  accent: indigo\n  description: 英単語と意味を登録し、覚えた印をつけて管理します\n  entry: home\n\ndata:\n  tables:\n    words:\n      word: text\n      meaning: text\n      mastered: bool =false\n\nnodes:\n  words:\n    type: recipe.crud_list\n    table: words\n    title: \"${word}\"\n    subtitle: \"${meaning}\"\n    group_by: \"${mastered ? '覚えた' : '練習中'}\"\n    order: mastered, created_at desc\n    fields:\n      - {bind: word, label: 単語}\n      - {bind: meaning, label: 意味}\n      - {bind: mastered, label: 覚えた, kind: toggle}\n    empty: 単語がここに並びます\n\nscreens:\n  home:\n    type: tabs\n    tabs:\n      - {screen: words.list, label: 一覧, icon: book.closed}\n      - {screen: settings, label: 設定, icon: gearshape}\n",
+ "yaml": "spec: brood/1\nmeta:\n  id: vocab_cards\n  name: 単語帳\n  version: 1\n  icon: book.closed\n  accent: indigo\n  description: 英単語と意味を登録し、覚えた印をつけて管理します\n  entry: home\n\ndata:\n  tables:\n    words:\n      word: text\n      meaning: text\n      mastered: bool =false\n\nnodes:\n  words:\n    type: recipe.crud_list\n    table: words\n    title: \"${word}\"\n    subtitle: \"${meaning}\"\n    group_by: \"${mastered ? '覚えた' : '練習中'}\"\n    order: mastered, created_at desc\n    fields:\n      - {bind: word, label: 単語}\n      - {bind: meaning, label: 意味}\n      - {bind: mastered, label: 覚えた, kind: toggle}\n    empty: 単語がここに並びます\n\nscreens:\n  home:\n    type: tabs\n    tabs:\n      - {screen: words.list, label: 一覧, icon: book.closed}\n      - {screen: settings, label: 設定, icon: gearshape}\n",
  "events": [
   {
    "t": 0,
@@ -151,7 +151,7 @@
     "accent": "indigo",
     "about": "英単語と意味を登録し、覚えた印をつけて管理します"
    },
-   "yaml": "spec: dodai/1\nmeta:\n  id: vocab_cards\n  name: 単語帳\n  version: 1\n  icon: book.closed\n  accent: indigo\n  description: 英単語と意味を登録し、覚えた印をつけて管理します\n  entry: home\n\ndata:\n  tables:\n    words:\n      word: text\n      meaning: text\n      mastered: bool =false\n\nnodes:\n  words:\n    type: recipe.crud_list\n    table: words\n    title: \"${word}\"\n    subtitle: \"${meaning}\"\n    group_by: \"${mastered ? '覚えた' : '練習中'}\"\n    order: mastered, created_at desc\n    fields:\n      - {bind: word, label: 単語}\n      - {bind: meaning, label: 意味}\n      - {bind: mastered, label: 覚えた, kind: toggle}\n    empty: 単語がここに並びます\n\nscreens:\n  home:\n    type: tabs\n    tabs:\n      - {screen: words.list, label: 一覧, icon: book.closed}\n      - {screen: settings, label: 設定, icon: gearshape}\n"
+   "yaml": "spec: brood/1\nmeta:\n  id: vocab_cards\n  name: 単語帳\n  version: 1\n  icon: book.closed\n  accent: indigo\n  description: 英単語と意味を登録し、覚えた印をつけて管理します\n  entry: home\n\ndata:\n  tables:\n    words:\n      word: text\n      meaning: text\n      mastered: bool =false\n\nnodes:\n  words:\n    type: recipe.crud_list\n    table: words\n    title: \"${word}\"\n    subtitle: \"${meaning}\"\n    group_by: \"${mastered ? '覚えた' : '練習中'}\"\n    order: mastered, created_at desc\n    fields:\n      - {bind: word, label: 単語}\n      - {bind: meaning, label: 意味}\n      - {bind: mastered, label: 覚えた, kind: toggle}\n    empty: 単語がここに並びます\n\nscreens:\n  home:\n    type: tabs\n    tabs:\n      - {screen: words.list, label: 一覧, icon: book.closed}\n      - {screen: settings, label: 設定, icon: gearshape}\n"
   }
  ]
 }

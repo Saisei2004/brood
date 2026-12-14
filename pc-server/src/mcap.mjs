@@ -65,7 +65,7 @@ export function writeMcap({ schemas = [], channels = [], messages = [], attachme
   const u16 = v => { const b = Buffer.alloc(2); b.writeUInt16LE(v); return b; };
   const u32 = v => { const b = Buffer.alloc(4); b.writeUInt32LE(v); return b; };
   const u64 = v => { const b = Buffer.alloc(8); b.writeBigUInt64LE(BigInt(v)); return b; };
-  rec(OP.HEADER, Buffer.concat([str(''), str('dodai-pc')]));
+  rec(OP.HEADER, Buffer.concat([str(''), str('brood-pc')]));
   for (const s of schemas) { const d = Buffer.from(s.data || ''); rec(OP.SCHEMA, Buffer.concat([u16(s.id), str(s.name), str(s.encoding || 'jsonschema'), u32(d.length), d])); }
   for (const ch of channels) rec(OP.CHANNEL, Buffer.concat([u16(ch.id), u16(ch.schemaId || 0), str(ch.topic), str(ch.messageEncoding || 'json'), u32(0)]));
   for (const m of messages) {

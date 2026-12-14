@@ -1,4 +1,4 @@
-// p08 おとしるべの録画フィクスチャ（dodai-rec/1）を作る。tools/make-fixtures.mjs から呼ぶ。
+// p08 おとしるべの録画フィクスチャ（brood-rec/1）を作る。tools/make-fixtures.mjs から呼ぶ。
 // 話題（streams）:
 //   mic   {t, db, clip}        入力の大きさ（dBFS の目安、10 回/秒）。clip は割れ
 //   sound {t, s:{識別子:信頼度}} 内蔵の音の分類の窓（1.5 秒窓・50% 重なり＝0.75 秒ごと）
@@ -73,7 +73,7 @@ function build({ name, seconds, seed, base, events = [], songs = [], loc = [], s
   for (const [t, online] of net || []) if (t > 0) labels.push({ t: t * 1000, text: online ? '電波が戻る' : 'オフライン', kind: 'net', value: online });
   for (const [t, state] of session || []) if (t > 0) labels.push({ t: t * 1000, text: { call: '電話がかかる', taken: 'ほかのアプリが録音', ok: 'マイクが戻る' }[state], kind: 'session', value: state });
   return {
-    format: 'dodai-rec/1', app: 'sound_id', name, started_at: '2026-12-13T07:40:00+09:00', duration_ms: dur,
+    format: 'brood-rec/1', app: 'sound_id', name, started_at: '2026-12-13T07:40:00+09:00', duration_ms: dur,
     streams,
     labels: labels.sort((a, b) => a.t - b.t),
   };

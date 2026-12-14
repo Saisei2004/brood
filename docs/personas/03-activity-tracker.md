@@ -321,7 +321,7 @@
 | 出力 | なし。 |
 | バックエンド | 起動。前回の書きかけ（`live_session`）がないことを確認。 |
 | データベース | `live_session` を読む（0 行＝問題なし）。 |
-| 要素技術 | ウィジェットからの起動は `WidgetKit` の `widgetURL`（土台の URL スキーム `dodai://app/run_log/start`）。 |
+| 要素技術 | ウィジェットからの起動は `WidgetKit` の `widgetURL`（土台の URL スキーム `brood://app/run_log/start`）。 |
 
 #### C-2 スタート前の準備画面（GPS を掴む）
 
@@ -487,7 +487,7 @@
 | フロントエンド | なし（一覧の行に小さな雲の印が付く）。 |
 | 入力センサー | なし。 |
 | 出力 | PC へ送信。 |
-| バックエンド | PC 常駐が受け取り、`D:\dodai\apps\run_log\activities\2026\12\<id>.json.zst` と GPX を保存。受け取りの返事が来たら、スマホ側の行に「控えあり」の印を付ける。**運動記録は振り返りで使うので、送った後もスマホから消さない**（5 章の保持期間に従い、古いものから点を間引く）。 |
+| バックエンド | PC 常駐が受け取り、`D:\brood\apps\run_log\activities\2026\12\<id>.json.zst` と GPX を保存。受け取りの返事が来たら、スマホ側の行に「控えあり」の印を付ける。**運動記録は振り返りで使うので、送った後もスマホから消さない**（5 章の保持期間に従い、古いものから点を間引く）。 |
 | データベース | `sys_sync_queue` の行を消し、`activities.synced_at` を埋める。 |
 | 要素技術 | `URLSession` のバックグラウンド転送、`NWPathMonitor` で Wi-Fi/Tailscale を判断、zstd 圧縮。 |
 
@@ -763,7 +763,7 @@
 | フロントエンド | なし。 |
 | 入力センサー | なし。 |
 | 出力 | PC に MCAP（約 40 MB／40 分：50 Hz の IMU と音声が大半）。 |
-| バックエンド | PC 常駐が受け取り、`D:\dodai\recordings\run_log\2026-12-15T0603.mcap` に保存。受け取りの返事で、スマホからは録画ファイルを消す（CONCEPT の「送ったら消す」）。 |
+| バックエンド | PC 常駐が受け取り、`D:\brood\recordings\run_log\2026-12-15T0603.mcap` に保存。受け取りの返事で、スマホからは録画ファイルを消す（CONCEPT の「送ったら消す」）。 |
 | データベース | スマホ: `sys_recordings.status = sent`、ファイルは消す。 |
 | 要素技術 | バックグラウンド転送（`URLSession` background configuration）。 |
 
@@ -1080,7 +1080,7 @@ CONCEPT.md の部品の層（入力・処理・出力・画面部品・データ
 大きさの見込み: このままで約 22 KB（コメントを除くと約 15 KB）。CONCEPT の予算「定義は数 KB」を超える。対策は 9 章に書く（画面の配置の雛形化、`sport` ごとの差分の継承など）。
 
 ```yaml
-schema: dodai.app/v1
+schema: brood.app/v1
 meta:
   id: run_log
   name: みちログ
@@ -1895,7 +1895,7 @@ CREATE TABLE ai_notes (
 ### 5.4 PC への同期
 
 - **送るもの**: `activities` の行（変更があれば再送）、関係する `laps`・`splits`・`pauses`・`gaps`・`best_efforts`・`segment_efforts`、`segments`、`gear`、`track_points` は記録ごとに 1 つの束（列ごとに並べた形にして zstd 圧縮。1 時間で約 120 KB）、`voice_notes` の音声。
-- **PC 側の置き場**: `D:\dodai\apps\run_log\` の下に、`db\run_log.sqlite`（スマホと同じ表の控え、全期間・間引きなし）、`activities\YYYY\MM\<id>.json.zst`（束）、`gpx\YYYY\<id>.gpx`（隠していない版。PC は自分のものなので）。
+- **PC 側の置き場**: `D:\brood\apps\run_log\` の下に、`db\run_log.sqlite`（スマホと同じ表の控え、全期間・間引きなし）、`activities\YYYY\MM\<id>.json.zst`（束）、`gpx\YYYY\<id>.gpx`（隠していない版。PC は自分のものなので）。
 - **方向**: 基本はスマホ→PC の一方向。PC から戻すのは (1) 間引いた点の取り戻し、(2) 標高の補正結果（あると良い）、(3) アプリ定義の更新。どちらでも編集した場合は `updated_at` が新しい方を採る（個人用なので衝突はまれ）。
 - **タイミング**: 保存直後に待ち行列へ。Wi-Fi か Tailscale でつながったら、`BGProcessingTask`（電源につながっている夜間）か、アプリが前にあるときに送る。記録中は送らない（電池と通信の競合を避ける）。
 - **送ったら消すか**: CONCEPT の原則は「送ったらスマホから消す」だが、運動記録は振り返りで毎日使うので、**表の行は消さない**。消すのは録画と音声だけ。点の細かさだけを保持期間で落とす。

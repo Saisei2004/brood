@@ -1,7 +1,7 @@
 # app-factory 模擬（mock）
 
-アプリ定義（`dodai/1` の YAML）を、iPhone 17 Pro 相当の枠の中でそのまま動かす模擬。
-DESIGN-SYSTEM.md の値（色・文字・余白・動き・型・部品）だけで画面を作り、入力は録画（`dodai-rec/1`）の再生で動く。
+アプリ定義（`brood/1` の YAML）を、iPhone 17 Pro 相当の枠の中でそのまま動かす模擬。
+DESIGN-SYSTEM.md の値（色・文字・余白・動き・型・部品）だけで画面を作り、入力は録画（`brood-rec/1`）の再生で動く。
 
 ## 起動
 
@@ -33,7 +33,7 @@ index.html / gallery.html
 apps/index.json          ランチャーに並ぶ小アプリ（定義の無い物は並びの見本。押すと「見本」と出る）
 scenarios/*.json         台本
 shared/**                共有パック（種目の判定値・文言・テンプレート）
-fixtures/rec/<app>/*.json  録画のフィクスチャ（dodai-rec/1）。tools/make-fixtures.mjs で作る
+fixtures/rec/<app>/*.json  録画のフィクスチャ（brood-rec/1）。tools/make-fixtures.mjs で作る
 src/core/                実行系（DOM 非依存。Node でも同じに動く）
   expr.js                式（${...}）の評価器。eval は使わない（Pratt 構文解析＋許可した関数だけ）
   schema.js              JSON Schema（2020-12 の使う部分）の検査。日本語の指摘
@@ -162,12 +162,12 @@ registerBlock('proc.example', {
 
 撮影: `node tools/shoot.mjs <台本名> [--theme dark]` → `shots/core/<台本>-<テーマ>-<名前>.png`。コンソールのエラーが 1 つでもあれば終了コード 1。
 
-## 録画（dodai-rec/1）と試験の実行器
+## 録画（brood-rec/1）と試験の実行器
 
 録画は PC 側（`pc-server/README.md`・`pc-server/src/recordings.mjs`）と同じ形:
 
 ```
-{ format: "dodai-rec/1", app, name, started_at, duration_ms,
+{ format: "brood-rec/1", app, name, started_at, duration_ms,
   streams: { camera: {kind, samples:[{t, brightness, scene}]}, pose: {kind:"pose", samples:[{t, people:[{id, kp:{nose:{x,y,c}, …}}]}]}, touch: … },
   labels: [{t, text, kind: "rep_end"|"bad_form"|"out", value?, rule?}] }
 ```
@@ -183,8 +183,8 @@ node simulator/tools/run-test.mjs --app pose_fitness --test T-COUNT-01
 → {"ok":true,"pass":true,"expects":[{"expect":"abs(count(reps) - label.count) <= 1","pass":true,"measured":0}, …],"measured":{…}}
 ```
 
-定義は `--def` > `DODAI_APP_FILE` > `$DODAI_STORE/apps/<id>/versions` の最新 > `apps/index.json` > `spec/examples`。
-録画 `rec://<app>/<name>` は `$DODAI_STORE/recordings/<app>/<name>/data.json` か `fixtures/rec/<app>/<name>.json`。
+定義は `--def` > `BROOD_APP_FILE` > `$BROOD_STORE/apps/<id>/versions` の最新 > `apps/index.json` > `spec/examples`。
+録画 `rec://<app>/<name>` は `$BROOD_STORE/recordings/<app>/<name>/data.json` か `fixtures/rec/<app>/<name>.json`。
 合格で終了コード 0、不合格 1、実行できない 2。式の関数: `count(表)`・`count(a.ev)`（出来事の数）・`a.ev[0]`（n 番目の時刻）・`exact_rate(表)`・`recall(表, label.bad_form)`・`p95/p50/mean`・`<部品>.state_at(t)`・`label.*`。
 出来事の記録はアプリを始める前から付く（`app.open` の規則が出す最初の出来事も入る）。
 
@@ -223,11 +223,11 @@ node simulator/tools/run-test.mjs --app pose_fitness --test T-COUNT-01
 
 ## 作る（本物の生成）
 
-ランチャーの「作る」は、PC の `POST /api/make`（serve.mjs）で Gemini に dodai/1 の定義を作らせる。鍵は Windows のユーザー環境変数 `GEMINI_API_KEY` から PC の中だけで読み、ブラウザには渡さない。結果は GEN-EVAL.md。
+ランチャーの「作る」は、PC の `POST /api/make`（serve.mjs）で Gemini に brood/1 の定義を作らせる。鍵は Windows のユーザー環境変数 `GEMINI_API_KEY` から PC の中だけで読み、ブラウザには渡さない。結果は GEN-EVAL.md。
 
 - 流れ: 理解（頼みごとを読み、足りなければ選択肢つきの質問を 2 つまで）→ 組み立て（YAML）→ 検査（スキーマ・模擬の読み込み・check.py の大きさ。落ちたら指摘を返して直させる、3 回まで）→ 配置（`apps/generated/<id>.yaml` と `apps/generated/index.json`）。進み具合は NDJSON で端末へ流し、作成中のアイコンの段が本物の進みで動く。失敗はふつうの言葉で理由を出し「言い直す」。
 - AI に渡す材料: `gen/prompt/rules.md`（決まり）、DESIGN-SYSTEM §7.1〜7.4、`../spec/catalog.md`（`spec/tools/catalog.py` が blocks.yaml と共有の実装と `catalog-notes.yaml` から作る部品目録）、記号の一覧、見本 3 本（`gen/examples/`）。
-- 模型: 既定は `gemini-3.8-flash`（考える量 low）。`DODAI_GEN_MODEL` で替えられる。毎回の記録（頼みごと・模型・トークン・秒・直した回数・定義）は `out/gen/<日時>-<名>.json`、渡した指示は `out/gen/prompts/<hash>.md`。
+- 模型: 既定は `gemini-3.8-flash`（考える量 low）。`BROOD_GEN_MODEL` で替えられる。毎回の記録（頼みごと・模型・トークン・秒・直した回数・定義）は `out/gen/<日時>-<名>.json`、渡した指示は `out/gen/prompts/<hash>.md`。
 - 再生（撮影・動画）: `?gen=replay`（既定は `fixtures/gen/showcase.json`、`&gen_fixture=card` で選ぶ）か、台本の `"make": {"fixture": "<名>"}`。記録の質問・答え・時間・定義をそのまま再生し、質問では答えを押すまで待つ。台本 `showcase_make`（質問 2 つ → 猫ごはん → 1 件記録）・`make_camera`（名刺帳 → 撮影 → AI で読み取り → 保存）。作成中のアイコンは `css:.l-app.building`、`until: "make == asking"`・`"make == done"` で待つ。
 - 道具: `node gen/cli.mjs "頼みごと"`（1 回作る）・`node gen/validate.mjs <yaml>`（検査だけ）・`node gen/try-app.mjs /<yaml>`（Playwright で開いて主な操作を押して撮る）・`node gen/eval.mjs --run <名> [--model …] [--fixtures]`（持ち帰り試験 12 件）・`python gen/sheet.py <run> <case>`（撮った絵を横に並べる）。
 - 共有の部品（作った小アプリが使う）: `ui.form`（数・段階・つまみ・切り替え・選択・日時・長文の欄）・`recipe.crud_list` の fields・`proc.aggregate`・`input.timer`・`output.notify`・`data.write` の values と run（1 タップで 1 行）・規則の時刻の条件。
@@ -238,7 +238,7 @@ node simulator/tools/run-test.mjs --app pose_fitness --test T-COUNT-01
 
 - 入口: ランチャー右上のベル（未読の数のバッジ）。iOS では上から引く手つきは OS の通知センターが持つので、土台の中では奪わず、ボタンにした。長押しのメニューの「通知」からその小アプリの通知の設定へ。
 - 通知の一覧: 新しい順。同じ小アプリは束ねて重ね（押すと開き「表示を減らす」・× でまとめて消す）、「その他」から時刻順に切り替え。押すとその小アプリのその画面・その記録へ飛ぶ。左へ払うと「あとで」「消去」、深く払うと消えて「取り消す」。あとでは 1 時間後・今夜・明日の朝。すべて既読。PC の AI の頼み・作成中の質問・リマインダーには小さな種類名。プライバシーの「通知の内容」が隠すなら、本文は「通知があります。内容は開くと見られます」。
-- 飛び先の書き方（深いリンク）: `dodai://<app>/<画面>[/<画面>…][?row=<表>:<id>|<表>:latest[:<列>]]`、土台の画面は `dodai://host/<inbox|reminders|settings|building>[/<id>]`。`output.notify` に `link` が無ければ、出した時の画面。アーカイブ済みの小アプリなら開かずにそう知らせ、検索欄に名前を書くと「戻す」の行が出る（link.js・host.js）。
+- 飛び先の書き方（深いリンク）: `brood://<app>/<画面>[/<画面>…][?row=<表>:<id>|<表>:latest[:<列>]]`、土台の画面は `brood://host/<inbox|reminders|settings|building>[/<id>]`。`output.notify` に `link` が無ければ、出した時の画面。アーカイブ済みの小アプリなら開かずにそう知らせ、検索欄に名前を書くと「戻す」の行が出る（link.js・host.js）。
 - 通知の設定（土台が持つ。小アプリの中に作らない）: 小アプリごとに 許可・受け取る時間帯（朝 5–11・昼 11–15・夜 17–24、外れた物は次の時間帯の始めに届く）・届け方（すぐ／8:00 と 18:00 にまとめて）。
 - リマインダー: 小アプリにつなぐ物と、土台だけの物。時刻・繰り返し（毎日・平日・毎週…）・場所（着いたとき）。届くと一覧とバナーに入り、押すとつないだ画面へ。言葉から作れる（「毎晩9時に日記を書けって言って」→ 毎日 21:00・ひび帳の「書く」）。読み取りは端末の中の規則（remind.js の parseReminder）。
 - まとめて頼む: 検索欄が窓口を兼ねる（マイク、または書いて出る「『〇〇』を頼む」の行）。「作る」は新しい小アプリ、検索欄は今ある小アプリへの頼みごと、と分けた。PC の `POST /api/command`（`server/command.mjs`。鍵は PC の中だけ）が Gemini で操作の列（archive・restore・notify・arrange・remind・appearance・accent）に直し、人の言葉の一覧で ✓／✕ を確かめてから行う。行った後 30 秒は「元に戻す」。フォルダは作らず隣に並べる（§6.1）。ダーク・色の変更は修正モードの案と同じく前後の見本を出す。

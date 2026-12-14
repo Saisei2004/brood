@@ -1,4 +1,4 @@
-// 録画のフィクスチャ（dodai-rec/1）を作る。node tools/make-fixtures.mjs [--app <id>[,<id>]] [--index]
+// 録画のフィクスチャ（brood-rec/1）を作る。node tools/make-fixtures.mjs [--app <id>[,<id>]] [--index]
 //   --app: そのアプリの録画だけを書く（ほかのアプリの録画は書き直さない）
 //   --index: 録画は作らず、目録 fixtures/rec/index.json だけを今のファイルから作り直す
 // 出力: fixtures/rec/<app>/<name>.json（PC の store/recordings/<app>/<name>/data.json と同じ形）

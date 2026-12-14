@@ -31,7 +31,7 @@ function taps() {
     { t: 10000, target: 'dev:bed_aircon' },   // 寝室のエアコンを入れる
   ];
   return {
-    format: 'dodai-rec/1', app: APP, name: 'taps', started_at: started, duration_ms: 14000,
+    format: 'brood-rec/1', app: APP, name: 'taps', started_at: started, duration_ms: 14000,
     streams: { touch: { kind: 'touch', samples } },
     labels: [
       { t: 1000, text: 'リビングの照明', kind: 'tap' }, { t: 1080, text: 'もう一回押しちゃった', kind: 'tap' },
@@ -43,7 +43,7 @@ function taps() {
 
 function sceneUndo() {
   return {
-    format: 'dodai-rec/1', app: APP, name: 'scene_undo', started_at: started, duration_ms: 9000,
+    format: 'brood-rec/1', app: APP, name: 'scene_undo', started_at: started, duration_ms: 9000,
     streams: { touch: { kind: 'touch', samples: [{ t: 1000, target: 'scene:goodnight' }, { t: 3000, target: 'undo' }] } },
     labels: [{ t: 1000, text: 'おやすみ', kind: 'tap' }, { t: 3000, text: 'やっぱり取り消す', kind: 'tap' }],
   };
@@ -69,7 +69,7 @@ function bedroomCooling() {
     samples.push({ t: s * 1000, dev: 'bed_climate', temp: Math.round((temp + noise) * 100) / 100, hum: Math.round(hum * 10) / 10 });
   }
   return {
-    format: 'dodai-rec/1', app: APP, name: 'bedroom_cooling', started_at: started, duration_ms: 30 * 60 * 1000,
+    format: 'brood-rec/1', app: APP, name: 'bedroom_cooling', started_at: started, duration_ms: 30 * 60 * 1000,
     streams: { climate: { kind: 'climate', samples } },
     labels: [{ t: 18.5 * 60000, text: '寒くなったので暖房が入った', kind: 'auto_fire' }],
   };
@@ -85,7 +85,7 @@ function voice() {
     [14000, 'おやすみ'],                  // 場面を実行
   ];
   return {
-    format: 'dodai-rec/1', app: APP, name: 'voice', started_at: started, duration_ms: 20000,
+    format: 'brood-rec/1', app: APP, name: 'voice', started_at: started, duration_ms: 20000,
     streams: { speech: { kind: 'speech', samples: lines.map(([t, text]) => ({ t, text })) } },
     labels: lines.map(([t, text]) => ({ t, text, kind: 'speech' })),
   };

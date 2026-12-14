@@ -7,7 +7,7 @@ import { callTool, makeTools } from './tools.mjs';
 
 const cfg = loadConfig();
 const log = makeLogger(cfg, 'mcp', { stderrOnly: true });
-const server = new McpServer({ name: 'dodai-pc', version: '0.1.0' }, {
+const server = new McpServer({ name: 'brood-pc', version: '0.1.0' }, {
   instructions: '土台アプリ（iPhone の小アプリ = YAML の定義 1 枚）を PC から作る・試す・配る道具。' +
     '流れ: blocks_search で部品を選ぶ → app_get で最新を読む → 直した全文を app_put（base_version 付き）→ app_diff で確かめる → test_run で録画の試験 → deploy。' +
     '録画は recordings_list / recording_get、足りないデータは request_capture でスマホに頼む。',

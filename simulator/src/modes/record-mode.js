@@ -1,5 +1,5 @@
 // 録画モード（§6.6）: 赤い記録の帯・記録している物の記号・話した言葉の文字起こし（＝正解ラベル）・終了のシート。
-// 書き出しは dodai-rec/1（pc-server/README.md・pc-server/src/recordings.mjs と同じ形）。保存は serve.mjs の /api/recordings へ。
+// 書き出しは brood-rec/1（pc-server/README.md・pc-server/src/recordings.mjs と同じ形）。保存は serve.mjs の /api/recordings へ。
 import { h, icon, pressable } from '../ui/dom.js';
 import { button } from '../ui/kit.js';
 import { openSheet, showToast } from '../ui/overlays.js';

@@ -2,8 +2,8 @@
 // 録画での試験の実行器（ブラウザなし）。PC の MCP の test_run が呼ぶ。
 //   node simulator/tools/run-test.mjs --app <id> --test <試験id> [--def <yaml>] [--rec <json>] [--quiet]
 // カレントディレクトリは app-factory でも mock でもよい。
-// アプリ定義: --def ＞ 環境変数 DODAI_APP_FILE ＞ $DODAI_STORE/apps/<id> の最新版 ＞ simulator/apps/index.json ＞ spec/examples の meta.id 一致
-// 録画: tests[].recording の rec://<app>/<name> を $DODAI_STORE/recordings/<app>/<name>/data.json、無ければ simulator/fixtures/rec/<app>/<name>.json から読む
+// アプリ定義: --def ＞ 環境変数 BROOD_APP_FILE ＞ $BROOD_STORE/apps/<id> の最新版 ＞ simulator/apps/index.json ＞ spec/examples の meta.id 一致
+// 録画: tests[].recording の rec://<app>/<name> を $BROOD_STORE/recordings/<app>/<name>/data.json、無ければ simulator/fixtures/rec/<app>/<name>.json から読む
 // 出力: 標準出力の最後の 1 行に結果の JSON。合格なら終了コード 0、不合格 1、実行できない 2。
 //
 // expect の式で使えるもの（実行系の式の言葉に、試験の関数を足した物）:
@@ -41,8 +41,8 @@ if (!args.app || !args.test) fail('使い方: node simulator/tools/run-test.mjs 
 // ---- アプリ定義を探す ----
 function findDefinition(id) {
   if (args.def) return resolve(args.def);
-  if (process.env.DODAI_APP_FILE && existsSync(process.env.DODAI_APP_FILE)) return process.env.DODAI_APP_FILE;
-  const store = process.env.DODAI_STORE || join(factoryRoot, 'store');
+  if (process.env.BROOD_APP_FILE && existsSync(process.env.BROOD_APP_FILE)) return process.env.BROOD_APP_FILE;
+  const store = process.env.BROOD_STORE || join(factoryRoot, 'store');
   const vdir = join(store, 'apps', id, 'versions');
   if (existsSync(vdir)) { const v = readdirSync(vdir).filter((f) => f.endsWith('.yaml')).sort().at(-1); if (v) return join(vdir, v); }
   try {
@@ -62,7 +62,7 @@ function findRecording(uri) {
   if (args.rec) return resolve(args.rec);
   const m = /^rec:\/\/([^/]+)\/(.+)$/.exec(uri || '');
   if (!m) return null;
-  const store = process.env.DODAI_STORE || join(factoryRoot, 'store');
+  const store = process.env.BROOD_STORE || join(factoryRoot, 'store');
   const cands = [join(store, 'recordings', m[1], m[2], 'data.json'), join(mockRoot, 'fixtures', 'rec', m[1], `${m[2]}.json`)];
   return cands.find((p) => existsSync(p)) || null;
 }

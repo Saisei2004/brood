@@ -1,5 +1,5 @@
 # 見本 2: 見たい映画の一覧（一覧＋詳細＋編集＋ゴミ箱はレシピ 1 つ。欄の名前と選択肢は fields）
-spec: dodai/1
+spec: brood/1
 meta:
   id: watchlist
   name: 見たい映画

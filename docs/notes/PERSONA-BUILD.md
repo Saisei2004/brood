@@ -14,7 +14,7 @@
 
 ## 作るもの
 - **アプリ定義**: `..\spec\apps\NN-<id>.yaml`
-  - 正式形式 dodai/1 で書く。
+  - 正式形式 brood/1 で書く。
   - `python ..\spec\tools\check.py <file>` の検査と大きさの予算を通すこと。
   - `apps\index.json` の自分の行を差し替え、definition を指すようにする。行がなければ足す。
   - index.json は全員が触る。必ず読み直してから、自分の行だけを Edit で直すこと。

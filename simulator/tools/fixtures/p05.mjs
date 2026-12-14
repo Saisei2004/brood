@@ -1,9 +1,9 @@
-// ペルソナ 05 写真編集の録画（dodai-rec/1）。流れ 'edit' に編集の操作を時刻つきで並べる。
+// ペルソナ 05 写真編集の録画（brood-rec/1）。流れ 'edit' に編集の操作を時刻つきで並べる。
 //   op: open（写真を開く）・say（声）・strength・accept・reject・undo・redo・auto・adjust・filter・toggle・remove・export
 //       edit_step（index・patch: 途中の手順の値を直す）・curve（points）・text（text・style・font）
 // proc.image_pipeline が Node の試験（run-test.mjs）でこれを順に行う。
 const rec = (name, duration_ms, samples, labels = []) => ({
-  format: 'dodai-rec/1', app: 'photo_editor', name, started_at: '2026-12-13T07:40:00+09:00', duration_ms,
+  format: 'brood-rec/1', app: 'photo_editor', name, started_at: '2026-12-13T07:40:00+09:00', duration_ms,
   streams: { edit: { kind: 'events', samples } }, labels,
 });
 

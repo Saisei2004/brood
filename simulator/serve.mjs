@@ -37,12 +37,12 @@ createServer(async (req, res) => {
   try {
     const url = new URL(req.url, 'http://x');
     let path = decodeURIComponent(url.pathname);
-    // 録画モードの「保存して PC に送る」: dodai-rec/1 の JSON を out/rec/<app>/<name>.json に書く（PC 側はここを拾う）
+    // 録画モードの「保存して PC に送る」: brood-rec/1 の JSON を out/rec/<app>/<name>.json に書く（PC 側はここを拾う）
     if (req.method === 'POST' && path === '/api/recordings') {
       const chunks = []; let size = 0;
       for await (const c of req) { size += c.length; if (size > 64 * 1024 * 1024) { res.writeHead(413).end('too large'); return; } chunks.push(c); }
       const doc = JSON.parse(Buffer.concat(chunks).toString('utf8'));
-      if (doc?.format !== 'dodai-rec/1' || !/^[a-z0-9_]+$/.test(doc.app || '') || !/^[a-z0-9_-]+$/.test(doc.name || '')) { res.writeHead(400).end('bad recording'); return; }
+      if (doc?.format !== 'brood-rec/1' || !/^[a-z0-9_]+$/.test(doc.app || '') || !/^[a-z0-9_-]+$/.test(doc.name || '')) { res.writeHead(400).end('bad recording'); return; }
       const dir = join(here, 'out', 'rec', doc.app);
       await mkdir(dir, { recursive: true });
       await writeFile(join(dir, `${doc.name}.json`), JSON.stringify(doc));
@@ -52,10 +52,10 @@ createServer(async (req, res) => {
     // 「まとめて頼む」の解釈（中身は server/command.mjs）
     if (req.method === 'POST' && path === '/api/command') { await (await import('./server/command.mjs')).handleCommand(req, res); return; }
     // 「作る」の本物の生成（gen/make.mjs）。頼む言葉 {text}、または質問への答え {job, answers} を受け、進み具合を 1 行 1 件の JSON で流す。
-    // 作る役は DODAI_GEN_BUILDER（既定 claude = PC の Claude Code のセッション、gemini = Gemini の API）。鍵（GEMINI_API_KEY）はこの PC の中だけで使い、ブラウザへは返さない。
+    // 作る役は BROOD_GEN_BUILDER（既定 claude = PC の Claude Code のセッション、gemini = Gemini の API）。鍵（GEMINI_API_KEY）はこの PC の中だけで使い、ブラウザへは返さない。
     // 使うときに絵を作る（proc.image_generate）。鍵は PC の中だけ。試しの道具の server では作らない（部品は模擬の写真で代わりにする）
     if (req.method === 'POST' && path === '/api/image') {
-      if (process.env.DODAI_NO_GEN === '1') { res.writeHead(503, { 'content-type': 'text/plain; charset=utf-8' }).end('この server では絵を作りません（DODAI_NO_GEN=1）'); return; }
+      if (process.env.BROOD_NO_GEN === '1') { res.writeHead(503, { 'content-type': 'text/plain; charset=utf-8' }).end('この server では絵を作りません（BROOD_NO_GEN=1）'); return; }
       const chunks = []; let size = 0;
       for await (const c of req) { size += c.length; if (size > 8 * 1024) { res.writeHead(413).end('too large'); return; } chunks.push(c); }
       let body;
@@ -71,8 +71,8 @@ createServer(async (req, res) => {
       return;
     }
     if (req.method === 'POST' && path === '/api/make') {
-      // 試しの道具（gen/try-app.mjs）が立てる server は DODAI_NO_GEN=1。誤って生成（有料の呼び出し）を走らせない
-      if (process.env.DODAI_NO_GEN === '1') { res.writeHead(503, { 'content-type': 'text/plain; charset=utf-8' }).end('この server では生成を止めています（DODAI_NO_GEN=1）'); return; }
+      // 試しの道具（gen/try-app.mjs）が立てる server は BROOD_NO_GEN=1。誤って生成（有料の呼び出し）を走らせない
+      if (process.env.BROOD_NO_GEN === '1') { res.writeHead(503, { 'content-type': 'text/plain; charset=utf-8' }).end('この server では生成を止めています（BROOD_NO_GEN=1）'); return; }
       const chunks = []; let size = 0;
       for await (const c of req) { size += c.length; if (size > 64 * 1024) { res.writeHead(413).end('too large'); return; } chunks.push(c); }
       let body;

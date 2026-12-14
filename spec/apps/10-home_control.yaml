@@ -1,9 +1,9 @@
-# 10 家電操作（dodai/1）。personas/10-home-control.md の 4 章の下書きを、土台の部品と型 T06 に寄せて短くした形。
+# 10 家電操作（brood/1）。personas/10-home-control.md の 4 章の下書きを、土台の部品と型 T06 に寄せて短くした形。
 #   - 機器・場面・自動実行・昨夜からの履歴の初期の行は共有パック（shared/home/house_v1）へ
 #   - 押した時の 1 動作・危険な操作・送信中・失敗して戻る・応答なしは output.device_control と型 T06 が持つ
 #   - 場面・自動・履歴・リモコンを撮る画面は output.device_control が作る（レシピの画面と同じ扱い）
 #   - 声の操作は家の画面の右上から（話した文 → 意図 → 確かめて送る。画面は ui の拡張が持つ）
-spec: dodai/1
+spec: brood/1
 meta:
   id: home_control
   name: 家電操作

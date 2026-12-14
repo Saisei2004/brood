@@ -1,13 +1,13 @@
-// 録画（dodai-rec/1。PC 側 pc-server/src/recordings.mjs と同じ形）を読む・作る・引く。DOM 非依存。
+// 録画（brood-rec/1。PC 側 pc-server/src/recordings.mjs と同じ形）を読む・作る・引く。DOM 非依存。
 // {
-//   format: "dodai-rec/1", app, name, started_at, duration_ms,
+//   format: "brood-rec/1", app, name, started_at, duration_ms,
 //   streams: { <話題>: { kind, samples: [{ t(ms), ...値 }] } },
 //   labels:  [{ t, text, kind?, value? }],     // 喋った内容＝正解ラベル（「1」「2」…「今のは浅い」）
 //   frames:  [{ t, jpeg_base64 }]               // 代表フレーム（任意）
 // }
 // 平らな形 {events: [{t, topic, ...}]} も読める。
 
-export const REC_FORMAT = 'dodai-rec/1';
+export const REC_FORMAT = 'brood-rec/1';
 
 export function normalizeRec(doc) {
   if (!doc) return null;
@@ -20,7 +20,7 @@ export function normalizeRec(doc) {
     }
     return { ...doc, format: REC_FORMAT, streams };
   }
-  throw new Error('録画の形が読めません（dodai-rec/1 ではありません）');
+  throw new Error('録画の形が読めません（brood-rec/1 ではありません）');
 }
 
 /** 話題の t ms の値。pose（骨格）はフレーム間を線形補間、それ以外は直前の値 */
@@ -72,7 +72,7 @@ export function recTruth(rec) {
   return truth;
 }
 
-/** スクワットのフィクスチャ（src/sim/fixtures/squat.js の形）を dodai-rec/1 にする */
+/** スクワットのフィクスチャ（src/sim/fixtures/squat.js の形）を brood-rec/1 にする */
 export function fixtureToRec(fx, { app, name, started_at = '2026-12-13T19:00:00+09:00' } = {}) {
   const r4 = (v) => Math.round(v * 10000) / 10000;
   const pose = fx.frames.map((f) => ({

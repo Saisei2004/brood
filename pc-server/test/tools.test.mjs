@@ -154,7 +154,7 @@ test('test_run: 実行器があれば --app と --test で呼んで結果を返�
   const runner = path.join(env.dir, 'simulator', 'tools', 'run-test.mjs');
   mkdirSync(path.dirname(runner), { recursive: true });
   writeFileSync(runner, `const a = process.argv.slice(2); const g = k => a[a.indexOf(k) + 1];
-console.log('準備中'); console.log(JSON.stringify({ pass: g('--test') === 'T-OK', app: g('--app'), test: g('--test'), file: !!process.env.DODAI_APP_FILE }));
+console.log('準備中'); console.log(JSON.stringify({ pass: g('--test') === 'T-OK', app: g('--app'), test: g('--test'), file: !!process.env.BROOD_APP_FILE }));
 process.exit(g('--test') === 'T-OK' ? 0 : 1);`);
   const t2 = makeTools({ ...env.cfg, runTest: runner });
   let r = await callTool(t2.find(t => t.name === 'test_run'), { app: 'journal', test: 'T-OK' });

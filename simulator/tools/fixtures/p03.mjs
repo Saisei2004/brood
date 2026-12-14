@@ -1,7 +1,7 @@
 // ペルソナ p03（運動記録 activity）の録画フィクスチャと、履歴の見本パックを作る。
 // tools/make-fixtures.mjs から make(out, root) で呼ぶ。単体でも node tools/fixtures/p03.mjs で動く。
 //
-// 録画 sample_run_5k（dodai-rec/1）: 街の種 7 の早緑川の南岸の遊歩道から街の道を回る周回 5km を走る。
+// 録画 sample_run_5k（brood-rec/1）: 街の種 7 の早緑川の南岸の遊歩道から街の道を回る周回 5km を走る。
 //   - 最初の 12 秒は立ったまま GPS の精度が 65m → 5m に良くなる（準備中 → 良好）
 //   - 曲がり角の信号で 3 回止まり、最後に家の前で止まる（ラベル stop / go。喋ったラベルの代わり）
 //   - GPS が一瞬 110m 飛ぶ点が 1 つ（精度は 9m と嘘をつく）、高架の下で精度 40m 前後の点が 4 つ
@@ -198,7 +198,7 @@ export function makeRun({ seed = 3, name = 'sample_run_5k' } = {}) {
   labels.push({ t: glitchT * 1000, text: 'GPS が飛んだ', kind: 'gps_jump' });
   labels.sort((a, b) => a.t - b.t);
   return {
-    format: 'dodai-rec/1', app: 'activity', name, started_at: '2026-12-13T07:40:00+09:00',
+    format: 'brood-rec/1', app: 'activity', name, started_at: '2026-12-13T07:40:00+09:00',
     duration_ms: Math.round(dur * 1000),
     device: { model: 'iPhone（模擬）', carry: 'armband', city_seed: 7, origin: ORIGIN },
     streams: {

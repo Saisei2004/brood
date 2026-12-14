@@ -21,7 +21,7 @@ export class Runtime extends Emitter {
    *   def: アプリ定義（読み込み済みの物）
    *   SQL: sql.js のモジュール
    *   platform: { loadPack(path) -> Promise<obj>, script: {run(name, code, input) -> out|Promise}, log? }
-   *   replay: { streams: {topic: {samples}} } 入力部品が再生する録画（dodai-rec/1）
+   *   replay: { streams: {topic: {samples}} } 入力部品が再生する録画（brood-rec/1）
    *   perms: 権限の状態 {camera: true, microphone: false, ...}
    *   startedAt: 模擬の時計の 0 に当たる実時刻（ms）
    */
@@ -174,7 +174,7 @@ export class Runtime extends Emitter {
       node.enabled = en === undefined ? true : truthy(this.resolveSafe(en));
       if (node.enabled && node.inst.update) {
         try { node.inst.update(this.t, dt); }
-        catch (e) { this.warn(`${node.id}: ${e?.message ?? e}`); if (globalThis.process?.env?.DODAI_DEBUG) console.error(e); node.inst.update = null; }
+        catch (e) { this.warn(`${node.id}: ${e?.message ?? e}`); if (globalThis.process?.env?.BROOD_DEBUG) console.error(e); node.inst.update = null; }
       }
     }
   }
@@ -206,7 +206,7 @@ export class Runtime extends Emitter {
     }
   }
 
-  /** 録画（dodai-rec/1）の指（touch）と声（speech）の流れを、カメラの時計（カメラの画面に入ってからの時間）で
+  /** 録画（brood-rec/1）の指（touch）と声（speech）の流れを、カメラの時計（カメラの画面に入ってからの時間）で
    *  replay.touch・replay.speech の出来事として流す。試験の実行器には画面も声の入口も無いので、部品はこれを聞く。
    *  touch の 1 件は {t, act, value, ...}、speech の 1 件は {t, text}。カメラの画面が無いアプリでは開いてからの時間。 */
   #replayInputs() {

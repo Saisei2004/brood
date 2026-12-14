@@ -18,7 +18,7 @@ function writeRec(name, rec) {
   writeFileSync(f, JSON.stringify(rec));
   console.log(`${f}  ${(JSON.stringify(rec).length / 1024).toFixed(0)}KB  ラベル ${rec.labels.length}`);
 }
-const rec = (name, duration_ms, streams, labels = []) => ({ format: 'dodai-rec/1', app: APP, name, started_at: started, duration_ms, streams, labels });
+const rec = (name, duration_ms, streams, labels = []) => ({ format: 'brood-rec/1', app: APP, name, started_at: started, duration_ms, streams, labels });
 // 場面の切り替え表 [[秒, 場面], ...] から 0.5 秒ごとの camera の話題を作る（明るさは場面ごとに少し違う）
 const LUX = { desk: 0.58, book: 0.62, sign: 0.47, package: 0.6, label: 0.56, mug_fixed: 0.55 };
 function cameraStream(plan, dur, extra = () => ({})) {

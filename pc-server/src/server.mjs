@@ -10,7 +10,7 @@ for (const d of ['recordings', 'sync', 'models', 'apps', 'inbox']) ensureDir(pat
 const key = loadKey(cfg);
 const hosts = listenHosts(cfg);
 log(`保存先 ${cfg.store}`);
-log(`鍵: ${cfg.keyFromEnv ? '環境変数 DODAI_PC_KEY' : cfg.secretFile}`);
+log(`鍵: ${cfg.keyFromEnv ? '環境変数 BROOD_PC_KEY' : cfg.secretFile}`);
 if (hosts.length === 1) log('Tailscale のアドレスが見つかりません。127.0.0.1 だけで待ちます（Tailscale を起動したら再起動）');
 
 try {
@@ -19,6 +19,6 @@ try {
   process.on('SIGINT', stop);
   process.on('SIGTERM', stop);
 } catch (e) {
-  log('ERROR 起動できません:', e.code === 'EADDRINUSE' ? `ポート ${cfg.port} が使用中です（既に起動していませんか。別のポートは DODAI_PC_PORT）` : e.message);
+  log('ERROR 起動できません:', e.code === 'EADDRINUSE' ? `ポート ${cfg.port} が使用中です（既に起動していませんか。別のポートは BROOD_PC_PORT）` : e.message);
   process.exit(1);
 }

@@ -88,7 +88,7 @@ test('録画: sha256 が合わなければ 422 で、最初から送り直させ
 test('録画: 小さな JSON の束は 1 回で送れて、代表フレームが取り出される', async () => {
   const jpg = Buffer.from([0xff, 0xd8, 0xff, 0xd9]);
   const bundle = Buffer.from(JSON.stringify({
-    format: 'dodai-rec/1', app: 'visual_lens', started_at: '2026-12-13T00:00:00Z', duration_ms: 2000,
+    format: 'brood-rec/1', app: 'visual_lens', started_at: '2026-12-13T00:00:00Z', duration_ms: 2000,
     streams: { imu: { kind: 'motion', samples: [{ t: 0, ax: 0.1 }, { t: 1000, ax: 0.5 }, { t: 2000, ax: 0.3 }] } },
     labels: [{ t: 500, text: 'これはマグカップ' }],
     frames: [{ t: 0, jpeg_base64: jpg.toString('base64') }, { t: 1500, jpeg_base64: jpg.toString('base64') }],

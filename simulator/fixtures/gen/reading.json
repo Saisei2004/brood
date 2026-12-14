@@ -1,5 +1,5 @@
 {
- "format": "dodai-gen/1",
+ "format": "brood-gen/1",
  "id": "b4e1326c",
  "at": "2026-12-13T16:51:51.494Z",
  "request": "読んだ本のメモを残したい。題名と著者と感想と、読み終わった日",
@@ -89,7 +89,7 @@
   "reason": null,
   "detail": null
  },
- "yaml": "spec: dodai/1\nmeta:\n  id: book_note\n  name: 読書ノート\n  version: 1\n  icon: books.vertical\n  accent: orange\n  description: 読んだ本の題名や著者、感想、読了日を記録します\n  entry: home\n\ndata:\n  tables:\n    books:\n      title: text\n      author: text\n      rating: int\n      read_at: date\n      impression: text?\n\nnodes:\n  books:\n    type: recipe.crud_list\n    table: books\n    title: \"${title}\"\n    subtitle: \"${author}・星${rating}・${date(read_at)}\"\n    order: read_at desc, created_at desc\n    fields:\n      - {bind: title, label: 題名}\n      - {bind: author, label: 著者}\n      - {bind: rating, label: 評価（点）, kind: stepper, default: 5, min: 1, max: 5}\n      - {bind: read_at, label: 読了日, kind: date}\n      - {bind: impression, label: 感想, kind: multiline, optional: true}\n    empty: 読んだ本がここに並びます\n\nscreens:\n  home:\n    type: tabs\n    tabs:\n      - {screen: books.list, label: 本棚, icon: books.vertical}\n      - {screen: settings, label: 設定, icon: gearshape}\n",
+ "yaml": "spec: brood/1\nmeta:\n  id: book_note\n  name: 読書ノート\n  version: 1\n  icon: books.vertical\n  accent: orange\n  description: 読んだ本の題名や著者、感想、読了日を記録します\n  entry: home\n\ndata:\n  tables:\n    books:\n      title: text\n      author: text\n      rating: int\n      read_at: date\n      impression: text?\n\nnodes:\n  books:\n    type: recipe.crud_list\n    table: books\n    title: \"${title}\"\n    subtitle: \"${author}・星${rating}・${date(read_at)}\"\n    order: read_at desc, created_at desc\n    fields:\n      - {bind: title, label: 題名}\n      - {bind: author, label: 著者}\n      - {bind: rating, label: 評価（点）, kind: stepper, default: 5, min: 1, max: 5}\n      - {bind: read_at, label: 読了日, kind: date}\n      - {bind: impression, label: 感想, kind: multiline, optional: true}\n    empty: 読んだ本がここに並びます\n\nscreens:\n  home:\n    type: tabs\n    tabs:\n      - {screen: books.list, label: 本棚, icon: books.vertical}\n      - {screen: settings, label: 設定, icon: gearshape}\n",
  "events": [
   {
    "t": 0,
@@ -151,7 +151,7 @@
     "accent": "orange",
     "about": "読んだ本の題名や著者、感想、読了日を記録します"
    },
-   "yaml": "spec: dodai/1\nmeta:\n  id: book_note\n  name: 読書ノート\n  version: 1\n  icon: books.vertical\n  accent: orange\n  description: 読んだ本の題名や著者、感想、読了日を記録します\n  entry: home\n\ndata:\n  tables:\n    books:\n      title: text\n      author: text\n      rating: int\n      read_at: date\n      impression: text?\n\nnodes:\n  books:\n    type: recipe.crud_list\n    table: books\n    title: \"${title}\"\n    subtitle: \"${author}・星${rating}・${date(read_at)}\"\n    order: read_at desc, created_at desc\n    fields:\n      - {bind: title, label: 題名}\n      - {bind: author, label: 著者}\n      - {bind: rating, label: 評価（点）, kind: stepper, default: 5, min: 1, max: 5}\n      - {bind: read_at, label: 読了日, kind: date}\n      - {bind: impression, label: 感想, kind: multiline, optional: true}\n    empty: 読んだ本がここに並びます\n\nscreens:\n  home:\n    type: tabs\n    tabs:\n      - {screen: books.list, label: 本棚, icon: books.vertical}\n      - {screen: settings, label: 設定, icon: gearshape}\n"
+   "yaml": "spec: brood/1\nmeta:\n  id: book_note\n  name: 読書ノート\n  version: 1\n  icon: books.vertical\n  accent: orange\n  description: 読んだ本の題名や著者、感想、読了日を記録します\n  entry: home\n\ndata:\n  tables:\n    books:\n      title: text\n      author: text\n      rating: int\n      read_at: date\n      impression: text?\n\nnodes:\n  books:\n    type: recipe.crud_list\n    table: books\n    title: \"${title}\"\n    subtitle: \"${author}・星${rating}・${date(read_at)}\"\n    order: read_at desc, created_at desc\n    fields:\n      - {bind: title, label: 題名}\n      - {bind: author, label: 著者}\n      - {bind: rating, label: 評価（点）, kind: stepper, default: 5, min: 1, max: 5}\n      - {bind: read_at, label: 読了日, kind: date}\n      - {bind: impression, label: 感想, kind: multiline, optional: true}\n    empty: 読んだ本がここに並びます\n\nscreens:\n  home:\n    type: tabs\n    tabs:\n      - {screen: books.list, label: 本棚, icon: books.vertical}\n      - {screen: settings, label: 設定, icon: gearshape}\n"
   }
  ]
 }

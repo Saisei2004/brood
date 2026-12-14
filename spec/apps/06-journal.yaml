@@ -1,11 +1,11 @@
-# 06 ジャーナル「ひび帳」（正式形式 dodai/1）。spec/examples/06-journal.yaml を育てた物。
+# 06 ジャーナル「ひび帳」（正式形式 brood/1）。spec/examples/06-journal.yaml を育てた物。
 # 設計: personas/06-journal.md、DESIGN-SYSTEM §10 P06・§3.12 T12・§12.2 R-JRN-01（Day One の型だけを取り入れる）。
 #   記録（T12: 月/週のカレンダー＋時刻順の並び＋1 年前の今日）・写真・地図（T02）・探す（T01）・設定（T09）の 5 タブ。
 #   書く画面は T07 の変種「長文」: 日付・場所・天気が上、写真・場所・気分・声・問いの道具が下、手を止めて 1 秒で自動保存。
 #   見本の記録（約 30 日分）は共有パックから入れ、画面に「見本」と出す（§11 AI-14）。
 # 模擬で割り切った所（simulator/README.md の p06 の節）: 土台の共通表（場所・同期・仕事の待ち行列）は無いので、場所と天気は記録の json 列に持つ。
 #   全文検索は sql.js に FTS5 が無いため、正規化した列への LIKE（起動時に FTS5 を試して、あれば使う）。
-spec: dodai/1
+spec: brood/1
 meta:
   id: journal
   name: ひび帳

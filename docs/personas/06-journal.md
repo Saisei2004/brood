@@ -451,7 +451,7 @@
 
 ```yaml
 # ひび帳（ペルソナ 06: ジャーナル）
-schema: dodai.app/v1
+schema: brood.app/v1
 app:
   id: journal
   name: ひび帳

@@ -244,14 +244,14 @@ def build_schema():
 
     schema = {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$id": "https://dodai.local/spec/app-definition.schema.json",
-        "title": "土台アプリ 小アプリ定義（dodai/1）",
+        "$id": "https://brood.local/spec/app-definition.schema.json",
+        "title": "土台アプリ 小アプリ定義（brood/1）",
         "description": "BLOCKS.md の中核・拡張の部品だけを使える。色・大きさ・フォントはデザイン基盤が決めるので書けない。この JSON は spec/tools/gen.py が blocks.yaml から作る。",
         "type": "object",
         "required": ["spec", "meta", "screens"],
         "additionalProperties": False,
         "properties": {
-            "spec": {"const": "dodai/1"},
+            "spec": {"const": "brood/1"},
             "meta": {"type": "object", "additionalProperties": False,
                      "required": ["id", "name", "version", "icon", "accent"],
                      "properties": {

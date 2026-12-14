@@ -1,11 +1,11 @@
-# 06 ジャーナル「ひび帳」（短くした正式形式 dodai/1）
+# 06 ジャーナル「ひび帳」（短くした正式形式 brood/1）
 # 元の定義（personas/06 の 4 章、約 12KB・コメント込み 18KB）から:
 #   - 記録の一覧・詳細・編集・ゴミ箱・版の保存 → recipe.crud_list、検索画面 → recipe.search、
 #     カレンダーの振り返り → recipe.history、声で書く → recipe.voice_note
 #   - 場所・天気・同期待ち・仕事の待ち行列・同意の表は土台の共通表（base.places / base.jobs / base.sync_outbox / base.consents）
 #   - テンプレートの本文は共有パック、ロック・裏でぼかす・通知の中身を隠すは meta.privacy の 1 行ずつ
 #   - 既定値と同じ設定は書かない
-spec: dodai/1
+spec: brood/1
 meta:
   id: journal
   name: ひび帳

@@ -1,10 +1,10 @@
-# 04 姿勢フィットネス（短くした正式形式 dodai/1）
+# 04 姿勢フィットネス（短くした正式形式 brood/1）
 # 元の定義（personas/04 の 4 章、約 17KB）から:
 #   - セットと休憩の状態機械 40 行 → recipe.set_progress 1 つ
 #   - メニュー・種目の一覧と編集 → recipe.crud_list、記録の画面 → recipe.history、教える流れ → recipe.teach
 #   - 種目ごとのしきい値・フォーム規則・置き方・文言は表（exercises.spec）と共有パックへ。定義には書かない
 #   - 既定値と同じ設定は書かない
-spec: dodai/1
+spec: brood/1
 meta:
   id: pose_fitness
   name: 姿勢トレ

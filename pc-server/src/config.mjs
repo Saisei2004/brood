@@ -8,27 +8,27 @@ import { fileURLToPath } from 'node:url';
 export const PC_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 export function loadConfig(env = process.env) {
-  const root = path.resolve(env.DODAI_ROOT || path.join(PC_DIR, '..'));
+  const root = path.resolve(env.BROOD_ROOT || path.join(PC_DIR, '..'));
   return {
     root,                                            // app-factory
     pcDir: PC_DIR,
-    store: path.resolve(env.DODAI_STORE || path.join(root, 'store')),
+    store: path.resolve(env.BROOD_STORE || path.join(root, 'store')),
     specDir: path.join(root, 'spec'),
     checkPy: path.join(root, 'spec', 'tools', 'check.py'),
     blocksYaml: path.join(root, 'spec', 'blocks.yaml'),
     runTest: path.join(root, 'simulator', 'tools', 'run-test.mjs'),
-    python: env.DODAI_PYTHON || 'python',
-    port: Number(env.DODAI_PC_PORT || 8790),
-    hosts: env.DODAI_PC_HOSTS ? env.DODAI_PC_HOSTS.split(',').map(s => s.trim()).filter(Boolean) : null,
-    secretFile: env.DODAI_SECRET_FILE || path.join(PC_DIR, 'secret.local'),
-    keyFromEnv: env.DODAI_PC_KEY || '',
-    logDir: env.DODAI_LOG_DIR || path.join(PC_DIR, 'logs'),
+    python: env.BROOD_PYTHON || 'python',
+    port: Number(env.BROOD_PC_PORT || 8790),
+    hosts: env.BROOD_PC_HOSTS ? env.BROOD_PC_HOSTS.split(',').map(s => s.trim()).filter(Boolean) : null,
+    secretFile: env.BROOD_SECRET_FILE || path.join(PC_DIR, 'secret.local'),
+    keyFromEnv: env.BROOD_PC_KEY || '',
+    logDir: env.BROOD_LOG_DIR || path.join(PC_DIR, 'logs'),
     chunkMax: 16 * 1024 * 1024,                      // 1 回の PUT の上限
     jsonMax: 8 * 1024 * 1024,                        // JSON 本文の上限
   };
 }
 
-// 共有の鍵: 環境変数 DODAI_PC_KEY → secret.local → 無ければ作って secret.local に書く。
+// 共有の鍵: 環境変数 BROOD_PC_KEY → secret.local → 無ければ作って secret.local に書く。
 export function loadKey(cfg, { create = true } = {}) {
   if (cfg.keyFromEnv) return cfg.keyFromEnv;
   if (existsSync(cfg.secretFile)) {

@@ -103,7 +103,7 @@
         "notify": {
           "app": "journal",
           "text": "今日の記録がまだです",
-          "link": "dodai://journal/editor"
+          "link": "brood://journal/editor"
         }
       }
     },

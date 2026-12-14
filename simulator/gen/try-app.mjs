@@ -17,7 +17,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 
 export async function startServer() {
   const port = await new Promise((r) => { const sv = createServer(); sv.listen(0, '127.0.0.1', () => { const p = sv.address().port; sv.close(() => r(p)); }); });
-  const server = spawn(process.execPath, [join(root, 'serve.mjs'), String(port)], { stdio: 'ignore', env: { ...process.env, DODAI_NO_GEN: '1' } });
+  const server = spawn(process.execPath, [join(root, 'serve.mjs'), String(port)], { stdio: 'ignore', env: { ...process.env, BROOD_NO_GEN: '1' } });
   await new Promise((r) => setTimeout(r, 500));
   return { port, kill: () => server.kill() };
 }

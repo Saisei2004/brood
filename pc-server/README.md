@@ -1,4 +1,4 @@
-# PC 常駐（最低限）dodai-pc
+# PC 常駐（最低限）brood-pc
 
 土台アプリの PC 側。2 つの入口がある。
 
@@ -50,12 +50,12 @@ Windows のログオン時に自動で起動したいときは、`shell:startup`
 
 | 名前 | 既定 | 中身 |
 |---|---|---|
-| `DODAI_PC_KEY` | — | 共有の鍵。あれば `secret.local` より優先 |
-| `DODAI_PC_PORT` | 8790 | 待ち受けるポート |
-| `DODAI_PC_HOSTS` | 127.0.0.1＋Tailscale | 待ち受けるアドレスを `,` 区切りで上書き（例: `127.0.0.1,192.168.1.20`） |
-| `DODAI_STORE` | `app-factory\store` | 保存先 |
-| `DODAI_PYTHON` | `python` | 検査に使う Python |
-| `DODAI_FFMPEG` | `ffmpeg` | 動画から代表フレームを切り出す |
+| `BROOD_PC_KEY` | — | 共有の鍵。あれば `secret.local` より優先 |
+| `BROOD_PC_PORT` | 8790 | 待ち受けるポート |
+| `BROOD_PC_HOSTS` | 127.0.0.1＋Tailscale | 待ち受けるアドレスを `,` 区切りで上書き（例: `127.0.0.1,192.168.1.20`） |
+| `BROOD_STORE` | `app-factory\store` | 保存先 |
+| `BROOD_PYTHON` | `python` | 検査に使う Python |
+| `BROOD_FFMPEG` | `ffmpeg` | 動画から代表フレームを切り出す |
 
 ## MCP の登録（Claude Code）
 
@@ -64,7 +64,7 @@ Windows のログオン時に自動で起動したいときは、`shell:startup`
 **A. コマンドで（ユーザー全体）**
 
 ```
-claude mcp add dodai-pc -- node D:\claude-chat\app-factory\pc\src\mcp.mjs
+claude mcp add brood-pc -- node D:\claude-chat\app-factory\pc\src\mcp.mjs
 ```
 
 **B. プロジェクトの `.mcp.json`（`D:\claude-chat\app-factory\.mcp.json`）**
@@ -72,7 +72,7 @@ claude mcp add dodai-pc -- node D:\claude-chat\app-factory\pc\src\mcp.mjs
 ```json
 {
   "mcpServers": {
-    "dodai-pc": {
+    "brood-pc": {
       "command": "node",
       "args": ["D:\\claude-chat\\app-factory\\pc\\src\\mcp.mjs"]
     }
@@ -80,7 +80,7 @@ claude mcp add dodai-pc -- node D:\claude-chat\app-factory\pc\src\mcp.mjs
 }
 ```
 
-登録後に Claude Code を開き直し、`/mcp` で `dodai-pc` が接続済みか見る。先に `pc` で `npm install` を済ませておくこと（`start.cmd` を一度動かせば入る）。
+登録後に Claude Code を開き直し、`/mcp` で `brood-pc` が接続済みか見る。先に `pc` で `npm install` を済ませておくこと（`start.cmd` を一度動かせば入る）。
 
 ### 道具
 
@@ -99,7 +99,7 @@ claude mcp add dodai-pc -- node D:\claude-chat\app-factory\pc\src\mcp.mjs
 | `model_train` / `model_status` | 学習の依頼を `store/models/jobs` に積むだけ（雛形） |
 | `request_capture` / `inbox_list` | スマホへの依頼を積む・答えを見る |
 
-`test_run` は実行器に環境変数 `DODAI_STORE`（保存先）と `DODAI_APP_FILE`（その小アプリの最新の版の YAML のパス）を渡す。実行器は標準出力に結果の JSON（全体か最後の 1 行）を出し、合格なら終了コード 0 にすると、道具がそのまま返す。
+`test_run` は実行器に環境変数 `BROOD_STORE`（保存先）と `BROOD_APP_FILE`（その小アプリの最新の版の YAML のパス）を渡す。実行器は標準出力に結果の JSON（全体か最後の 1 行）を出し、合格なら終了コード 0 にすると、道具がそのまま返す。
 
 ## API（受信口）
 
@@ -109,7 +109,7 @@ claude mcp add dodai-pc -- node D:\claude-chat\app-factory\pc\src\mcp.mjs
 Authorization: Bearer <secret.local の中身>
 ```
 
-（`X-Dodai-Key: <鍵>` でもよい）。誤りは `{"error": "日本語の理由", ...}` と HTTP の状態（400 形の誤り・401 鍵・404 無い・409 位置や版のずれ・413 大きすぎ・422 sha256 不一致）。
+（`X-Brood-Key: <鍵>` でもよい）。誤りは `{"error": "日本語の理由", ...}` と HTTP の状態（400 形の誤り・401 鍵・404 無い・409 位置や版のずれ・413 大きすぎ・422 sha256 不一致）。
 
 ### 録画: `POST /v1/recordings` → `PUT …?offset=` → `POST …/complete`
 
@@ -132,11 +132,11 @@ Authorization: Bearer <secret.local の中身>
    ```
    **スマホは `receipt.sha256` が自分の値と同じことを確かめてから端末の録画を消す。** sha256 が合わなければ 422 で、受け取った分は捨てる（最初から送り直す）。同じ名前の録画が既にあれば `-2`・`-3` を付けて別に保存する。
 
-#### JSON の束（`kind: json`、形式 `dodai-rec/1`）
+#### JSON の束（`kind: json`、形式 `brood-rec/1`）
 
 ```json
 {
-  "format": "dodai-rec/1", "app": "pose_fitness", "started_at": "2026-12-13T09:00:00+09:00", "duration_ms": 30000,
+  "format": "brood-rec/1", "app": "pose_fitness", "started_at": "2026-12-13T09:00:00+09:00", "duration_ms": 30000,
   "streams": {
     "pose":  {"kind": "pose",   "samples": [{"t": 0, "knee": 172.1}, {"t": 33, "knee": 170.4}]},
     "touch": {"kind": "touch",  "samples": [{"t": 1200, "x": 0.4, "y": 0.8, "target": "ui.start"}]}
@@ -178,8 +178,8 @@ Authorization: Bearer <secret.local の中身>
 
 ## セキュリティ
 
-- **鍵**: 32 バイトの乱数（base64url）。`DODAI_PC_KEY` か `pc\secret.local`。`secret.local` は `.gitignore` 済み。ログには鍵の中身を書かない。比べるときは sha256 にしてから一定時間比較。鍵を替えるときは `secret.local` を消して再起動し、スマホ（モック）にも新しい鍵を入れる。
-- **待ち受けるアドレス**: 既定は `127.0.0.1` と、起動時に見つかった Tailscale のアドレス（`100.64.0.0/10`、`fd7a:115c:a1e0::/48`）だけ。家の Wi-Fi など LAN には開かない。LAN の Wi-Fi で直接受けたいときだけ `DODAI_PC_HOSTS` で明示する（その場合も鍵は要る。通信は平文の HTTP なので、外では Tailscale を使う）。Tailscale を後から起動した場合は受信口を再起動する。
+- **鍵**: 32 バイトの乱数（base64url）。`BROOD_PC_KEY` か `pc\secret.local`。`secret.local` は `.gitignore` 済み。ログには鍵の中身を書かない。比べるときは sha256 にしてから一定時間比較。鍵を替えるときは `secret.local` を消して再起動し、スマホ（モック）にも新しい鍵を入れる。
+- **待ち受けるアドレス**: 既定は `127.0.0.1` と、起動時に見つかった Tailscale のアドレス（`100.64.0.0/10`、`fd7a:115c:a1e0::/48`）だけ。家の Wi-Fi など LAN には開かない。LAN の Wi-Fi で直接受けたいときだけ `BROOD_PC_HOSTS` で明示する（その場合も鍵は要る。通信は平文の HTTP なので、外では Tailscale を使う）。Tailscale を後から起動した場合は受信口を再起動する。
 - **入力の検査**: `app`・録画名・表名・`upload_id` は決まった文字だけ（フォルダをたどる `..` は通らない）。本文の上限は JSON 8MB、PUT 1 回 16MB、録画 20GB。
 - **Windows ファイアウォール**: 初回に許可を聞かれたら「プライベート」だけで足りる（Tailscale のアダプタ用）。
 - **定義**: 配置の前に必ず `check.py` を通す（スキーマ・参照・大きさの予算）。通らない版は配れない。

@@ -2,8 +2,8 @@
 //   1 回の生成 = 1 つのセッション。質問で止まったら、答えを --resume で同じセッションに渡して続ける。
 //   作業場所は out/gen/claude/<job>/。GUIDE.md（決まり・部品目録・見本）と request.md を置き、
 //   セッションは app.yaml を書いて `node check.mjs app.yaml` で検査し、合格するまで自分で直す。
-// 実行ファイル: DODAI_CLAUDE_EXE、無ければ Claude デスクトップに入っている claude.exe の一番新しい物、無ければ PATH の claude。
-// 模型: DODAI_CLAUDE_MODEL（既定 sonnet）。料金はセッションが返す total_cost_usd をそのまま使う（定額の契約なら実際の請求ではない）。
+// 実行ファイル: BROOD_CLAUDE_EXE、無ければ Claude デスクトップに入っている claude.exe の一番新しい物、無ければ PATH の claude。
+// 模型: BROOD_CLAUDE_MODEL（既定 sonnet）。料金はセッションが返す total_cost_usd をそのまま使う（定額の契約なら実際の請求ではない）。
 import { spawn } from 'node:child_process';
 import { existsSync, readdirSync, statSync, writeFileSync, mkdirSync } from 'node:fs';
 import { join, resolve, dirname } from 'node:path';
@@ -12,11 +12,11 @@ import { fileURLToPath } from 'node:url';
 const here = dirname(fileURLToPath(import.meta.url));
 const mockRoot = resolve(here, '..');
 
-export const CLAUDE_MODEL = process.env.DODAI_CLAUDE_MODEL || 'sonnet';
-export const MAX_TURNS = Number(process.env.DODAI_CLAUDE_MAX_TURNS || 30);
+export const CLAUDE_MODEL = process.env.BROOD_CLAUDE_MODEL || 'sonnet';
+export const MAX_TURNS = Number(process.env.BROOD_CLAUDE_MAX_TURNS || 30);
 
 export function claudeExe() {
-  if (process.env.DODAI_CLAUDE_EXE) return process.env.DODAI_CLAUDE_EXE;
+  if (process.env.BROOD_CLAUDE_EXE) return process.env.BROOD_CLAUDE_EXE;
   const base = join(process.env.APPDATA || '', 'Claude', 'claude-code');
   if (existsSync(base)) {
     const found = [];
@@ -89,7 +89,7 @@ export function runClaude({ cwd, prompt, resume = null, model = CLAUDE_MODEL, si
   if (resume) args.push('--resume', resume);
   const t0 = Date.now();
   return new Promise((res, rej) => {
-    const p = spawn(claudeExe(), args, { cwd, windowsHide: true, env: { ...process.env, CLAUDE_CODE_ENTRYPOINT: 'dodai-gen' }, stdio: ['ignore', 'pipe', 'pipe'] });
+    const p = spawn(claudeExe(), args, { cwd, windowsHide: true, env: { ...process.env, CLAUDE_CODE_ENTRYPOINT: 'brood-gen' }, stdio: ['ignore', 'pipe', 'pipe'] });
     let out = '', err = '';
     p.stdout.on('data', (d) => { out += d; });
     p.stderr.on('data', (d) => { err += d; });

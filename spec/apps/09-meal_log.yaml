@@ -1,10 +1,10 @@
-# 09 食事記録「ごはん帳」（正式形式 dodai/1）
+# 09 食事記録「ごはん帳」（正式形式 brood/1）
 # 元の定義（personas/09 の 4 章、約 19KB）から:
 #   - 撮る→切り出し→端末内の判定→クラウドで確認→量→直す→記録 は recipe.capture_ask 1 つ（画面は shoot と result）
 #   - 栄養の値は共有パックの「見本」の表（架空の値）。成分表・実在の商品の値ではない
 #   - 今日の合計・週・体重は proc.aggregate、学習用の写真は data.sample_collect、PC での学習と配置は output.pc
 #   - 既定値と同じ設定は書かない
-spec: dodai/1
+spec: brood/1
 meta:
   id: meal_log
   name: 食事記録

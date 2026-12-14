@@ -2,7 +2,7 @@
 //   作るとき: 定義の assets（{名前: {prompt, style}}）の絵を、配置の時に作る（同じ頼みは作り直さない）。
 //   使うとき: 小アプリの proc.image_generate が POST /api/image で頼む。
 //   Claude Code のセッション: 作業場所の `node image.mjs <名前> "<頼み>"` で作り、絵を見て確かめられる。
-// 模型: DODAI_IMAGE_MODEL（既定 gemini-3.1-flash-image）。
+// 模型: BROOD_IMAGE_MODEL（既定 gemini-3.1-flash-image）。
 // 決まり: 実在の人物・ブランド・ロゴ・著作物のキャラクターは描かない。人の顔を大写しにしない。文字を入れない。
 import { mkdirSync, writeFileSync, existsSync, readFileSync, rmSync } from 'node:fs';
 import { join, dirname, resolve } from 'node:path';
@@ -12,7 +12,7 @@ import { spawnSync } from 'node:child_process';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const mockRoot = resolve(here, '..');
-export const IMAGE_MODEL = process.env.DODAI_IMAGE_MODEL || 'gemini-3.1-flash-image';
+export const IMAGE_MODEL = process.env.BROOD_IMAGE_MODEL || 'gemini-3.1-flash-image';
 export const IMAGE_DIR = join(mockRoot, 'out', 'gen', 'images');
 // 1 枚の料金の概算（USD）。公開の値が無いので flash-image の値で見積もる
 const USD_PER_IMAGE = 0.039;

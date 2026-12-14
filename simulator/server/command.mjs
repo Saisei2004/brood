@@ -15,7 +15,7 @@ import { fileURLToPath } from 'node:url';
 
 const here = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const FIX = join(here, 'fixtures', 'command');
-const MODEL = process.env.DODAI_COMMAND_MODEL || 'gemini-3.8-flash';
+const MODEL = process.env.BROOD_COMMAND_MODEL || 'gemini-3.8-flash';
 const ACCENTS = ['blue', 'indigo', 'purple', 'pink', 'red', 'orange', 'yellow', 'green', 'mint', 'teal', 'cyan', 'brown', 'gray'];
 
 export const SCHEMA = {
@@ -113,7 +113,7 @@ export async function record(text, result) {
   await mkdir(FIX, { recursive: true });
   const key = keyOf(text);
   const file = `${key}.json`;
-  await writeFile(join(FIX, file), JSON.stringify({ format: 'dodai-command/1', text, recorded_at: new Date().toISOString(), ...result }, null, 2));
+  await writeFile(join(FIX, file), JSON.stringify({ format: 'brood-command/1', text, recorded_at: new Date().toISOString(), ...result }, null, 2));
   const idxPath = join(FIX, 'index.json');
   const idx = existsSync(idxPath) ? JSON.parse(readFileSync(idxPath, 'utf8')) : { about: '「まとめて頼む」の解釈の録り（server/command.mjs が書く）。norm は空白と句読点を除いた言葉', items: [] };
   idx.items = idx.items.filter((x) => x.key !== key);
