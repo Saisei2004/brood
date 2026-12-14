@@ -116,6 +116,7 @@ createServer(async (req, res) => {
     res.writeHead(200, {
       'content-type': types[extname(file).toLowerCase()] || 'application/octet-stream',
       'cache-control': 'no-store',
+      'x-frame-options': 'SAMEORIGIN', 'content-security-policy': "frame-ancestors 'self'", 'x-content-type-options': 'nosniff',   // 外のサイトの枠に入れて許可を押させない
     });
     res.end(body);
   } catch (e) {

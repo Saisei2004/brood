@@ -10,6 +10,13 @@ import { randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { UserError, need } from '../util.mjs';
 
+const REVOKES = `DO $$ DECLARE f record; BEGIN
+  FOR f IN SELECT p.oid::regprocedure AS sig FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+    WHERE n.nspname = 'pg_catalog' AND (p.proname IN ('set_config', 'current_setting', 'ts_stat', 'ts_rewrite', 'query_to_xml', 'query_to_xmlschema', 'query_to_xml_and_xmlschema', 'cursor_to_xml', 'cursor_to_xmlschema', 'lo_import', 'lo_export', 'lo_get', 'lo_put', 'lo_from_bytea')
+      OR p.proname LIKE 'table\\_to\\_xml%' OR p.proname LIKE 'schema\\_to\\_xml%' OR p.proname LIKE 'database\\_to\\_xml%')
+  LOOP EXECUTE 'REVOKE EXECUTE ON FUNCTION ' || f.sig || ' FROM PUBLIC'; END LOOP;
+END $$;`;
+
 // 接続先は 2 通り。BROOD_PG_URL（postgres://… 本物の Postgres・Cloud SQL）か、無ければ PC の中の PGlite（WASM の Postgres。store/pglite に残る）
 const engines = new Map();
 async function engine(cfg) {
@@ -19,6 +26,8 @@ async function engine(cfg) {
   if (key.startsWith('pglite:')) {
     const { PGlite } = await import('@electric-sql/pglite');
     const db = await PGlite.create(key.slice(7) === 'memory' ? undefined : key.slice(7));
+    // 字面の守りに加えて、権限でも止める: 設定を変える・文字列の SQL を動かす関数を、小アプリのロール（PUBLIC）から使えなくする
+    await db.exec(REVOKES);
     e = {
       kind: 'pglite',
       raw: (text) => db.exec(text),
@@ -65,9 +74,12 @@ export async function closePools() { await Promise.all([...engines.values()].map
 // 文字列・識別子・コメントを消してから、危ない書き方を探す
 function strip(sql) {
   return sql.replace(/--[^\n]*/g, ' ').replace(/\/\*[\s\S]*?\*\//g, ' ')
-    .replace(/\$([A-Za-z_]*)\$[\s\S]*?\$\1\$/g, "''").replace(/'(?:[^']|'')*'/g, "''").replace(/"(?:[^"]|"")*"/g, 'x');
+    .replace(/\$([A-Za-z_]*)\$[\s\S]*?\$\1\$/g, "''").replace(/'(?:[^']|'')*'/g, "''")
+    // 引用符付きの名前は中身で比べる（"set_config"(…) を通さない）。U&"…" はそもそも断る
+    .replace(/"((?:[^"]|"")*)"/g, (_, n) => n.replace(/""/g, '"').toLowerCase());
 }
 const DENY = [
+  [/\bu&/i, 'U& の書き方は使えません'],
   [/;\s*\S/, '1 回に 1 つの文だけにしてください（; で続けない）'],
   [/\b(public|pg_catalog|information_schema|pg_toast)\s*\./i, '自分のスキーマの外の名前は使えません'],
   [/\bpg_[a-z_]+\s*\(/i, 'pg_ で始まる関数は使えません'],
@@ -137,7 +149,7 @@ export function createPostgres(cfg) {
     ops: {
       query: (app, a = {}) => run(app, a.sql, a.params),
       exec: async (app, a = {}) => { const r = await run(app, a.sql, a.params, { limit: 0 }); return { command: r.command, row_count: r.row_count }; },
-      tables: async (app) => ({ tables: (await run(app, 'select tablename as name from pg_tables where schemaname = current_schema() order by 1', [], { trusted: true })).rows.map(r => r.name) }),
+      tables: async (app) => ({ tables: (await run(app, "select table_name as name from information_schema.tables where table_schema = current_schema() and table_type = 'BASE TABLE' order by 1", [], { trusted: true })).rows.map(r => r.name) }),
     },
     names,
   };

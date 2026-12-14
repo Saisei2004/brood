@@ -22,8 +22,12 @@ function push(s, ev) {
   for (const w of s.waiters.splice(0)) w();
 }
 
+const MAX_LIVE = 2;                 // 同時に開けるその場の文字起こし
+const MAX_TRANSCRIBE_PER_HOUR = 120; // 録った音の文字起こしの回数（前払いの残高を守る）
+const recent = [];
 function startLive({ lang = 'ja' } = {}) {
   const key = apiKey(); if (!key) throw new Error('GEMINI_API_KEY がありません');
+  if (sessions.size >= MAX_LIVE) throw Object.assign(new Error(`その場の文字起こしは同時に ${MAX_LIVE} つまでです`), { status: 429 });
   const sid = randomBytes(9).toString('base64url');
   const s = { sid, events: [], rev: 0, text: '', closed: false, waiters: [], t0: Date.now(), ready: null };
   s.ws = new WebSocket(`wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key=${key}`);
@@ -63,6 +67,9 @@ async function stopLive(sid) {
 /** 録った音を文字にする。{ text, model, ms } */
 export async function transcribe({ base64, type = 'audio/wav', lang = 'ja', hint = '' }) {
   const key = apiKey(); if (!key) throw new Error('GEMINI_API_KEY がありません');
+  const now = Date.now(); while (recent.length && recent[0] < now - 3600e3) recent.shift();
+  if (recent.length >= MAX_TRANSCRIBE_PER_HOUR) throw Object.assign(new Error(`文字起こしは 1 時間に ${MAX_TRANSCRIBE_PER_HOUR} 回までです`), { status: 429 });
+  recent.push(now);
   if (!/^audio\/(wav|x-wav|webm|ogg|mp4|mpeg|aac|flac)$/.test(type)) throw new Error('type は audio/wav などにしてください');
   if (!base64 || base64.length > 14 * 1024 * 1024) throw new Error('音が無いか、大きすぎます（約 10 MB まで）');
   const t0 = Date.now();

@@ -17,5 +17,5 @@ h2 { font-size: 15px; color: var(--sub); font-weight: 600; margin: 18px 0 6px; }
 #hitlist { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 6px; }
 #hitlist li { background: var(--card); border-radius: 8px; padding: 4px 10px; font-size: 14px; }
 footer { position: fixed; left: 0; right: 0; bottom: 0; padding: 12px 16px calc(12px + max(env(safe-area-inset-bottom, 0px), var(--brood-safe-bottom, 0px))); background: linear-gradient(transparent, var(--bg) 30%); }
-button.primary { width: 100%; font: 600 17px/1 inherit; font-family: inherit; padding: 15px; border: 0; border-radius: 12px; background: var(--tint); color: #fff; }
+button.primary { width: 100%; font-family: inherit; font-size: 17px; font-weight: 600; line-height: 1; padding: 15px; border: 0; border-radius: 12px; background: var(--tint); color: #fff; }
 button.primary.stop { background: #d70015; }

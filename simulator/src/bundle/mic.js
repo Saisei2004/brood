@@ -103,7 +103,11 @@ export class Mic {
     return { wav_base64, type: 'audio/wav', ms, text, keywords: Object.fromEntries(this.found || []) };
   }
 
-  dispose() { if (this.stream) this.stop().catch(() => {}); this.sid = null; }
+  dispose() {
+    // 録音中なら止める（stop が Live も閉じる）。録音していなくても Live が残っていれば閉じる
+    if (this.stream) { this.stop().catch(() => {}); return; }
+    if (this.sid) { fetch(`/api/speech/live/${this.sid}/stop`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}', keepalive: true }).catch(() => {}); this.sid = null; }
+  }
 }
 
 /** 録った音を文字にする（PC の Gemini Flash-Lite） */

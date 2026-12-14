@@ -8,11 +8,14 @@ import { mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+// 試しの server には外の機能の鍵を渡さない（試しで本物の Slack・Postgres・Cloud Run を動かさない）
+const SECRET = /^(SLACK_|BROOD_PG_URL$|BROOD_GCP_PROJECT$|NOTION_TOKEN$|BROOD_GITHUB_TOKEN$|GITHUB_TOKEN$|GH_TOKEN$|DISCORD_WEBHOOKS$|HA_URL$|HA_TOKEN$|GOOGLE_OAUTH_)/;
+function checkEnv() { return { ...Object.fromEntries(Object.entries(process.env).filter(([k]) => !SECRET.test(k))), BROOD_NO_GEN: '1', BROOD_CHECK: '1' }; }
 const here = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 export async function bundleCheck(id, { shots = null, port = 5191, dark = false, seconds = 5 } = {}) {
   const { chromium } = await import('playwright');
-  const srv = spawn(process.execPath, [path.join(here, 'serve.mjs'), String(port)], { cwd: here, env: { ...process.env, BROOD_NO_GEN: '1' }, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
+  const srv = spawn(process.execPath, [path.join(here, 'serve.mjs'), String(port)], { cwd: here, env: checkEnv(), windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
   await new Promise((resolve, reject) => {
     const t = setTimeout(() => reject(new Error('server が起きません')), 20000);
     srv.stdout.on('data', (d) => { if (String(d).includes('http://')) { clearTimeout(t); resolve(); } });

@@ -174,7 +174,12 @@ export class BundleView {
       return true;
     },
     'service.call'({ use, op, args }) { return this.service(use, op, args); },
-    async 'share.lan.start'(o) { const r = await fetch('/api/share', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ app: this.app.id, minutes: o?.minutes }) }); const d = await r.json(); if (!r.ok) throw err('Share', d.error); return { url: d.url, local: d.local, expires_at: d.expires_at }; },
+    async 'share.lan.start'(o) {
+      // 同じネットワークに公開するのは、毎回利用者が決める
+      const minutes = Math.min(Math.max(Number(o?.minutes) || 120, 5), 24 * 60);
+      if (!(await ask(this.overlay, `「${this.app.name}」を同じネットワークの人に公開します`, `合言葉つきの URL を知っている人が、${minutes >= 60 ? `${Math.round(minutes / 60)} 時間` : `${minutes} 分`}のあいだ開けます。あなたの記録や外の機能は見せません。`, '公開する'))) throw err('Cancelled', '公開しませんでした');
+      o = { ...o, minutes };
+      const r = await fetch('/api/share', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ app: this.app.id, minutes: o?.minutes }) }); const d = await r.json(); if (!r.ok) throw err('Share', d.error); return { url: d.url, local: d.local, expires_at: d.expires_at }; },
     async 'share.lan.stop'() { await fetch('/api/share', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ app: this.app.id, stop: true }) }); return true; },
     'share.sheet'(o) { return shareSheet(this.overlay, o || {}); },
     // ---------- 声 ----------

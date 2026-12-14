@@ -217,7 +217,7 @@ export function makeTools(cfg) {
     {
       name: 'cloudrun_deploy',
       description: 'コード小アプリを Cloud Run に載せる（ネットワークの外の人にも見せる）。gcloud のログインと BROOD_GCP_PROJECT が要る。無ければ送るコマンドだけ返す。public: true で誰でも開ける。例: {"app": "kanban", "public": true}',
-      schema: { app: appId, region: z.string().optional(), project: z.string().optional(), public: z.boolean().optional(), dry_run: z.boolean().optional() },
+      schema: { app: appId, region: z.string().optional(), public: z.boolean().optional(), dry_run: z.boolean().optional() },
       run: ({ app, ...a }) => services.impl.gcp.ops.deploy(app, a),
     },
     {

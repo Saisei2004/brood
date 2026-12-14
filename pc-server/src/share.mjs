@@ -1,8 +1,9 @@
 // 同じネットワークへの共有。store/shares.json に「何を・いつまで」を書くと、常駐（server.mjs）が口を開く。
 // MCP（別のプロセス）からも同じファイルを書くだけで共有できる（2 つの入口は通信しない決まりのまま）。
 //   http://<LAN のアドレス>:8791/s/<合言葉>/  … お客の画面（合言葉・期限つき）
-//   http://127.0.0.1:8791/r/<app>             … 持ち主（土台）が同じ room を読む・書く。127.0.0.1 からだけ
-import { randomBytes } from 'node:crypto';
+//   http://127.0.0.1:8791/r/<app>             … 持ち主（土台）が同じ room を読む・書く。127.0.0.1 から、持ち主の鍵（x-brood-owner）つきでだけ
+import { randomBytes, timingSafeEqual } from 'node:crypto';
+import { writeFileSync } from 'node:fs';
 import { readFileSync, unwatchFile, watchFile } from 'node:fs';
 import { createServer } from 'node:http';
 import { networkInterfaces } from 'node:os';
@@ -19,6 +20,10 @@ export function isPrivateV4(a) {
   if (!m) return false;
   const [x, y] = [Number(m[1]), Number(m[2])];
   return x === 10 || (x === 172 && y >= 16 && y <= 31) || (x === 192 && y === 168);
+}
+/** この PC の全部のアドレス（WSL・Hyper-V・docker の口も含む）。「この PC 自身か」の判定に使う */
+export function selfAddresses() {
+  return [...new Set(Object.values(networkInterfaces()).flat().filter(Boolean).map((a) => a.address))];
 }
 export function lanAddresses() {
   const out = [];
@@ -74,6 +79,14 @@ export async function startShareServer(cfg, log = () => {}, { sdkFile = path.joi
   };
   const sdkText = () => readFileSync(sdkFile, 'utf8');
 
+  // 持ち主の room の道（/r）の鍵。起動ごとに作り直し、store/share-owner.key（この PC の中だけ）に置く。シミュレーターの server がこれを読んで付ける
+  const ownerKey = randomBytes(24).toString('base64url');
+  writeFileSync(path.join(ensureDir(cfg.store), 'share-owner.key'), ownerKey, { mode: 0o600 });
+  const isOwner = (req) => {
+    const k = Buffer.from(String(req.headers['x-brood-owner'] || '')), want = Buffer.from(ownerKey);
+    return k.length === want.length && timingSafeEqual(k, want)
+      && req.headers.host === `127.0.0.1:${cfg.sharePort}` && !req.headers.origin;   // 名前を偽る（DNS リバインディング）・ブラウザから送る、の両方を断る
+  };
   const handler = async (req, res) => {
     const url = new URL(req.url, 'http://x');
     const local = ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress);
@@ -90,7 +103,7 @@ export async function startShareServer(cfg, log = () => {}, { sdkFile = path.joi
       }
       if (/^\/s\/[^/]+$/.test(url.pathname)) { res.writeHead(301, { location: url.pathname + '/' }).end(); return; }
       m = /^\/r\/([a-z][a-z0-9_-]{0,31})$/.exec(url.pathname);
-      if (m && local) {
+      if (m && local && isOwner(req)) {
         const h = makeBundleHandler({ dir: cfg.store, manifest: {}, sdkText: '', room: roomOf(m[1]) });
         await h(req, res, 'room');
         return;

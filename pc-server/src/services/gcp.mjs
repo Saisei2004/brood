@@ -49,9 +49,10 @@ function gcloud(cfg, args, { timeoutMs = 15 * 60000 } = {}) {
 
 export function createGcp(cfg) {
   const base = (a = {}) => {
-    const project = a.project || cfg.gcpProject, region = a.region || cfg.gcpRegion;
+    const project = cfg.gcpProject, region = a.region || cfg.gcpRegion;   // project は PC の設定に固定（引数では選ばせない）
     need(!a.region || /^[a-z]+-[a-z]+\d$/.test(a.region), 'region の形が違います（例: asia-northeast1）');
-    need(!a.project || /^[a-z][a-z0-9-]{4,29}$/.test(a.project), 'project の形が違います');
+    need(!a.project || a.project === cfg.gcpProject, 'project は PC の設定（BROOD_GCP_PROJECT）に固定です', 403);
+    need(!a.region || /^[a-z]+-[a-z]+\d$/.test(a.region), 'region の形が違います');
     return { project, region };
   };
   const done = (r, what) => {

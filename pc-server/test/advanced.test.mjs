@@ -170,6 +170,21 @@ test('外の機能 notion・github・discord・home: 目録に書いた相手だ
   assert.ok(!JSON.stringify(sent).includes('"h"'), '鍵は本文に入らない');
 });
 
+test('許可: 目録が相手を広げたら、許可は効かなくなる（聞き直す）', async () => {
+  const { Grants } = await import('../src/services/index.mjs');
+  const { Bundles } = await import('../src/bundles.mjs');
+  const { mkdtempSync, mkdirSync, writeFileSync } = await import('node:fs');
+  const cfg = { ...env.cfg, store: mkdtempSync(path.join(env.dir, 'g-')) };
+  const mk = (channels, ver) => { const d = mkdtempSync(path.join(env.dir, 'b-')); writeFileSync(path.join(d, 'brood.json'), JSON.stringify({ format: 'brood-bundle/1', id: 'note', name: 'メモ', icon: 'doc', version: ver, entry: 'index.html', permissions: [], services: [{ use: 'slack', channels }] })); writeFileSync(path.join(d, 'index.html'), '<!doctype html><title>x</title>'); return d; };
+  const b = new Bundles(cfg);
+  let p = b.put(mk(['#home'], 1)); b.deploy('note', p.version);
+  const g = new Grants(cfg);
+  g.set('note', 'slack', true);
+  assert.equal(g.has('note', 'slack'), true);
+  p = b.put(mk(['#home', '#general'], 2), { base_version: p.version }); b.deploy('note', p.version);
+  assert.equal(g.has('note', 'slack'), false, '宛先が増えたら聞き直す');
+});
+
 test('外の機能: 目録に無い物・許していない物は呼べない', async () => {
   const s = createServices(env.cfg);
   await assert.rejects(s.call({ app: A, use: 'gcp', op: 'status' }), /目録/);
@@ -218,6 +233,9 @@ test('外の機能 postgres: ロールを戻して他の小アプリの表を読
     "select current_setting('data_directory')",
     "set session authorization postgres",
     "select lo_get(1)",
+    `select "set_config"('role','postgres',true), "query_to_xml"('select 1',true,true,'')`,
+    `select U&"\\0073et_config"('role','postgres',true)`,
+    `select "SET_CONFIG"('role','postgres',true)`,
   ]) assert.throws(() => guard(sql), /使えません|変えられません|外の名前/, sql);
   assert.doesNotThrow(() => guard("select name, count(*) from item where note = 'set_config(' group by 1"));
 });
@@ -270,7 +288,10 @@ test('共有: 目録が許した物だけ、合言葉で配り、お客の橋を
     const put = await fetch(`${s.local}room`, { method: 'POST', body: JSON.stringify({ key: 'milk', value: 2 }) }).then(r => r.json());
     assert.equal(put.rev, 1);
     assert.deepEqual((await w).state, { milk: 2 });
-    assert.deepEqual((await fetch(`http://127.0.0.1:${env.cfg.sharePort}/r/${A}?since=-1`).then(r => r.json())).state, { milk: 2 });
+    const owner = readFileSync(path.join(env.cfg.store, 'share-owner.key'), 'utf8');
+    assert.equal((await fetch(`http://127.0.0.1:${env.cfg.sharePort}/r/${A}?since=-1`)).status, 404, '持ち主の鍵が無ければ読めない');
+    assert.equal((await fetch(`http://127.0.0.1:${env.cfg.sharePort}/r/${A}`, { method: 'POST', headers: { 'x-brood-owner': owner, origin: 'https://evil.example' }, body: '{"key":"milk","value":9}' })).status, 404, 'ブラウザからは書けない');
+    assert.deepEqual((await fetch(`http://127.0.0.1:${env.cfg.sharePort}/r/${A}?since=-1`, { headers: { 'x-brood-owner': owner } }).then(r => r.json())).state, { milk: 2 });
     shares.stop({ app: A });
     assert.equal((await fetch(s.local)).status, 410);
   } finally { await srv.close(); }

@@ -18,7 +18,7 @@ import { Bundles, listFiles } from '../../pc-server/src/bundles.mjs';
 import { Modules } from '../../pc-server/src/modules.mjs';
 import { createServices } from '../../pc-server/src/services/index.mjs';
 import { Room, TYPES, injectSdk } from '../../pc-server/src/share-core.mjs';
-import { Shares, isPrivateV4, lanAddresses } from '../../pc-server/src/share.mjs';
+import { Shares, isPrivateV4, lanAddresses, selfAddresses } from '../../pc-server/src/share.mjs';
 import { sha256Buf } from '../../pc-server/src/util.mjs';
 
 const here = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -26,7 +26,7 @@ const cfg = loadConfig();
 const bundles = new Bundles(cfg), modules = new Modules(cfg), services = createServices(cfg), shares = new Shares(cfg);
 const sdkFile = path.join(cfg.root, 'sdk', 'brood-sdk.js');
 // 土台の中の小アプリ: ネットワークには出られない（connect-src 'none'）。読み込みは同じ server（self）からだけ
-const HOST_CSP = "default-src 'self' 'unsafe-inline' data: blob:; connect-src 'none'; frame-ancestors 'self'; base-uri 'none'; form-action 'none'";
+const HOST_CSP = "sandbox allow-scripts allow-forms allow-modals allow-pointer-lock; default-src 'self' 'unsafe-inline' data: blob:; connect-src 'none'; frame-ancestors 'self'; base-uri 'none'; form-action 'none'";
 const localRooms = new Map();
 
 /** 見本を store に入れる（同じ中身ならそのまま） */
@@ -69,7 +69,7 @@ export async function handleBundles(req, res, p) {
     if (m) {
       const d = bundles.deployed(m[1]);
       const file = d && bundles.deployedFile(m[1], m[2] || d.manifest?.entry || 'index.html');
-      if (!file || path.basename(file) === 'brood.json') { res.writeHead(404).end('not found'); return true; }
+      if (!file || /:/.test(path.basename(file)) || path.basename(file).toLowerCase().replace(/[.\s]+$/, '') === 'brood.json') { res.writeHead(404).end('not found'); return true; }   // 目録は見せない（大文字・末尾の点・NTFS の :$DATA も）
       const ext = path.extname(file).toLowerCase();
       let out = await readFile(file);
       if (ext === '.html' || ext === '.htm') out = injectSdk(out.toString('utf8'), { mode: 'host', app: m[1], safe: { top: 62, bottom: 34 } }, '/sdk/brood-sdk.js');
@@ -107,7 +107,8 @@ export async function handleBundles(req, res, p) {
       // 共有の口（PC の常駐）が動いていれば、お客と同じ room を使う
       const url = `http://127.0.0.1:${cfg.sharePort}/r/${m[1]}${req.method === 'GET' ? '?since=-1' : ''}`;
       const b = req.method === 'POST' ? await body(req, 64 * 1024) : null;
-      const r = await fetch(url, { method: req.method, body: b ? JSON.stringify(b) : undefined, signal: AbortSignal.timeout(3000) }).catch(() => null);
+      let owner = ''; try { owner = readFileSync(path.join(cfg.store, 'share-owner.key'), 'utf8').trim(); } catch {}
+      const r = owner ? await fetch(url, { method: req.method, headers: { 'x-brood-owner': owner, ...(b ? { 'content-type': 'application/json' } : {}) }, body: b ? JSON.stringify(b) : undefined, signal: AbortSignal.timeout(3000) }).catch(() => null) : null;
       if (r?.ok) return json(res, 200, await r.json()), true;
       if (!localRooms.has(m[1])) localRooms.set(m[1], new Room());
       const room = localRooms.get(m[1]);
@@ -171,9 +172,9 @@ reply は利用者への短い返事（話し言葉、40 字以内、です・�
       if (!isPrivateV4(u.hostname)) {
         const { lookup } = await import('node:dns/promises');
         const a = await lookup(u.hostname, { family: 4 }).catch(() => null);
-        if (!a || !isPrivateV4(a.address) || lanAddresses().includes(a.address)) return json(res, 403, { error: `${u.hostname} は同じネットワークの機器ではありません` }), true;
+        if (!a || !isPrivateV4(a.address) || selfAddresses().includes(a.address)) return json(res, 403, { error: `${u.hostname} は同じネットワークの機器ではありません` }), true;
         u.hostname = a.address;
-      } else if (lanAddresses().includes(u.hostname)) return json(res, 403, { error: 'この PC 自身には取りに行けません' }), true;
+      } else if (selfAddresses().includes(u.hostname)) return json(res, 403, { error: 'この PC 自身には取りに行けません' }), true;
       const method = String(b.method || 'GET').toUpperCase();
       if (!['GET', 'POST', 'PUT'].includes(method)) return json(res, 400, { error: 'method は GET・POST・PUT' }), true;
       const r = await fetch(u, { method, headers: b.json !== undefined ? { 'content-type': 'application/json' } : undefined, body: b.json !== undefined ? JSON.stringify(b.json) : undefined, redirect: 'manual', signal: AbortSignal.timeout(8000) }).catch((e) => ({ error: e.message }));

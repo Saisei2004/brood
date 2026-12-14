@@ -262,7 +262,7 @@ async function makeClaude({ text, job: jobId, answers, base = null, emit = () =>
     job.promptHash = createHash('sha1').update(guide).digest('hex').slice(0, 10);
     job.promptBytes = Buffer.byteLength(guide);
     job.dir = prepareWorkdir(job.id, { guide, request: `# 頼みごと\n\n${job.text}\n${base ? `\n元にする小アプリ: ${base}（base/ にあります）\n` : ''}` });
-    if (base) copyBase(base, join(job.dir, 'base'));
+    if (base) { copyBase(base, join(job.dir, 'base')); job.base = base; }
     ev({ type: 'stage', stage: 0, label: '理解' });
     try {
       r = await runClaude({ cwd: job.dir, prompt: FIRST_PROMPT, model });
@@ -341,6 +341,14 @@ async function finishBundle(job, ev, save, deploy) {
   const m = c.manifest;
   let app = { id: m.id, name: m.name, icon: m.icon, accent: m.accent, about: m.description, kind: 'bundle' };
   if (deploy) {
+    // 既にある小アプリと id が重なったら、改造の元（base）でない限り新しい id にする（許可・記録・room を乗っ取らせない）
+    if (bundles.list().some((x) => x.id === m.id) && job.base !== m.id) {
+      const ids = new Set(bundles.list().map((x) => x.id));
+      let n = 2; while (ids.has(`${m.id}_${n}`.slice(0, 32))) n++;
+      m.id = `${m.id}_${n}`.slice(0, 32);
+      const f = join(dir, 'brood.json'); const j = JSON.parse(readFileSync(f, 'utf8')); j.id = m.id; writeFileSync(f, JSON.stringify(j, null, 2));
+      app = { ...app, id: m.id };
+    }
     const cur = bundles.list().find((x) => x.id === m.id);
     const put = bundles.put(dir, cur ? { base_version: cur.latest, note: job.text.slice(0, 80) } : { note: job.text.slice(0, 80) });
     if (!put.saved) return finish(job, ev, { ok: false, stage: 3, reason: '取り込めませんでした', detail: (put.errors || []).join(' / ') }, save);

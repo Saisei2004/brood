@@ -80,7 +80,7 @@ export function makeBundleHandler(o) {
     const ext = path.extname(file).toLowerCase();
     const base = o.base || './';
     if (ext === '.html' || ext === '.htm') body = injectSdk(body.toString('utf8'), { mode: 'guest', app: o.manifest?.id, room: `${base}room` }, `${base}brood-sdk.js`);
-    if (path.basename(file) === 'brood.json') return send(404, 'not found');   // 目録は見せない
+    if (/:/.test(path.basename(file)) || path.basename(file).toLowerCase().replace(/[.\s]+$/, '') === 'brood.json') return send(404, 'not found');   // 目録は見せない（大文字・末尾の点・NTFS の :$DATA も）
     return send(200, body, TYPES[ext] || 'application/octet-stream', { 'content-security-policy': GUEST_CSP });
   };
 }
