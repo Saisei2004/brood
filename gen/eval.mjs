@@ -9,6 +9,7 @@ import { chromium } from 'playwright';
 import { make, MODELS, logRecord, JPY_PER_USD, BUILDER } from './make.mjs';
 import { CLAUDE_MODEL } from './claude-code.mjs';
 import { startServer, tryApp } from './try-app.mjs';
+import { closeOpenCheck } from './open-check.mjs';
 
 const mockRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 export const CASES = [
@@ -56,6 +57,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
     console.error(`${c.id}: ${rec.ok ? '合格' : '不合格'} ${rec.seconds}s 直し${rec.repairs} ${rec.jpy}円 ${rec.result?.reason || ''}`);
     return { case: c, rec };
   });
+  await closeOpenCheck();
   // 2. 開いて主な操作（Playwright）
   const sv = await startServer();
   const browser = await chromium.launch({ args: ['--lang=ja-JP'] });

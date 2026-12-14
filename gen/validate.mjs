@@ -210,6 +210,20 @@ export async function validate(text, { quiet = false } = {}) {
     rt.start();
     rt.advance(3000);
     for (const w of rt.warnings) err('loader', '', `動かすと警告: ${w}`);
+    // 部品の出口の名前（${id.出口}）が本当にあるか。状態を持つ部品は開いた時に出口をそろえるので、無い名前は書き間違い
+    const STATEFUL = new Set(['proc.aggregate', 'proc.distance_speed', 'input.timer', 'input.weather', 'input.location', 'proc.settle']);
+    const seen = new Set();
+    for (const { src, at } of expressions(def)) {
+      for (const m of src.matchAll(/\b([a-z_][a-z0-9_]*)\.([a-z_][a-z0-9_]*)/g)) {
+        const [, id, port] = m;
+        const n = rt.nodes.get(id);
+        if (!n || !STATEFUL.has(n.cfg.type) || seen.has(id + '.' + port)) continue;
+        seen.add(id + '.' + port);
+        const ports = Object.keys(n.out || {});
+        const EVENTS = { 'input.timer': ['tick', 'done'], 'input.location': ['fix'], 'input.weather': ['weather'], 'proc.settle': [] };
+        if (ports.length && !ports.includes(port) && !(EVENTS[n.cfg.type] || []).includes(port)) err('loader', at, `${id}.${port} という出口はありません（${n.cfg.type} の出口: ${ports.join('・')}）`);
+      }
+    }
   } catch (e) { err('loader', '', `動かすと止まります: ${e.message}`); }
   try { rt.dispose(); } catch { /* 片付け */ }
 

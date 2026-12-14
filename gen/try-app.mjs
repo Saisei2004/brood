@@ -49,7 +49,10 @@ export async function tryApp(page, { port, def, name, out, theme = 'light' }) {
     // 画面に壊れた値（NaN・undefined・[object Object]・Infinity）が出ていたら失敗にする（検査では見つからない）
     const txt = await page.locator('.app-window').innerText().catch(() => '');
     const bad = /NaN|undefined|\[object Object\]|Infinity/.exec(txt);
-    if (bad && !errors.some((e) => e.startsWith('画面に'))) errors.push(`画面に「${bad[0]}」が出ています（${tag}）: ${txt.slice(Math.max(0, bad.index - 30), bad.index + 30).replace(/\s+/g, ' ')}`); };
+    if (bad && !errors.some((e) => e.startsWith('画面に'))) errors.push(`画面に「${bad[0]}」が出ています（${tag}）: ${txt.slice(Math.max(0, bad.index - 30), bad.index + 30).replace(/\s+/g, ' ')}`);
+    // 値が空のまま単位だけ出ている（「授乳 回」「通算  km」）
+    const empty = /([^\d\s—\-])[ \u3000](回|件|円|km|分|個|kg|ml|時間)(?=[ \u3000・）)]|$)/m.exec(txt);
+    if (empty && !errors.some((e) => e.startsWith('画面の値が空'))) errors.push(`画面の値が空のまま単位だけ出ています（${tag}）: ${txt.slice(Math.max(0, empty.index - 20), empty.index + 20).replace(/\s+/g, ' ')}`); };
   const result = { name, def, opened: false, acted: false, saved: false, rowsBefore: 0, rowsAfter: 0, warnings: [], errors, steps: [] };
   try {
     await page.goto(`http://127.0.0.1:${port}/?def=${encodeURIComponent(def)}&panel=0&theme=${theme}&clock=12:30`);
@@ -82,6 +85,7 @@ export async function tryApp(page, { port, def, name, out, theme = 'light' }) {
     }
     if (target) {
       result.steps.push(`押す: ${target}`);
+      const before = await page.locator('.app-window').innerText().catch(() => '');
       await page.evaluate(async () => { const el = document.querySelector('[data-try-target]'); delete el.dataset.tryTarget; await window.__stage.director.tap(el); await new Promise((r) => setTimeout(r, 700)); });
       result.acted = true;
       await shot('action');
@@ -92,7 +96,8 @@ export async function tryApp(page, { port, def, name, out, theme = 'light' }) {
           const el = [...window.__stage.phone.phone.querySelectorAll('.app-window button, .shutter')].filter(vis).filter((b) => b.classList.contains('primary') || b.classList.contains('shutter')).pop();
           if (!el) return null; el.dataset.tryTarget = '1'; return el.getAttribute('aria-label') || el.textContent.trim();
         });
-        if (again && again !== target) {
+        const moved = (await page.locator('.app-window').innerText().catch(() => '')) !== before;
+        if (again && (again !== target || moved)) {
           result.steps.push(`押す: ${again}`);
           await page.evaluate(async () => { const el = document.querySelector('[data-try-target]'); delete el.dataset.tryTarget; await window.__stage.director.tap(el); });
           await page.waitForTimeout(3000);

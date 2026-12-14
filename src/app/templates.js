@@ -80,16 +80,29 @@ function listTemplate(view, sd, c, o) {
     }
     group = null;
     if (item.type === 'ui.button' || item.type === 'ui.button_row') { bottom.push(item); continue; }
-    const e = renderItem(c, item); if (e) scroll.append(e);
+    const e = renderItem(c, item); if (e) { e.dataset.t = item.type; scroll.append(e); }
   }
   // 主役（大見出し・大きな時計）で始まらない時は、上の帯の下から並べる（状態バーに重ねない）
   const firstType = (sd.body || []).find((b) => b.type !== 'ui.button' && b.type !== 'ui.button_row')?.type;
   // 大見出しがある時は、見出し自身が上の帯の下の余白を持つので足さない（足すと題名の上が 2 倍空く）
   if (isDetail && ['ui.choice', 'ui.text', 'ui.metric', 'ui.list', 'ui.form', 'ui.gauge'].includes(firstType)) scroll.classList.add('pad-top');
+  if (isDetail) padTopLive(c, scroll, firstType);
   el.append(scroll, bar);
   if (bottom.length) { el.classList.add('has-bottom'); el.append(bottomBar(c, bottom)); }
   watchScroll(scroll, bar);
   return el;
+}
+
+/** 主役（大きな時計）で始まる画面で、when で主役が隠れた時だけ上の余白を足す（一覧が上の帯に重なっていた）。
+ *  それ以外の画面は、最初に決めた余白のまま変えない（大見出しのある詳細で上が 2 倍空くため） */
+const PAD_TYPES = new Set(['ui.choice', 'ui.text', 'ui.metric', 'ui.list', 'ui.form', 'ui.gauge', 'ui.banner', 'ui.card', 'ui.chart', 'ui.photo_grid', 'ui.map']);
+function padTopLive(c, scroll, firstType) {
+  if (!c.live || firstType !== 'ui.timer') return;
+  c.live(() => {
+    const first = [...scroll.children].find((x) => x.offsetHeight > 0);
+    if (!first) return;
+    scroll.classList.toggle('pad-top', first.dataset.t !== 'ui.timer' && PAD_TYPES.has(first.dataset.t));
+  });
 }
 
 function bottomBar(c, items, { onMedia = false } = {}) {
@@ -118,11 +131,12 @@ function focusTemplate(view, sd, c, o) {
   const bottom = [];
   for (const item of sd.body || []) {
     if (item.type === 'ui.button' || item.type === 'ui.button_row') { bottom.push(item); continue; }
-    const e = renderItem(c, item); if (e) scroll.append(e);
+    const e = renderItem(c, item); if (e) { e.dataset.t = item.type; scroll.append(e); }
   }
   // 主役（大見出し・大きな時計）で始まらない時は、上の帯の下から並べる（状態バーに重ねない）
   const firstType = (sd.body || []).find((b) => b.type !== 'ui.button' && b.type !== 'ui.button_row')?.type;
   if (['ui.choice', 'ui.text', 'ui.metric', 'ui.list', 'ui.form', 'ui.gauge'].includes(firstType)) scroll.classList.add('pad-top');
+  padTopLive(c, scroll, firstType);
   el.append(scroll, bar);
   if (bottom.length) { el.classList.add('has-bottom'); el.append(bottomBar(c.child({ _focus: true }), bottom)); }
   watchScroll(scroll, bar);

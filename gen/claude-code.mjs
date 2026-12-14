@@ -40,11 +40,19 @@ export function prepareWorkdir(jobId, { guide, request }) {
   writeFileSync(join(dir, 'check.mjs'), `// 検査: node check.mjs app.yaml（結果は checks.jsonl にも残す）
 import { readFileSync, appendFileSync } from 'node:fs';
 import { validate, errorText } from '${validateUrl}';
+import { openCheck, closeOpenCheck } from '${validateUrl.replace('validate.mjs', 'open-check.mjs')}';
 const f = process.argv[2] || 'app.yaml';
 const res = await validate(readFileSync(f, 'utf8'), { quiet: true });
-appendFileSync('checks.jsonl', JSON.stringify({ t: Date.now(), ok: res.ok, errors: res.errors.map((e) => e.kind + '|' + e.at + '|' + e.text), size: res.size || null }) + '\\n');
-if (res.ok) console.log('合格（大きさ 生 ' + res.size.raw + 'KB・gzip ' + res.size.gz + 'KB）' + (res.warnings.length ? '\\n注意: ' + res.warnings.map((w) => w.text).join(' / ') : ''));
-else { console.log('不合格\\n' + errorText(res.errors.slice(0, 20))); process.exitCode = 1; }
+let ok = res.ok, errs = res.errors;
+if (ok) {
+  // 検査に通ったら、土台の模擬で開いて主な操作を押してみる（画面の NaN・空の値・エラー）
+  const oc = await openCheck(readFileSync(f, 'utf8'));
+  await closeOpenCheck();
+  if (!oc.ok) { ok = false; errs = oc.errors.map((t) => ({ kind: 'open', at: '', text: t })); }
+}
+appendFileSync('checks.jsonl', JSON.stringify({ t: Date.now(), ok, errors: errs.map((e) => e.kind + '|' + e.at + '|' + e.text), size: res.size || null }) + '\\n');
+if (ok) console.log('合格（大きさ 生 ' + res.size.raw + 'KB・gzip ' + res.size.gz + 'KB。開いて主な操作も通った）' + (res.warnings.length ? '\\n注意: ' + res.warnings.map((w) => w.text).join(' / ') : ''));
+else { console.log('不合格\\n' + errorText(errs.slice(0, 20))); process.exitCode = 1; }
 `);
   return dir;
 }

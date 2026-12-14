@@ -47,13 +47,17 @@ registerBlock('input.timer', {
         if (total && elapsed >= total) { running = false; elapsed = total; put('done'); api.emit('done', { elapsed_s: Math.round(total / 1000) }); return; }
         put();
       },
-      actions: {
-        start() { if (!elapsed || (total && elapsed >= total)) { total = parseDur(api.get('once_after')); elapsed = 0; lastTick = 0; } running = true; put(); api.signal('started', {}); },
-        run() { this.start(); },
-        stop() { if (!running) return; running = false; put(); api.signal('stopped', { elapsed_s: Math.floor(elapsed / 1000) }); },
-        toggle() { if (running) this.stop(); else this.start(); },
-        reset() { total = parseDur(api.get('once_after')); running = auto && !!every; elapsed = 0; lastTick = 0; put(); },
-      },
+      // 動作は外から単独で呼ばれる（this が無い）ので、関数どうしは名前で呼ぶ
+      actions: (() => {
+        const start = () => { if (!elapsed || (total && elapsed >= total)) { total = parseDur(api.get('once_after')); elapsed = 0; lastTick = 0; } running = true; put(); api.signal('started', {}); };
+        const stop = () => { if (!running) return; running = false; put(); api.signal('stopped', { elapsed_s: Math.floor(elapsed / 1000) }); };
+        return {
+          start, stop,
+          run: () => start(),
+          toggle: () => (running ? stop() : start()),
+          reset: () => { total = parseDur(api.get('once_after')); running = auto && !!every; elapsed = 0; lastTick = 0; put(); },
+        };
+      })(),
     };
   },
 });

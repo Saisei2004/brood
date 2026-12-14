@@ -81,6 +81,8 @@ registerBlock('proc.aggregate', {
     }
     rt.on('data', () => { dirty = true; });
     rt.on('settings', () => { dirty = true; });
+    // 開いた時に一度計算しておく（画面が先に描かれても値が空にならない）
+    try { compute(); } catch { /* 表がまだ無い時は最初の update で計算する */ }
     return {
       update() {
         const day = Math.floor((rt.now() - new Date().getTimezoneOffset() * -60000) / DAY);

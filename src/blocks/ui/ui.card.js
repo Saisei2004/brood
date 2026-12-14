@@ -15,6 +15,11 @@ registerBlock('ui.card', {
     };
     draw();
     c.onData(draw);
+    // 文のカードは式の値（集計など）が変わったら描き直す（開いた直後は部品がまだ計算していない）
+    if (item.kind !== 'numbers') {
+      let last = null;
+      c.live(() => { const k = String(c.val(item.title, { row: c.scope.row })) + '\u0000' + String(c.val(item.text ?? item.body, { row: c.scope.row })); if (k !== last) { if (last !== null) draw(); last = k; } });
+    }
     return box;
   },
 });

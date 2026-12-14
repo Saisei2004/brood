@@ -15,6 +15,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import { validate, errorText, humanReason } from './validate.mjs';
 import { ICON_MAP } from '../src/ui/icon-map.js';
+import { openCheck } from './open-check.mjs';
 import { prepareWorkdir, runClaude, FIRST_PROMPT, answersPrompt, CLAUDE_MODEL } from './claude-code.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -40,6 +41,8 @@ export const PRICES = {
 };
 export const JPY_PER_USD = 155;
 const MAX_REPAIRS = 3;
+// 生成の中で開いて試す（DODAI_OPEN_CHECK=0 で止める）
+export const OPEN_CHECK = process.env.DODAI_OPEN_CHECK !== '0';
 
 // ---- 鍵 ----
 let KEY = null;
@@ -206,6 +209,11 @@ async function makeGemini({ text, job: jobId, answers, emit = () => {}, models =
   ev({ type: 'stage', stage: 2, label: '検査' });
   for (;;) {
     res = await validate(yamlText);
+    // 検査に通ったら、開いて主な操作を押してみる（壊れた表示・エラーがあれば直させる）
+    if (res.ok && OPEN_CHECK) {
+      const oc = await openCheck(yamlText).catch((e) => ({ ok: true, errors: [], skipped: e.message }));
+      if (!oc.ok) { res = { ...res, ok: false, errors: oc.errors.map((t) => ({ kind: 'open', at: '', text: t })) }; }
+    }
     job.checks = (job.checks || []).concat([{ ok: res.ok, errors: res.errors.map((e) => `${e.kind}|${e.at}|${e.text}`), size: res.size }]);
     if (res.ok || job.repairs >= MAX_REPAIRS) break;
     job.repairs++;
@@ -281,7 +289,12 @@ async function makeClaude({ text, job: jobId, answers, emit = () => {}, model = 
   if (!existsSync(yf)) return finish(job, ev, { ok: false, stage: 1, reason: '定義が書かれませんでした', detail: job.note.slice(0, 400) }, save);
   const yamlText = readFileSync(yf, 'utf8');
   const sessChecks = readChecks(job.dir);
-  const res = await validate(yamlText);
+  let res = await validate(yamlText);
+  const sessLast = readChecks(job.dir).pop();
+  if (res.ok && OPEN_CHECK && !sessLast?.ok) {
+    const oc = await openCheck(yamlText).catch(() => ({ ok: true, errors: [] }));
+    if (!oc.ok) res = { ...res, ok: false, errors: oc.errors.map((t) => ({ kind: 'open', at: '', text: t })) };
+  }
   // セッションの中で回した検査を、そのまま記録に残す（最初の検査が合格なら一発合格）
   job.checks = sessChecks.concat([{ ok: res.ok, errors: res.errors.map((e) => `${e.kind}|${e.at}|${e.text}`), size: res.size, final: true }]);
   job.repairs = Math.max(0, sessChecks.filter((c) => !c.ok).length);
