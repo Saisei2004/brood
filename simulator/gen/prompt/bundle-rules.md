@@ -73,6 +73,21 @@ await brood.service.call('google', 'calendar_create', { title, start, end, locat
 await brood.service.call('google', 'gmail_search', { q: 'newer_than:7d 見積もり' });   // { messages: [{ id, from, subject, date, snippet }] }
 await brood.service.call('google', 'gmail_read', { id });              // { subject, from, text }
 await brood.service.call('google', 'gmail_draft', { to, subject, body });   // 下書きだけ。メールを送る道は無い（送るのは本人が Gmail で）
+await brood.service.call('google', 'sheets_append', { spreadsheet, range: 'シート1!A:D', rows: [[日付, 担当, 内容]] });   // scopes に sheets、目録の spreadsheets に ID
+await brood.service.call('google', 'sheets_read', { spreadsheet, range: 'シート1!A1:D50' });
+await brood.service.call('google', 'drive_search', { q }); await brood.service.call('google', 'drive_text', { id });   // scopes に drive.read
+
+// 鍵の要らない物（目録に { "use": "weather" } などと書くだけ）
+await brood.service.call('weather', 'forecast', { lat, lon, days: 3 });   // { now, hourly[], daily[] }（Open-Meteo）
+await brood.service.call('maps', 'search', { q: '金沢駅' });              // { places: [{ name, lat, lon }] }（国土地理院）
+await brood.service.call('maps', 'reverse', { lat, lon });                // { town }
+await brood.service.call('maps', 'tile', { z, x, y });                    // { src: data URL }。地図を出す時は「出典: 国土地理院」を画面に書く
+
+// 鍵の要る物（目録に相手を書く。書いた相手だけ）
+await brood.service.call('notion', 'query', { database }); await brood.service.call('notion', 'add', { database, properties });   // databases: [ID]
+await brood.service.call('github', 'issues', { repo }); await brood.service.call('github', 'issue_create', { repo, title, body });   // repos: ["me/app"]
+await brood.service.call('discord', 'post', { webhook: 'home', text });   // webhooks: ["home"]（URL は PC にある）
+await brood.service.call('home', 'states'); await brood.service.call('home', 'call', { entity: 'light.living', service: 'turn_on', data: { brightness_pct: 40 } });   // entities: [...]。鍵・警報は動かせない
 
 // 共有: 同じネットワークの人にこの小アプリを開いてもらう（目録に "share": { "lan": true }）。開いた人どうしは room で同じ値を見る
 await brood.room.set('items', [...]); const st = await brood.room.get(); brood.on('room', (st) => …);

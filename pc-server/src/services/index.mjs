@@ -9,6 +9,12 @@ import { createHttp } from './http.mjs';
 import { createPostgres } from './postgres.mjs';
 import { createSlack } from './slack.mjs';
 import { createGoogle } from './google.mjs';
+import { createWeather } from './weather.mjs';
+import { createMaps } from './maps.mjs';
+import { createNotion } from './notion.mjs';
+import { createGithub } from './github.mjs';
+import { createDiscord } from './discord.mjs';
+import { createHome } from './home.mjs';
 
 /** 許可（store/grants.json）。出すのも消すのも利用者（土台の画面）だけ。MCP からは読むだけ */
 export class Grants {
@@ -27,7 +33,8 @@ export class Grants {
 
 export function createServices(cfg, deps = {}) {
   const bundles = new Bundles(cfg), grants = new Grants(cfg);
-  const impl = { postgres: createPostgres(cfg), slack: createSlack(cfg, deps), http: createHttp(cfg, deps), gcp: createGcp(cfg), google: createGoogle(cfg, deps) };
+  const impl = { postgres: createPostgres(cfg), slack: createSlack(cfg, deps), http: createHttp(cfg, deps), gcp: createGcp(cfg), google: createGoogle(cfg, deps),
+    weather: createWeather(cfg, deps), maps: createMaps(cfg, deps), notion: createNotion(cfg, deps), github: createGithub(cfg, deps), discord: createDiscord(cfg, deps), home: createHome(cfg, deps) };
   const logDir = ensureDir(path.join(cfg.store, 'logs'));
   const log = (rec) => { try { appendFileSync(path.join(logDir, `services-${new Date().toISOString().slice(0, 10)}.jsonl`), JSON.stringify(rec) + '\n'); } catch {} };
 

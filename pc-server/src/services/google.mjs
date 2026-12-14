@@ -4,6 +4,8 @@
 //   calendar.write … calendar_create（予定を足す。消す・変える道は作らない）
 //   gmail.read     … gmail_search・gmail_read（件名・差出人・本文の文字だけ。添付は渡さない）
 //   gmail.draft    … gmail_draft（下書きを作るだけ。送る道は作らない。送るのは利用者が Gmail で）
+//   sheets         … sheets_read・sheets_append（目録の spreadsheets に書いた表だけ。行を足すだけで消さない）
+//   drive.read     … drive_search・drive_text（ファイルを探す・文書を文字で読む）
 // 最初に 1 回、利用者が `node pc-server/src/google-auth.mjs` で Google に同意する（google-auth.mjs の説明）。
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -14,8 +16,10 @@ export const GOOGLE_SCOPES = {
   'calendar.write': 'https://www.googleapis.com/auth/calendar.events',
   'gmail.read': 'https://www.googleapis.com/auth/gmail.readonly',
   'gmail.draft': 'https://www.googleapis.com/auth/gmail.compose',
+  'sheets': 'https://www.googleapis.com/auth/spreadsheets',
+  'drive.read': 'https://www.googleapis.com/auth/drive.readonly',
 };
-const OP_SCOPE = { calendar_list: 'calendar.read', calendar_create: 'calendar.write', gmail_search: 'gmail.read', gmail_read: 'gmail.read', gmail_draft: 'gmail.draft' };
+const OP_SCOPE = { calendar_list: 'calendar.read', calendar_create: 'calendar.write', gmail_search: 'gmail.read', gmail_read: 'gmail.read', gmail_draft: 'gmail.draft', sheets_read: 'sheets', sheets_append: 'sheets', drive_search: 'drive.read', drive_text: 'drive.read' };
 
 export const tokenFile = (cfg) => path.join(cfg.store, 'google-token.json');
 
@@ -44,6 +48,7 @@ export function createGoogle(cfg, { fetchImpl = fetch } = {}) {
     if (!r.ok) throw new UserError(`Google が断りました: ${d?.error?.message || r.status}`, r.status === 403 ? 403 : 502);
     return d;
   }
+  const sheet = (a, decl) => { const id = String(a.spreadsheet || ''); need(/^[\w-]{20,80}$/.test(id), 'spreadsheet は表の ID（URL の /d/ と /edit の間）'); need((decl?.spreadsheets || []).includes(id), 'この表は目録の spreadsheets にありません', 403); return id; };
   const allowed = (decl, op) => (decl?.scopes || []).includes(OP_SCOPE[op]);
   const guard = (op, fn) => async (app, a = {}, decl) => {
     need(allowed(decl, op), `${op} には目録の scopes に "${OP_SCOPE[op]}" が要ります`, 403);
@@ -92,6 +97,32 @@ export function createGoogle(cfg, { fetchImpl = fetch } = {}) {
         need(/^[0-9a-f]{8,32}$/i.test(String(a.id || '')), 'id は gmail_search で返った id');
         const d = await api(`https://gmail.googleapis.com/gmail/v1/users/me/messages/${a.id}?format=full`);
         return { id: d.id, from: header(d, 'from'), to: header(d, 'to'), subject: header(d, 'subject'), date: header(d, 'date'), text: text(d.payload).slice(0, 20000) };
+      }),
+      sheets_read: guard('sheets_read', async (a, decl) => {
+        const id = sheet(a, decl);
+        need(typeof a.range === 'string' && a.range.length <= 100, 'range は "シート1!A1:D50" の形');
+        const d = await api(`https://sheets.googleapis.com/v4/spreadsheets/${id}/values/${encodeURIComponent(a.range)}`);
+        return { range: d.range, values: d.values || [] };
+      }),
+      sheets_append: guard('sheets_append', async (a, decl) => {
+        const id = sheet(a, decl);
+        need(typeof a.range === 'string' && a.range.length <= 100, 'range は足す先のシート（"シート1!A:D"）');
+        need(Array.isArray(a.rows) && a.rows.length && a.rows.length <= 500 && a.rows.every((r) => Array.isArray(r) && r.length <= 50), 'rows は行の配列（500 行・50 列まで）');
+        // 先頭が = + - @ の値は式として動かないように文字として入れる（RAW）
+        const d = await api(`https://sheets.googleapis.com/v4/spreadsheets/${id}/values/${encodeURIComponent(a.range)}:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS`, { method: 'POST', body: { values: a.rows.map((r) => r.map((v) => (v === null || typeof v === 'number' || typeof v === 'boolean' ? v : String(v).slice(0, 5000)))) } });
+        return { updated: d.updates?.updatedRange, rows: d.updates?.updatedRows };
+      }),
+      drive_search: guard('drive_search', async (a) => {
+        need(typeof a.q === 'string' && a.q.trim() && a.q.length <= 100, 'q は探す言葉');
+        const q = new URLSearchParams({ q: `fullText contains '${a.q.replace(/['\\]/g, '')}' and trashed = false`, pageSize: String(Math.min(Number(a.max) || 10, 30)), fields: 'files(id,name,mimeType,modifiedTime,webViewLink)' });
+        const d = await api(`https://www.googleapis.com/drive/v3/files?${q}`);
+        return { files: (d.files || []).map((f) => ({ id: f.id, name: f.name, type: f.mimeType, modified: f.modifiedTime, url: f.webViewLink })) };
+      }),
+      drive_text: guard('drive_text', async (a) => {
+        need(/^[\w-]{10,80}$/.test(String(a.id || '')), 'id は drive_search で返った id');
+        const r = await fetchImpl(`https://www.googleapis.com/drive/v3/files/${a.id}/export?mimeType=text/plain`, { headers: { authorization: `Bearer ${await accessToken()}` }, signal: AbortSignal.timeout(15000) });
+        need(r.ok, `読めません（Google ドキュメントだけ文字で読めます）: ${r.status}`, 502);
+        return { text: (await r.text()).slice(0, 50000) };
       }),
       gmail_draft: guard('gmail_draft', async (a, decl) => {
         const to = String(a.to || '');

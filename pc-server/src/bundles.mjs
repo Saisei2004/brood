@@ -7,7 +7,7 @@ import { APP_ID, ensureDir, exists, need, readJson, sha256Buf, writeJson } from 
 
 export const LIMITS = { total: 5 * 1024 * 1024, file: 2 * 1024 * 1024, files: 400 };
 export const PERMISSIONS = ['camera', 'microphone', 'speech', 'location', 'motion', 'photos', 'notifications', 'health_read', 'health_write', 'bluetooth', 'nfc', 'local_network', 'ai', 'contacts', 'calendar'];
-export const SERVICES = ['postgres', 'slack', 'gcp', 'http', 'google'];
+export const SERVICES = ['postgres', 'slack', 'gcp', 'http', 'google', 'weather', 'maps', 'notion', 'github', 'discord', 'home'];
 const ICON = /^[a-z0-9]+(\.[a-z0-9]+)*$/;
 const ACCENTS = ['blue', 'indigo', 'purple', 'pink', 'red', 'coral', 'orange', 'yellow', 'amber', 'green', 'mint', 'teal', 'cyan', 'brown', 'gray', 'graphite'];
 const TEXT = /\.(html?|m?js|css|json|svg|txt|md|webmanifest)$/i;
@@ -32,7 +32,7 @@ export function checkManifest(m) {
   for (const [i, s] of (m.services || []).entries()) {
     if (!SERVICES.includes(s?.use)) errors.push(`services[${i}]: 知らない外の機能「${s?.use}」（使える物: ${SERVICES.join('・')}）`);
     if (s?.use === 'http' && !(Array.isArray(s.hosts) && s.hosts.length && s.hosts.every(h => /^[a-z0-9.-]+\.[a-z]{2,}$/i.test(h)))) errors.push(`services[${i}]: http は取りに行く相手を hosts に書いてください（例: ["api.open-meteo.com"]）`);
-    if (s?.use === 'google' && !(Array.isArray(s.scopes) && s.scopes.length && s.scopes.every(x => ['calendar.read', 'calendar.write', 'gmail.read', 'gmail.draft'].includes(x)))) errors.push(`services[${i}]: google は scopes に calendar.read・calendar.write・gmail.read・gmail.draft から使う物を書く（送る範囲はありません）`);
+    if (s?.use === 'google' && !(Array.isArray(s.scopes) && s.scopes.length && s.scopes.every(x => ['calendar.read', 'calendar.write', 'gmail.read', 'gmail.draft', 'sheets', 'drive.read'].includes(x)))) errors.push(`services[${i}]: google は scopes に calendar.read・calendar.write・gmail.read・gmail.draft・sheets・drive.read から使う物を書く（送る範囲はありません）`);
     if (s?.use === 'slack' && s.channels && !(Array.isArray(s.channels) && s.channels.every(c => /^(#[a-z0-9_-]+|[CDG][A-Z0-9]{6,})$/.test(c)))) errors.push(`services[${i}]: slack の channels は "#名前" か チャンネル ID（C…）`);
   }
   if (m.share !== undefined && (typeof m.share !== 'object' || (m.share.lan !== undefined && typeof m.share.lan !== 'boolean'))) errors.push('share は { "lan": true } の形にしてください');

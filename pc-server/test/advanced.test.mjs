@@ -146,6 +146,30 @@ test('外の機能 google: 目録の scopes の分だけ。下書きは作れて
   assert.ok(!Object.keys(g.ops).some((k) => /send/.test(k)), '送る道は無い');
 });
 
+test('外の機能 notion・github・discord・home: 目録に書いた相手だけ。危ない操作は断る', async () => {
+  const sent = [];
+  const fetchImpl = async (url, o = {}) => { sent.push({ url: String(url), body: o.body ? JSON.parse(o.body) : null }); return new Response(JSON.stringify({ id: 'x1', results: [], state: 'on', html_url: 'u', number: 3, title: 't' })); };
+  const cfg = { ...env.cfg, notionToken: 'n', githubToken: 'g', discordWebhooks: { home: 'https://discord.com/api/webhooks/1/abc' }, haUrl: 'http://192.168.1.5:8123', haToken: 'h' };
+  const { createNotion } = await import('../src/services/notion.mjs');
+  const { createGithub } = await import('../src/services/github.mjs');
+  const { createDiscord } = await import('../src/services/discord.mjs');
+  const { createHome } = await import('../src/services/home.mjs');
+  const dbid = 'a'.repeat(32);
+  await assert.rejects(createNotion(cfg, { fetchImpl }).ops.query('a', { database: 'b'.repeat(32) }, { databases: [dbid] }), /databases/);
+  await createNotion(cfg, { fetchImpl }).ops.query('a', { database: dbid }, { databases: [dbid] });
+  await assert.rejects(createGithub(cfg, { fetchImpl }).ops.issue_create('a', { repo: 'x/other', title: 't' }, { repos: ['me/app'] }), /repos/);
+  await createGithub(cfg, { fetchImpl }).ops.issue_create('a', { repo: 'me/app', title: 't' }, { repos: ['me/app'] });
+  await assert.rejects(createDiscord(cfg, { fetchImpl }).ops.post('a', { webhook: 'work', text: 'x' }, { webhooks: ['home'] }), /webhooks/);
+  await createDiscord(cfg, { fetchImpl }).ops.post('a', { webhook: 'home', text: '@everyone 夕飯' }, { webhooks: ['home'] });
+  assert.deepEqual(sent.at(-1).body.allowed_mentions, { parse: [] }, '@everyone は効かない');
+  const home = createHome(cfg, { fetchImpl });
+  await assert.rejects(home.ops.call('a', { entity: 'lock.front', service: 'turn_off' }, { entities: ['lock.front'] }), /動かせません/);
+  await assert.rejects(home.ops.call('a', { entity: 'light.bed', service: 'turn_on' }, { entities: ['light.living'] }), /entities/);
+  await home.ops.call('a', { entity: 'light.living', service: 'turn_on', data: { brightness_pct: 40, entity_id: 'lock.front' } }, { entities: ['light.living'] });
+  assert.equal(sent.at(-1).body.entity_id, 'light.living', 'data から別の機器を差し込めない');
+  assert.ok(!JSON.stringify(sent).includes('"h"'), '鍵は本文に入らない');
+});
+
 test('外の機能: 目録に無い物・許していない物は呼べない', async () => {
   const s = createServices(env.cfg);
   await assert.rejects(s.call({ app: A, use: 'gcp', op: 'status' }), /目録/);
