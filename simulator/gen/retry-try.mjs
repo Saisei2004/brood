@@ -12,7 +12,7 @@ const only = args.includes('--only') ? args[args.indexOf('--only') + 1].split(',
 const dir = join(mockRoot, 'out', 'gen', 'eval', run);
 const res = JSON.parse(readFileSync(join(dir, 'results.json'), 'utf8'));
 const sv = await startServer();
-const browser = await chromium.launch({ args: ['--lang=ja-JP'] });
+const browser = await chromium.launch({ args: ['--lang=ja-JP', '--mute-audio'] });
 const page = await browser.newPage({ viewport: { width: 1000, height: 1000 }, deviceScaleFactor: 2, locale: 'ja-JP', timezoneId: 'Asia/Tokyo' });
 await page.addInitScript(() => { window.__playwright = true; });
 for (const r of res.rows) {

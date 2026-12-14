@@ -2,7 +2,7 @@
 
 - 参考にした有名アプリ: Snapseed（Google）。**名前・ロゴ・見た目・独特の操作の型は真似しない**。再現するのはメイン機能だけ。
 - 土台の小アプリ ID（仮）: `photo-retouch`
-- 前提: `D:\claude-chat\app-factory\CONCEPT.md`（土台アプリ・部品の層・録画モード・修正モード・ポリシー）
+- 前提: [docs/concept.md](../concept.md)（土台アプリ・部品の層・録画モード・修正モード・ポリシー）
 - 書いた日: 2026-12-13
 - 対象端末（想定）: iPhone 15 Pro 以降を主（端末内 LLM と Image Playground が使える機種）、iPhone 12 以降を下限（AI の一部を端末外へ逃がす）。Android は 8 章。
 

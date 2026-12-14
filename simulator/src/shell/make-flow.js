@@ -78,7 +78,8 @@ export class MakeFlow {
     st.log('note', `作る: 「${this.words}」${this.replaying ? '（記録の再生）' : ''}`);
     showToast(st.phone.layers.overlay, { text: '作り始めました', iconName: 'info.circle' });
     if (this.replaying) this.#replay();
-    else this.#post({ text: this.words });
+    else this.#post({ text: this.words, base: this.base || undefined });
+    this.base = null;
   }
 
   // ---- PC の生成（本物）----
@@ -169,6 +170,19 @@ export class MakeFlow {
 
   #done(e) {
     const st = this.stage, a = this.app;
+    // コード小アプリ（route: bundle）: 定義の YAML は無く、配置済みの目録が来る
+    if (e.app?.kind === 'bundle') {
+      const info = e.app;
+      Object.assign(a, { id: info.id, kind: 'bundle', name: info.name, icon: info.icon || 'square.grid.2x2', accent: info.accent || 'gray', about: info.about || '', bundle: info.bundle || {}, status: 'ready', new: true, generated: true });
+      delete a.stage; delete a.question; delete a.asking; delete a.retry;
+      for (const x of st.apps) if (x !== a) x.new = false;
+      st.allApps.push(a);
+      this.state = 'done';
+      st.launcher.redraw(); st.phone.haptic();
+      showToast(st.phone.layers.overlay, { text: `${a.name}ができました`, iconName: 'checkmark.circle' });
+      st.log('note', `作る: できました（コード小アプリ ${a.id}・版 ${info.version ?? '—'}）`);
+      return;
+    }
     const res = parseDefinition(e.yaml || '');
     if (!res.def) { this.#failed({ reason: 'できた定義を読めませんでした', detail: '' }); return; }
     const m = res.def.meta || {};

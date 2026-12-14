@@ -33,7 +33,7 @@ const LEAD_MS = 800, TAIL_MS = 1500;
 const port = await new Promise((r) => { const sv = createServer(); sv.listen(0, '127.0.0.1', () => { const p = sv.address().port; sv.close(() => r(p)); }); });
 const server = spawn(process.execPath, [join(root, 'serve.mjs'), String(port)], { stdio: 'ignore' });
 await new Promise((r) => setTimeout(r, 500));
-const browser = await chromium.launch();
+const browser = await chromium.launch({ args: ['--mute-audio'] });
 
 const raw = JSON.parse(readFileSync(join(root, 'scenarios', `${scenario}.json`), 'utf8'));
 

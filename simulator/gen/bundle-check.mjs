@@ -18,7 +18,7 @@ export async function bundleCheck(id, { shots = null, port = 5191, dark = false,
     srv.stdout.on('data', (d) => { if (String(d).includes('http://')) { clearTimeout(t); resolve(); } });
     srv.on('exit', (c) => { clearTimeout(t); reject(new Error(`server が止まりました（${c}）`)); });
   });
-  const browser = await chromium.launch();
+  const browser = await chromium.launch({ args: ['--mute-audio'] });
   const errors = [], warnings = [], out = [];
   try {
     const page = await browser.newPage({ viewport: { width: 1000, height: 1000 }, deviceScaleFactor: 2 });

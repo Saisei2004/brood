@@ -2,7 +2,7 @@
 
 - 仮の ID: `pose_fitness`
 - 参考にしたもの: カメラで体の姿勢を見て、回数とフォームを判定する筋トレアプリ全般。名前・ロゴ・キャラクター・画面の見た目は真似しない。目標は機能だけ。
-- 前提: `D:\claude-chat\app-factory\CONCEPT.md`（土台アプリ・部品の層・録画モード・修正モード・教示・ポリシー）
+- 前提: [docs/concept.md](../concept.md)（土台アプリ・部品の層・録画モード・修正モード・教示・ポリシー）
 - 作成日: 2026-12-13
 - 対象: iPhone（土台アプリ・Swift/SwiftUI）を主にし、Android（Kotlin/Compose）との違いは 8 章にまとめる。
 

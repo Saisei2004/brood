@@ -17,7 +17,7 @@ function env() {
   if (!shared) {
     shared = (async () => {
       const sv = await startServer();
-      const browser = await chromium.launch({ args: ['--lang=ja-JP'] });
+      const browser = await chromium.launch({ args: ['--lang=ja-JP', '--mute-audio'] });
       return { sv, browser };
     })();
   }

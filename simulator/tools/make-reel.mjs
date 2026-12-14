@@ -33,7 +33,7 @@ const ENC = ['-an', '-c:v', 'libx264', '-preset', 'slow', '-crf', '23', '-pix_fm
 const ff = (args) => { const r = spawnSync('ffmpeg', ['-y', '-loglevel', 'error', ...args], { stdio: 'inherit' }); if (r.status !== 0) throw new Error('ffmpeg: ' + args.join(' ')); };
 
 // 札（1080×1920 の白地にアプリ名）
-const browser = await chromium.launch();
+const browser = await chromium.launch({ args: ['--mute-audio'] });
 const page = await browser.newPage({ viewport: { width: 1080, height: 1920 } });
 const list = [];
 for (const [i, p0] of PICKS.entries()) {

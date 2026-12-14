@@ -41,6 +41,17 @@ createServer(async (req, res) => {
   try {
     const url = new URL(req.url, 'http://x');
     let path = decodeURIComponent(url.pathname);
+    // この server は自分の PC のブラウザ専用。/api/ は、名前が 127.0.0.1・localhost の時だけ受け（DNS リバインディング対策）、
+    // 書き込み（POST）は、同じ server から開いた画面（Origin が同じ）からの JSON だけ受ける（外のサイトからの送り込み対策）
+    if (path.startsWith('/api/')) {
+      const host = String(req.headers.host || '');
+      if (!/^(127\.0\.0\.1|localhost|\[::1\])(:\d+)?$/.test(host)) { res.writeHead(403, { 'content-type': 'text/plain; charset=utf-8' }).end('この server は 127.0.0.1 で開いた画面からだけ使えます'); return; }
+      if (req.method !== 'GET') {
+        const origin = req.headers.origin;
+        if (origin && origin !== `http://${host}`) { res.writeHead(403, { 'content-type': 'text/plain; charset=utf-8' }).end('別のサイトからは送れません'); return; }
+        if (!/^application\/json\b/.test(String(req.headers['content-type'] || '')) && path !== '/api/recordings') { res.writeHead(415, { 'content-type': 'text/plain; charset=utf-8' }).end('content-type: application/json で送ってください'); return; }
+      }
+    }
     // 録画モードの「保存して PC に送る」: brood-rec/1 の JSON を out/rec/<app>/<name>.json に書く（PC 側はここを拾う）
     if (req.method === 'POST' && path === '/api/recordings') {
       const chunks = []; let size = 0;
@@ -85,7 +96,7 @@ createServer(async (req, res) => {
       const send = (e) => { const { yaml, ...rest } = e; res.write(JSON.stringify(e.type === 'done' ? { ...rest, yaml } : rest) + '\n'); };
       try {
         const { make } = await import('./gen/make.mjs');
-        await make({ text: body.text, job: body.job, answers: body.answers, emit: send });
+        await make({ text: body.text, job: body.job, answers: body.answers, base: /^[a-z][a-z0-9_]{1,31}$/.test(String(body.base || '')) ? body.base : null, emit: send });
       } catch (e) { send({ type: 'failed', stage: 0, reason: '作り始められませんでした', detail: String(e.message || e) }); }
       res.end();
       return;

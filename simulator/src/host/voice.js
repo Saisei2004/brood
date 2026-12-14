@@ -74,9 +74,10 @@ export async function speak(text, { voice, wait = true, onEngine } = {}) {
         if (last) last.onended = () => finish('cloud'); else finish('cloud');
       })();
     } else {
-      // ネットも PC も無い時だけ、端末の読み上げ
+      // ネットも PC も無い時だけ、端末の読み上げ。自動の試験（navigator.webdriver）では鳴らさない（OS の読み上げはブラウザの消音が効かない）
       engine = 'device';
-      try {
+      if (navigator.webdriver) { setTimeout(() => finish('device'), 300 + text.length * 60); }
+      else try {
         const u = new SpeechSynthesisUtterance(text); u.lang = 'ja-JP';
         const ja = speechSynthesis.getVoices().filter((v) => v.lang.startsWith('ja'));
         u.voice = ja.find((v) => /premium|enhanced|natural|online/i.test(v.name)) || ja[0] || null;

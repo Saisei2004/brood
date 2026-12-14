@@ -60,7 +60,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   await closeOpenCheck();
   // 2. 開いて主な操作（Playwright）
   const sv = await startServer();
-  const browser = await chromium.launch({ args: ['--lang=ja-JP'] });
+  const browser = await chromium.launch({ args: ['--lang=ja-JP', '--mute-audio'] });
   const page = await browser.newPage({ viewport: { width: 1000, height: 1000 }, deviceScaleFactor: 2, locale: 'ja-JP', timezoneId: 'Asia/Tokyo' });
   await page.addInitScript(() => { window.__playwright = true; });
   for (const g of gens) {

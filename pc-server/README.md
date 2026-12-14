@@ -7,7 +7,7 @@
 | 受信口（HTTP） | `start.cmd`（ダブルクリック）/ `npm start` | スマホ（今はモック）から録画・行の控えを受け取る。依頼（inbox）と配置した定義を配る |
 | MCP サーバー（stdio） | Claude Code が `node src/mcp.mjs` を起動 | PC の Claude が使う道具（定義の作成・検査・版・差分・配置、録画を見る、試験、学習の依頼、スマホへの依頼） |
 
-2 つは同じ保存先 `D:\claude-chat\app-factory\store\` を読み書きするだけで、互いに通信しない（受信口を止めていても MCP は使える）。
+2 つは同じ保存先 `store/`（リポジトリの直下） を読み書きするだけで、互いに通信しない（受信口を止めていても MCP は使える）。
 
 ## 構成
 
@@ -64,17 +64,17 @@ Windows のログオン時に自動で起動したいときは、`shell:startup`
 **A. コマンドで（ユーザー全体）**
 
 ```
-claude mcp add brood-pc -- node D:\claude-chat\app-factory\pc\src\mcp.mjs
+claude mcp add brood-pc -- node <リポジトリ>/pc-server/src/mcp.mjs
 ```
 
-**B. プロジェクトの `.mcp.json`（`D:\claude-chat\app-factory\.mcp.json`）**
+**B. プロジェクトの `.mcp.json`**
 
 ```json
 {
   "mcpServers": {
     "brood-pc": {
       "command": "node",
-      "args": ["D:\\claude-chat\\app-factory\\pc\\src\\mcp.mjs"]
+      "args": ["pc-server/src/mcp.mjs"]
     }
   }
 }
@@ -188,11 +188,11 @@ Authorization: Bearer <secret.local の中身>
 ## 試験
 
 ```
-cd D:\claude-chat\app-factory\pc
+cd pc-server
 npm test
 ```
 
-`test/http.test.mjs`（受信口: 鍵・CORS・分割と再開・sha256 不一致・1 回送信・MCAP・同期・受け箱・配布と ETag）、`test/tools.test.mjs`（各道具。本物の `spec/` と `check.py` を使い、保存先は一時フォルダ）、`test/mcp.test.mjs`（本物の MCP の通信で道具 15 個の一覧と呼び出し）。
+`test/http.test.mjs`（受信口: 鍵・CORS・分割と再開・sha256 不一致・1 回送信・MCAP・同期・受け箱・配布と ETag）、`test/tools.test.mjs`（各道具。本物の `spec/` と `check.py` を使い、保存先は一時フォルダ）、`test/mcp.test.mjs`（本物の MCP の通信で道具 31 個の一覧と呼び出し）。
 
 curl での確かめ方（Git Bash）:
 

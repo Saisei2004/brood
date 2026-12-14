@@ -90,8 +90,8 @@ export function drawAssist(stage, r, { body, foot, close }) {
   const bubble = h('div', { class: 'as-bubble' }, h('p', {}, r.reply));
   const go = (fn) => () => { close(); setTimeout(fn, 280); };
   const openIt = (a) => go(() => stage.openApp(a));
-  const remix = (a) => go(() => { stage.makeFlow.open(`「${a.name}」を元に、${r.text}`); });
-  const make = () => go(() => { stage.makeFlow.open(r.text); });
+  const remix = (a) => go(() => { stage.makeFlow.noSuggest = true; stage.makeFlow.open(`「${a.name}」を元に、${r.text}`); stage.makeFlow.base = a.id; });
+  const make = () => go(() => { stage.makeFlow.noSuggest = true; stage.makeFlow.open(r.text); });
   if (r.kind === 'moment') {
     const a = stage.allApps.find((x) => x.id === r.moment);
     body.replaceChildren(bubble);

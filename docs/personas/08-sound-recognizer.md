@@ -2,7 +2,7 @@
 
 - 参考: Shazam（機能だけを参考にする。名前・ロゴ・青い丸ボタン・配色・アニメーションは真似しない）
 - 小アプリの仮名: **おとしるべ**（アプリ ID: `oto-shirube`）
-- 前提: `D:\claude-chat\app-factory\CONCEPT.md`（土台アプリ・アプリ定義・部品の層・録画モード・修正モード・教示・ポリシー）
+- 前提: [docs/concept.md](../concept.md)（土台アプリ・アプリ定義・部品の層・録画モード・修正モード・教示・ポリシー）
 - 対象端末: iPhone（iOS 17 以上を前提。`SHManagedSession`・`SHLibrary` が iOS 17 から）。Android は 8 章で差分を書く。
 - 作成日: 2026-12-13
 

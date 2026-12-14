@@ -2,7 +2,7 @@
 
 - 参考: Day One（名前・ロゴ・見た目・言い回しは真似しない。メイン機能だけを再現する）
 - 小アプリの仮名: **ひび帳**（id: `journal`）
-- 前提: `D:\claude-chat\app-factory\CONCEPT.md`（土台アプリ＋アプリ定義 1 枚＋逃げ道 2 つ＋PC 常駐＋AI 2 段）
+- 前提: [docs/concept.md](../concept.md)（土台アプリ＋アプリ定義 1 枚＋逃げ道 2 つ＋PC 常駐＋AI 2 段）
 - 作成日: 2026-12-13
 - 表記: 「土台」= 土台アプリ（ネイティブ）。「定義」= アプリ定義（YAML）。「PC」= PC 常駐（受信＋MCP サーバー）。「FM」= Apple の端末内 LLM（Foundation Models）。
 

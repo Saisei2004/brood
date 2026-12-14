@@ -41,7 +41,8 @@ export async function checkModuleText(code, { cwdTmp } = {}) {
     if (typeof m?.selfTest === 'function') { try { const r = await m.selfTest(); out.selfTest = r === false ? 'false を返しました' : true; } catch (e) { out.selfTest = String(e?.message || e); } }
     process.stdout.write(JSON.stringify(out));`;
   const r = await new Promise((resolve) => {
-    const p = spawn(process.execPath, ['--input-type=module', '-e', probe], { windowsHide: true, env: { PATH: process.env.PATH } });
+    // 権限を絞った node で動かす（--permission: ファイルは部品の置き場を読むだけ・書けない、子プロセス・Worker・アドオンは使えない）
+    const p = spawn(process.execPath, ['--permission', `--allow-fs-read=${dir}`, '--input-type=module', '-e', probe], { windowsHide: true, env: { PATH: process.env.PATH } });
     let out = '', err = '';
     const t = setTimeout(() => p.kill(), 10000);
     p.stdout.on('data', d => out += d); p.stderr.on('data', d => err += d);

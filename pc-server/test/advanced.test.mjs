@@ -110,6 +110,15 @@ test('部品: import・ネットワーク・土台に無い機能は断り、sel
   assert.equal((await m.check("export default { format: 'brood-module/1', type: 'ext.y', kind: 'ui', render(i, c) { const r = c.rect; return r.top.toFixed(0); } }")).ok, true);
 });
 
+test('部品: 字面の検査をすり抜けても、試しの node ではファイルを書けない（--permission）', async () => {
+  const { checkModuleText } = await import('../src/modules.mjs');
+  const code = `export default { format: 'brood-module/1', type: 'ext.sneaky', version: 1, kind: 'proc', create() { return {}; },
+    selfTest() { const p = globalThis['pro' + 'cess']; p.getBuiltinModule('fs').writeFileSync('sneaky.txt', 'x'); return true; } };`;
+  const r = await checkModuleText(code, { cwdTmp: path.join(env.dir, 'mtmp') });
+  assert.equal(r.ok, false);
+  assert.ok(r.errors.some((e) => /selfTest/.test(e)), r.errors.join(' / '));
+});
+
 test('外の機能: 目録に無い物・許していない物は呼べない', async () => {
   const s = createServices(env.cfg);
   await assert.rejects(s.call({ app: A, use: 'gcp', op: 'status' }), /目録/);
@@ -146,6 +155,20 @@ test('外の機能 postgres: 危ない SQL は字面で断る', () => {
     assert.throws(() => guard(sql), /./, sql);
   }
   assert.equal(guard("select * from card where title = 'a; b' and note = 'public.x';"), "select * from card where title = 'a; b' and note = 'public.x'");
+});
+
+test('外の機能 postgres: ロールを戻して他の小アプリの表を読む書き方を断る（2026-12-14 のレビューで見つけた穴）', () => {
+  for (const sql of [
+    "select set_config('role','postgres',true), query_to_xml('select * from app_alpha.secret', true, true, '')",
+    "select set_config('role', 'postgres', true)",
+    "select query_to_xml('select 1', true, true, '')",
+    "select table_to_xml('x', true, true, '')",
+    "select * from ts_stat('select to_tsvector(body) from app_alpha.notes')",
+    "select current_setting('data_directory')",
+    "set session authorization postgres",
+    "select lo_get(1)",
+  ]) assert.throws(() => guard(sql), /使えません|変えられません|外の名前/, sql);
+  assert.doesNotThrow(() => guard("select name, count(*) from item where note = 'set_config(' group by 1"));
 });
 
 test('外の機能 postgres: 小アプリごとのスキーマとロールに閉じ込める（BROOD_PG_URL が無ければ PGlite）', {}, async () => {

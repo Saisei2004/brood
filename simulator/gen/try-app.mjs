@@ -157,7 +157,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const out = join(root, opt('out', 'out/gen/shots'));
   mkdirSync(out, { recursive: true });
   const sv = await startServer();
-  const browser = await chromium.launch({ args: ['--lang=ja-JP'] });
+  const browser = await chromium.launch({ args: ['--lang=ja-JP', '--mute-audio'] });
   const page = await browser.newPage({ viewport: { width: 1000, height: 1000 }, deviceScaleFactor: 2, locale: 'ja-JP', timezoneId: 'Asia/Tokyo' });
   await page.addInitScript(() => { window.__playwright = true; });
   const r = await tryApp(page, { port: sv.port, def, name: opt('name', basename(def, '.yaml')), out, theme: opt('theme', 'light') });

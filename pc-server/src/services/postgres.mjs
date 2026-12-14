@@ -1,8 +1,13 @@
 // 外の機能 postgres（本物の Postgres か、PC の中の PGlite）。小アプリごとに別のスキーマ（app_<id>）とロール（brood_app_<id>）に閉じ込める。
-// 1 回の呼び出しは 1 つのトランザクションで、先に SET LOCAL ROLE と search_path を決めてから利用者の SQL を流す。
-// ロールには自分のスキーマの権利しかないので、ほかの小アプリの表は読めない。
+// 1 回の呼び出しは 1 つのトランザクションで、先に search_path を決めてから利用者の SQL を流す。
+// 守りは 2 重: (1) 字面の守り（guard）で、スキーマの外の名前・ロールや設定を変える書き方・文字列の SQL を動かす関数を断る。
+//   (2) ロール。本物の Postgres（BROOD_PG_URL）では、小アプリごとにログインできるロールを作り、その名前で別々につなぐ。
+//       つないだ人が小アプリのロールそのものなので、SET ROLE や set_config で他のロールに移れない。
+//       PGlite（PC の中の組み込み）は 1 人でしかつなげないので、SET LOCAL ROLE で絞り、(1) が主な守りになる。
 import path from 'node:path';
 import pg from 'pg';
+import { randomBytes } from 'node:crypto';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { UserError, need } from '../util.mjs';
 
 // 接続先は 2 通り。BROOD_PG_URL（postgres://… 本物の Postgres・Cloud SQL）か、無ければ PC の中の PGlite（WASM の Postgres。store/pglite に残る）
@@ -22,8 +27,23 @@ async function engine(cfg) {
     };
   } else {
     const pool = new pg.Pool({ connectionString: key, max: 4, idleTimeoutMillis: 30000, connectionTimeoutMillis: 5000 });
+    const appPools = new Map();
+    const txOn = (p) => async (fn) => {
+        const c = await p.connect().catch(err => { throw new UserError(`Postgres につながりません: ${err.message}`, 503); });
+        try {
+          await c.query('BEGIN');
+          const out = await fn(async (text, values) => { const r = await c.query({ text, values }); return { rows: r.rows, fields: r.fields, rowCount: r.rowCount, command: r.command }; });
+          await c.query('COMMIT');
+          return out;
+        } catch (err) { await c.query('ROLLBACK').catch(() => {}); throw err; } finally { c.release(); }
+    };
     e = {
       kind: 'pg',
+      // 小アプリのロールの名前でつなぐ（ログインできるロール。合言葉は store/pg-roles.json）
+      forApp: (role, password) => {
+        if (!appPools.has(role)) { const u = new URL(key); u.username = role; u.password = password; appPools.set(role, new pg.Pool({ connectionString: u.href, max: 2, idleTimeoutMillis: 30000, connectionTimeoutMillis: 5000 })); }
+        return txOn(appPools.get(role));
+      },
       raw: async (text) => { const c = await pool.connect(); try { await c.query(text); } finally { c.release(); } },
       tx: async (fn) => {
         const c = await pool.connect().catch(err => { throw new UserError(`Postgres につながりません: ${err.message}`, 503); });
@@ -34,7 +54,7 @@ async function engine(cfg) {
           return out;
         } catch (err) { await c.query('ROLLBACK').catch(() => {}); throw err; } finally { c.release(); }
       },
-      close: () => pool.end(),
+      close: () => Promise.all([pool.end(), ...[...appPools.values()].map((p) => p.end())]),
     };
   }
   engines.set(key, e);
@@ -56,7 +76,10 @@ const DENY = [
   [/\b(grant|revoke|copy|vacuum|checkpoint|listen|notify|load|security\s+label|cluster|reindex\s+(system|database))\b/i, 'この命令は使えません'],
   [/\bdo\s*\$|\bdo\s*''|\blanguage\s+\w+/i, 'DO とストアド言語は使えません'],
   [/\bcreate\s+(or\s+replace\s+)?(function|procedure|trigger|rule|aggregate|operator|cast)\b/i, '関数・トリガーは作れません'],
-  [/\bdblink|\blo_(import|export)\b/i, 'この関数は使えません'],
+  [/\bdblink|\blo_[a-z_]+\s*\(/i, 'この関数は使えません'],
+  // 文字列の SQL を中で動かす関数・設定を書き換える関数（ロールを戻して外の表を読めてしまう。2026-12-14 のレビューで見つけた穴）
+  [/\b(set_config|[a-z_]*_to_xml(_and_xmlschema)?|[a-z_]*_to_xmlschema|ts_stat|ts_rewrite|current_setting|xpath_table|query_to_\w+)\s*\(/i, 'この関数は使えません'],
+  [/\b(session[_\s]+authorization|session_user\s*=)/i, 'この書き方は使えません'],
 ];
 export function guard(sql) {
   need(typeof sql === 'string' && sql.trim(), 'sql が空です');
@@ -68,12 +91,23 @@ export function guard(sql) {
 
 export function createPostgres(cfg) {
   const ready = new Set();
+  // 小アプリのロールの合言葉（本物の Postgres だけ）。PC の中の store に残し、外には出さない
+  const pwFile = path.join(cfg.store, 'pg-roles.json');
+  let pws = null;
+  function rolePassword(role) {
+    pws ||= existsSync(pwFile) ? JSON.parse(readFileSync(pwFile, 'utf8')) : {};
+    if (!pws[role]) { pws[role] = randomBytes(24).toString('base64url'); mkdirSync(path.dirname(pwFile), { recursive: true }); writeFileSync(pwFile, JSON.stringify(pws), { mode: 0o600 }); }
+    return pws[role];
+  }
   const names = (app) => ({ schema: `app_${app.replace(/-/g, '_')}`, role: `brood_app_${app.replace(/-/g, '_')}` });
   async function ensure(e, app) {
     if (ready.has(app)) return;
     const { schema, role } = names(app);
-    // 初回だけ: ロール（ログインできない）とスキーマを作り、スキーマの持ち主をロールにする
-    await e.raw(`DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '${role}') THEN CREATE ROLE ${role} NOLOGIN; END IF; END $$;
+    // 初回だけ: ロールとスキーマを作り、スキーマの持ち主をロールにする。本物の Postgres ではログインできるロールにして合言葉を決める
+    const login = e.kind === 'pg';
+    const pw = login ? rolePassword(role) : null;
+    await e.raw(`DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '${role}') THEN CREATE ROLE ${role} ${login ? 'LOGIN' : 'NOLOGIN'} NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT; END IF; END $$;
+      ${login ? `ALTER ROLE ${role} LOGIN PASSWORD '${pw}';` : ''}
       CREATE SCHEMA IF NOT EXISTS ${schema} AUTHORIZATION ${role};
       REVOKE ALL ON SCHEMA public FROM ${role};`);
     ready.add(app);
@@ -85,8 +119,9 @@ export function createPostgres(cfg) {
     const e = await engine(cfg);
     try {
       await ensure(e, app);
-      const r = await e.tx(async (q) => {
-        await q(`SET LOCAL ROLE ${role}`);
+      const tx = e.kind === 'pg' ? e.forApp(role, rolePassword(role)) : e.tx;
+      const r = await tx(async (q) => {
+        if (e.kind !== 'pg') await q(`SET LOCAL ROLE ${role}`);
         await q(`SET LOCAL search_path TO ${schema}`);
         await q('SET LOCAL statement_timeout = 10000');
         return q(text, params || []);

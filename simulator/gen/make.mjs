@@ -8,7 +8,7 @@
 // 鍵は Windows のユーザー環境変数 GEMINI_API_KEY（このファイルの外には出さない。ブラウザへは渡さない）。
 // 記録: 生成ごとに out/gen/<時刻>-<id>.json（頼み・質問・答え・模型・トークン・秒・直した回数・指摘・YAML・出来事の時刻）。
 //   同じ形を fixtures/gen/<名前>.json に置くと、端末の ?gen=replay で同じ結果を再生できる（撮影・動画用）。
-import { readFileSync, writeFileSync, mkdirSync, existsSync, statSync, readdirSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, existsSync, statSync, readdirSync, cpSync } from 'node:fs';
 import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync, spawnSync } from 'node:child_process';
@@ -18,6 +18,8 @@ import { ICON_MAP } from '../src/ui/icon-map.js';
 import { openCheck } from './open-check.mjs';
 import { attachAssets } from './image.mjs';
 import { prepareWorkdir, runClaude, FIRST_PROMPT, answersPrompt, CLAUDE_MODEL } from './claude-code.mjs';
+import { Bundles } from '../../pc-server/src/bundles.mjs';
+import { loadConfig } from '../../pc-server/src/config.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const mockRoot = resolve(here, '..');
@@ -248,7 +250,7 @@ function readChecks(dir) {
   return existsSync(f) ? readFileSync(f, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)) : [];
 }
 
-async function makeClaude({ text, job: jobId, answers, emit = () => {}, model = CLAUDE_MODEL, save = true, logName = null, deploy = true }) {
+async function makeClaude({ text, job: jobId, answers, base = null, emit = () => {}, model = CLAUDE_MODEL, save = true, logName = null, deploy = true }) {
   let job = jobId ? JOBS.get(jobId) : null;
   const ev = (e) => { job.events.push({ t: Date.now() - job.t0, ...e }); emit({ ...e, job: job.id }); };
   let r;
@@ -259,7 +261,8 @@ async function makeClaude({ text, job: jobId, answers, emit = () => {}, model = 
     const guide = systemPrompt();
     job.promptHash = createHash('sha1').update(guide).digest('hex').slice(0, 10);
     job.promptBytes = Buffer.byteLength(guide);
-    job.dir = prepareWorkdir(job.id, { guide, request: `# 頼みごと\n\n${job.text}\n` });
+    job.dir = prepareWorkdir(job.id, { guide, request: `# 頼みごと\n\n${job.text}\n${base ? `\n元にする小アプリ: ${base}（base/ にあります）\n` : ''}` });
+    if (base) copyBase(base, join(job.dir, 'base'));
     ev({ type: 'stage', stage: 0, label: '理解' });
     try {
       r = await runClaude({ cwd: job.dir, prompt: FIRST_PROMPT, model });
@@ -288,6 +291,8 @@ async function makeClaude({ text, job: jobId, answers, emit = () => {}, model = 
   }
   job.note = r?.text || '';
   ev({ type: 'stage', stage: 2, label: '検査' });
+  // コード小アプリの道: bundle/ を検査して、本物の置き場に取り込んで配置する
+  if (existsSync(join(job.dir, 'bundle', 'brood.json')) && !existsSync(join(job.dir, 'app.yaml'))) return finishBundle(job, ev, save, deploy);
   const yf = join(job.dir, 'app.yaml');
   if (!existsSync(yf)) return finish(job, ev, { ok: false, stage: 1, reason: '定義が書かれませんでした', detail: job.note.slice(0, 400) }, save);
   let yamlText = readFileSync(yf, 'utf8');
@@ -309,6 +314,40 @@ async function makeClaude({ text, job: jobId, answers, emit = () => {}, model = 
   let app = { id: def.meta.id, name: def.meta.name, icon: def.meta.icon, accent: def.meta.accent, about: def.meta.description };
   if (deploy) app = deployApp(def, yamlText);
   return finish(job, ev, { ok: true, app, yaml: yamlText }, save);
+}
+
+/** 元にする小アプリを作業場所の base/ に写す（配置中のコード小アプリか、定義の YAML） */
+function copyBase(id, dest) {
+  mkdirSync(dest, { recursive: true });
+  const bundles = new Bundles(loadConfig());
+  const d = bundles.deployed(id);
+  if (d) { cpSync(bundles.deployedDir(id), dest, { recursive: true }); return; }
+  for (const f of [join(mockRoot, 'apps', 'generated', `${id}.yaml`), join(mockRoot, 'apps', `${id}.yaml`), join(factoryRoot, 'apps', `${id}.yaml`)]) {
+    if (existsSync(f)) { cpSync(f, join(dest, 'app.yaml')); return; }
+  }
+}
+
+async function finishBundle(job, ev, save, deploy) {
+  const bundles = new Bundles(loadConfig());
+  const dir = join(job.dir, 'bundle');
+  const c = bundles.check(dir);
+  const sess = readChecks(job.dir).filter((x) => x.kind === 'bundle');
+  job.checks = sess.concat([{ ok: c.ok, errors: c.errors, final: true }]);
+  job.repairs = sess.filter((x) => !x.ok).length;
+  job.route = 'bundle';
+  if (!c.ok) return finish(job, ev, { ok: false, stage: 2, reason: 'コード小アプリが検査に通りませんでした', detail: c.errors.slice(0, 8).join(' / ') }, save);
+  if (!sess.at(-1)?.ok) return finish(job, ev, { ok: false, stage: 2, reason: '開いて試す検査に通っていません', detail: (sess.at(-1)?.errors || ['検査が回されていません']).slice(0, 6).join(' / ') }, save);
+  ev({ type: 'stage', stage: 3, label: '配置' });
+  const m = c.manifest;
+  let app = { id: m.id, name: m.name, icon: m.icon, accent: m.accent, about: m.description, kind: 'bundle' };
+  if (deploy) {
+    const cur = bundles.list().find((x) => x.id === m.id);
+    const put = bundles.put(dir, cur ? { base_version: cur.latest, note: job.text.slice(0, 80) } : { note: job.text.slice(0, 80) });
+    if (!put.saved) return finish(job, ev, { ok: false, stage: 3, reason: '取り込めませんでした', detail: (put.errors || []).join(' / ') }, save);
+    const dep = bundles.deploy(m.id, put.version);
+    app = { ...app, version: dep.version, bundle: { ...m, version: dep.version } };
+  }
+  return finish(job, ev, { ok: true, app }, save);
 }
 
 /** 定義の絵（assets）を作り、src を入れた定義を返す。費用は job.calls に足す。作れなかった絵は記号で代わりに出る */

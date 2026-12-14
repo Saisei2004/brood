@@ -166,12 +166,21 @@ reply は利用者への短い返事（話し言葉、40 字以内、です・�
       let u; try { u = new URL(String(b.url)); } catch { return json(res, 400, { error: 'url が読めません' }), true; }
       // 同じ LAN の機器だけ（私的な IPv4 か .local）。インターネットには出ない
       if (!/^https?:$/.test(u.protocol) || !(isPrivateV4(u.hostname) || /\.local$/i.test(u.hostname))) return json(res, 403, { error: '同じネットワークの機器（192.168.x.x・10.x.x.x・172.16〜31.x.x・名前.local）だけに取りに行けます' }), true;
+      // 名前.local は引いた先のアドレスも確かめる（127.0.0.1 などに向けた名前で、この PC の中へ入らせない）。引いたアドレスにつなぐ
+      if (!isPrivateV4(u.hostname)) {
+        const { lookup } = await import('node:dns/promises');
+        const a = await lookup(u.hostname, { family: 4 }).catch(() => null);
+        if (!a || !isPrivateV4(a.address) || lanAddresses().includes(a.address)) return json(res, 403, { error: `${u.hostname} は同じネットワークの機器ではありません` }), true;
+        u.hostname = a.address;
+      } else if (lanAddresses().includes(u.hostname)) return json(res, 403, { error: 'この PC 自身には取りに行けません' }), true;
       const method = String(b.method || 'GET').toUpperCase();
       if (!['GET', 'POST', 'PUT'].includes(method)) return json(res, 400, { error: 'method は GET・POST・PUT' }), true;
       const r = await fetch(u, { method, headers: b.json !== undefined ? { 'content-type': 'application/json' } : undefined, body: b.json !== undefined ? JSON.stringify(b.json) : undefined, redirect: 'manual', signal: AbortSignal.timeout(8000) }).catch((e) => ({ error: e.message }));
       if (r.error) return json(res, 502, { error: `${u.host} につながりません: ${r.error}` }), true;
-      const buf = Buffer.from(await r.arrayBuffer());
-      if (buf.length > 1024 * 1024) return json(res, 502, { error: '返事が大きすぎます（1 MB まで）' }), true;
+      // 1 MB を超えたら読むのをやめる（全部読んでから判定しない）
+      const parts = []; let size = 0;
+      for await (const c of r.body || []) { size += c.length; if (size > 1024 * 1024) { r.body.cancel?.().catch?.(() => {}); return json(res, 502, { error: '返事が大きすぎます（1 MB まで）' }), true; } parts.push(c); }
+      const buf = Buffer.concat(parts.map((c) => Buffer.from(c)));
       const type = r.headers.get('content-type') || '';
       let parsed; if (/json/.test(type)) { try { parsed = JSON.parse(buf.toString('utf8')); } catch {} }
       return json(res, 200, { status: r.status, type, ...(parsed !== undefined ? { json: parsed } : { text: buf.toString('utf8') }) }), true;

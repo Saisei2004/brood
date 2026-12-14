@@ -7,7 +7,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const port = 5490 + Math.floor(Math.random() * 100);
 const server = spawn(process.execPath, [join(root, 'serve.mjs'), String(port)], { stdio: 'ignore' });
 await new Promise((r) => setTimeout(r, 400));
-const browser = await chromium.launch();
+const browser = await chromium.launch({ args: ['--mute-audio'] });
 const errors = [];
 for (const theme of ['light', 'dark']) {
   const page = await browser.newPage({ viewport: { width: 2620, height: 1000 }, deviceScaleFactor: 1 });

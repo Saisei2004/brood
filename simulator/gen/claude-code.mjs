@@ -4,8 +4,9 @@
 //   セッションは app.yaml を書いて `node check.mjs app.yaml` で検査し、合格するまで自分で直す。
 // 実行ファイル: BROOD_CLAUDE_EXE、無ければ Claude デスクトップに入っている claude.exe の一番新しい物、無ければ PATH の claude。
 // 模型: BROOD_CLAUDE_MODEL（既定 sonnet）。料金はセッションが返す total_cost_usd をそのまま使う（定額の契約なら実際の請求ではない）。
+import { ICON_MAP } from '../src/ui/icon-map.js';
 import { spawn } from 'node:child_process';
-import { existsSync, readdirSync, statSync, writeFileSync, mkdirSync } from 'node:fs';
+import { existsSync, readdirSync, statSync, writeFileSync, mkdirSync, readFileSync } from 'node:fs';
 import { join, resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -63,7 +64,47 @@ appendFileSync('checks.jsonl', JSON.stringify({ t: Date.now(), ok, errors: errs.
 if (ok) console.log('合格（大きさ 生 ' + res.size.raw + 'KB・gzip ' + res.size.gz + 'KB。開いて主な操作も通った）' + (pics.length ? '\\n絵: ' + pics.join('・') + '（Read で見て、頼みに合わなければ prompt を直す）' : '') + (res.warnings.length ? '\\n注意: ' + res.warnings.map((w) => w.text).join(' / ') : ''));
 else { console.log('不合格\\n' + errorText(errs.slice(0, 20))); process.exitCode = 1; }
 `);
+  // コード小アプリの道: 決まり（bundle-rules.md）・見本 1 本・検査（check-bundle.mjs）
+  writeFileSync(join(dir, 'BUNDLE-GUIDE.md'), bundleGuide());
+  const pcUrl = 'file:///' + join(here, '..', '..', 'pc-server', 'src', 'bundles.mjs').replace(/\\/g, '/');
+  const bcUrl = 'file:///' + join(here, 'bundle-check.mjs').replace(/\\/g, '/');
+  writeFileSync(join(dir, 'check-bundle.mjs'), `// 検査: node check-bundle.mjs bundle（目録・大きさ・外の URL → 土台の中で開いて試す。結果は checks.jsonl にも残す）
+import { appendFileSync, mkdirSync } from 'node:fs';
+import { resolve } from 'node:path';
+process.env.BROOD_STORE = resolve('.check-store');   // 試しの置き場（本物の置き場には入れない）
+const { Bundles } = await import('${pcUrl}');
+const { loadConfig } = await import('${pcUrl.replace('bundles.mjs', 'config.mjs')}');
+const dir = resolve(process.argv[2] || 'bundle');
+const b = new Bundles(loadConfig());
+const c = b.check(dir);
+let ok = c.ok, errors = c.errors, shots = [], calls = [];
+if (ok) {
+  const id = c.manifest.id;
+  const cur = b.list().find((x) => x.id === id);
+  const put = b.put(dir, cur ? { base_version: cur.latest } : {});
+  if (!put.saved) { ok = false; errors = put.errors; }
+  else {
+    b.deploy(id, put.version);
+    const { bundleCheck } = await import('${bcUrl}');
+    mkdirSync('shots', { recursive: true });
+    const r = await bundleCheck(id, { shots: resolve('shots'), port: 5300 + Math.floor(Math.random() * 400) });
+    ok = r.ok; errors = r.errors; shots = r.shots; calls = r.calls;
+    if (r.warnings.length) console.log('注意: ' + r.warnings.slice(0, 5).join(' / '));
+  }
+}
+appendFileSync('checks.jsonl', JSON.stringify({ t: Date.now(), kind: 'bundle', ok, errors }) + '\\n');
+if (ok) console.log('合格（開いて 5 秒動かし、ボタンを押しても例外なし）\\n呼んだ橋: ' + calls.join(', ') + '\\n撮った絵: ' + shots.join(' ') + '（Read で見て確かめる）' + (c.warnings.length ? '\\n注意: ' + c.warnings.join(' / ') : ''));
+else { console.log('不合格\\n- ' + errors.slice(0, 15).join('\\n- ')); process.exitCode = 1; }
+`);
   return dir;
+}
+
+/** コード小アプリの決まり＋見本（ピッと）＋使える記号 */
+function bundleGuide() {
+  const rules = readFileSync(join(here, 'prompt', 'bundle-rules.md'), 'utf8');
+  const sample = join(mockRoot, 'bundles', 'pitto');
+  const files = ['brood.json', 'index.html', 'pitto.css', 'pitto.js'].map((f) => `### bundle/${f}\n\n\`\`\`${f.split('.').pop()}\n${readFileSync(join(sample, f), 'utf8')}\n\`\`\``).join('\n\n');
+  return `${rules}\n\n## 使える記号（icon）\n\n${Object.keys(ICON_MAP).join(', ')}\n\n## 見本（ピッと: NFC で残高と履歴を読む）\n\n${files}\n`;
 }
 
 export const FIRST_PROMPT = `あなたは「土台アプリ」の小アプリを作る係です。この作業場所だけを使います。
@@ -72,20 +113,23 @@ export const FIRST_PROMPT = `あなたは「土台アプリ」の小アプリを
 3. 作る物（画面・記録する項目・通知の有無）が答えによって大きく変わる時だけ、questions.json に
    {"name": "ランチャーの名前（日本語 6 字以内の名詞）", "summary": "40 字以内", "questions": [{"text": "30 字以内の問い", "choices": ["12 字以内", "…"]}]}
    を書いて、そこで止まります（問いは 2 個まで、選択肢は 2〜3 個で最初がおすすめ。あとから設定で変えられる物は聞かない）。
-4. 聞くことが無ければ plan.json に {"name": …, "summary": …} を書き、app.yaml に定義（YAML）を書きます。
-5. \`node check.mjs app.yaml\` で検査します。不合格なら指摘を読んで app.yaml を直し、合格するまで繰り返します（4 回まで）。
+4. 聞くことが無ければ plan.json に {"name": …, "summary": …, "route": "blocks" か "bundle"} を書きます。
+   - 部品目録で作れるなら route は "blocks"。app.yaml に定義（YAML）を書き、\`node check.mjs app.yaml\` で検査します。
+   - 部品目録では作れない物（ゲーム・独自の絵や動き・Bluetooth・NFC・カメラの連写・声のやりとり・Postgres や Slack・近くの端末どうしなど）は route を "bundle" にし、BUNDLE-GUIDE.md を全部読んでから bundle/ にコード小アプリを書き、\`node check-bundle.mjs bundle\` で検査します。撮った絵を Read で見て確かめます。
+   - base/ がある時は、それが「元にする小アプリ」です。中身を読み、同じ形（base/app.yaml なら blocks、base/brood.json なら bundle）で、頼みに合わせて改造します（id は新しくする）。
+5. 不合格なら指摘を読んで直し、合格するまで繰り返します（4 回まで）。
 頼みごとに書かれた機能を、書く前に一つずつ箇条にして、部品目録で作れる物はすべて入れます（位置・地図・天気・写真の列・書き出しも目録にあります）。作れない物は入れず、最後の返事に「作れなかった物」として一行ずつ書きます。
 最後の返事は短く: 合格したか、そして頼みごとの機能を一つずつ「作った／作れなかった（理由）」に分けた一覧。`;
 
 export function answersPrompt(questions, answers) {
   const qa = questions.map((q, i) => `- ${q.text} → ${answers?.[i] ?? q.choices[0]}`).join('\n');
-  return `質問への答えです。\n${qa}\nこの答えで、手順 4〜5 を続けてください（plan.json と app.yaml を書き、検査に合格するまで直す）。`;
+  return `質問への答えです。\n${qa}\nこの答えで、手順 4〜5 を続けてください（plan.json と app.yaml か bundle/ を書き、検査に合格するまで直す）。`;
 }
 
 /** セッションを 1 回動かす。resume にセッション id を渡すと続きになる。 */
 export function runClaude({ cwd, prompt, resume = null, model = CLAUDE_MODEL, signal, timeoutMs = 10 * 60 * 1000 }) {
   const args = ['-p', prompt, '--output-format', 'json', '--model', model, '--max-turns', String(MAX_TURNS),
-    '--permission-mode', 'acceptEdits', '--allowedTools', 'Read', 'Write', 'Edit', 'Glob', 'Grep', 'Bash(node check.mjs:*)', 'Bash(node check.mjs)'];
+    '--permission-mode', 'acceptEdits', '--allowedTools', 'Read', 'Write', 'Edit', 'Glob', 'Grep', 'Bash(node check.mjs:*)', 'Bash(node check.mjs)', 'Bash(node check-bundle.mjs:*)', 'Bash(node check-bundle.mjs)'];
   if (resume) args.push('--resume', resume);
   const t0 = Date.now();
   return new Promise((res, rej) => {

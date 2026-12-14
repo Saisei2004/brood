@@ -28,7 +28,18 @@ export class BundleView {
       sandbox: 'allow-scripts allow-forms allow-modals allow-pointer-lock',
       allow: 'fullscreen',
     });
-    this.onMessage = (e) => { if (e.source === this.frame.contentWindow) this.receive(e.data); };
+    // 枠が読み込むのは最初の 1 回だけ。2 回目の load は、小アプリが自分で別のページ（外のサイトなど）へ移ったということなので、
+    // 枠を捨てて橋を閉じる（移った先のページに db・service・lan を使わせない）
+    this.loads = 0;
+    this.frame.addEventListener('load', () => {
+      if (++this.loads === 1) return;
+      this.closed = true;
+      this.frame.remove();
+      this.errors.push('小アプリが別のページへ移ろうとしたので閉じました');
+      this.stage.note?.(`${o.app.name}: 別のページへ移ろうとしたので閉じました`, 'warn');
+      showToast(this.overlay, { text: '小アプリが別のページへ移ろうとしたので閉じました', iconName: 'exclamationmark.triangle' });
+    });
+    this.onMessage = (e) => { if (!this.closed && this.loads <= 1 && e.source === this.frame.contentWindow) this.receive(e.data); };
     addEventListener('message', this.onMessage);
     o.host.append(h('div', { class: 'bundle-wrap' }, this.frame));
   }
@@ -45,7 +56,7 @@ export class BundleView {
     this.frame.remove();
   }
 
-  post(m) { this.frame.contentWindow?.postMessage({ brood: 1, ...m }, '*'); }
+  post(m) { if (!this.closed && this.loads <= 1) this.frame.contentWindow?.postMessage({ brood: 1, ...m }, '*'); }
   setTheme(t) { this.theme = t; this.post({ event: 'theme', value: t }); }
   /** AirDrop・共有シートから受け取った物を小アプリに渡す（実機は共有の拡張と「このアプリで開く」） */
   incoming(files) { this.post({ event: 'incoming', value: { files } }); }
