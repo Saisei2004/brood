@@ -1,0 +1,87 @@
+# 03 運動記録（dodai/1。担当 p03）
+# 元の定義（personas/03 の 4 章、約 22KB）から:
+#   - 記録の状態機械・自動一時停止・ラップ・区間・自己ベスト → recipe.session_recorder 1 つ（auto_pause は種目の名前で値の組を選ぶ）
+#   - 記録前（T02）・記録中（T04）・まとめ（T11）・履歴と週・月の振り返り（T01）の画面はレシピが作る（run_start などの名前）
+#   - 履歴の見本はパック（shared/run）。既定値と同じ設定は書かない
+spec: dodai/1
+meta:
+  id: activity
+  name: 運動記録
+  version: 1
+  icon: figure.run
+  accent: orange
+  permissions:
+    - {kind: location_when_in_use, reason: 走った道と距離を記録します。画面を消しても記録を続けます}
+    - {kind: motion, reason: 止まったか走っているかと、ピッチを見ます}
+    - {kind: bluetooth, optional: true, reason: 心拍計から心拍を受け取ります}
+    - {kind: notifications, optional: true, reason: 1kmごとの区切りと、記録の止め忘れを知らせます}
+  entry: home
+  entry_points:
+    start_run: {do: "start:run", intent: true, phrase: ランを記録}
+
+settings:
+  sport: enum(run|walk|ride)=run
+  autopause: bool=true
+  voice: bool=true
+  autolap_m: int=1000
+
+data:
+  packs: {history: shared/run/demo_history_v1}
+  seed: {activities: "pack:history"}
+  tables:
+    activities:
+      sport: enum(run|walk|ride)
+      title: text
+      started_at: ts
+      distance_m: real
+      moving_s: real
+      elapsed_s: real
+      ascent_m: real?
+      avg_hr: int?
+      kcal: int?
+      route: json?
+      splits: json?
+      best: json?
+      laps: json?
+      series: json?
+      rpe: int?
+      note: text?
+
+nodes:
+  gps: {type: input.location, accuracy_m: 5, activity: fitness}
+  steps: {type: input.pedometer}
+  motion: {type: input.activity}
+  hr: {type: input.ble, profile: heart_rate}
+  clean: {type: proc.gps_clean, from: gps.fix, max_accuracy_m: 25, max_speed_mps: 7, max_accel_mps2: 4}
+  dist: {type: proc.distance_speed, from: clean.point, count_when: run.moving, pace_window_m: 400}
+  run:
+    type: recipe.session_recorder
+    table: activities
+    background: workout
+    parts: [gps, steps, motion, hr, clean, dist]
+    auto_pause: "${settings.autopause ? settings.sport : 'off'}"
+  lock_screen: {type: output.live_activity, fields: ["${run.state}", "${run.distance_m}"]}
+  speak: {type: output.speak}
+  haptic: {type: output.haptic}
+
+rules:
+  - {when: run.lap, do: ["haptic:success", {speak: "${run.lap_text}", if: settings.voice}]}
+  - {when: run.manual_lap, do: ["haptic:success", {speak: "${run.lap_text}", if: settings.voice}]}
+  - {when: run.auto_pause, do: ["haptic:warning", {speak: 一時停止, if: settings.voice}]}
+  - {when: run.auto_resume, if: "!ev.first", do: ["haptic:success", {speak: 再開, if: settings.voice}]}
+
+screens:
+  home:
+    type: tabs
+    tabs:
+      - {screen: run_start, label: 記録, icon: figure.run}
+      - {screen: run_list, label: 履歴, icon: list.bullet}
+      - {screen: settings, label: 設定, icon: gearshape}
+
+tests:
+  - {id: T02-DIST, recording: "rec://activity/sample_run_5k", replay: [gps, steps, motion, hr], fake: [speak], expect: "abs(run.distance_m - label.value.course_m) / label.value.course_m <= 0.03"}
+  - {id: T03-JUMP, recording: "rec://activity/sample_run_5k", replay: [gps], expect: ["dist.max_jump_mps <= 15", "clean.dropped >= 1"]}
+  - {id: T05-STOP, recording: "rec://activity/sample_run_5k", replay: [gps, steps, motion], expect: ["p50(run.auto_pause - label.stop) <= 2s", "p95(run.auto_pause - label.stop) <= 3.5s"]}
+  - {id: T06-GO, recording: "rec://activity/sample_run_5k", replay: [gps, steps, motion], expect: ["p50(run.auto_resume - label.go) <= 1.5s", "p95(run.auto_resume - label.go) <= 2.5s"]}
+  - {id: T09-MOVING, recording: "rec://activity/sample_run_5k", replay: [gps, steps, motion], expect: "abs(run.moving_s - label.value.moving_s) <= 3"}
+  - {id: T12-LAP, recording: "rec://activity/sample_run_5k", replay: [gps, steps, motion], expect: ["count(run.manual_lap) == 2", "run.laps == 2"]}

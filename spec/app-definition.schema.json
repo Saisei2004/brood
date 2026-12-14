@@ -1,0 +1,11064 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://dodai.local/spec/app-definition.schema.json",
+ "title": "土台アプリ 小アプリ定義（dodai/1）",
+ "description": "BLOCKS.md の中核・拡張の部品だけを使える。色・大きさ・フォントはデザイン基盤が決めるので書けない。この JSON は spec/tools/gen.py が blocks.yaml から作る。",
+ "type": "object",
+ "required": [
+  "spec",
+  "meta",
+  "screens"
+ ],
+ "additionalProperties": false,
+ "properties": {
+  "spec": {
+   "const": "dodai/1"
+  },
+  "meta": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "id",
+    "name",
+    "version",
+    "icon",
+    "accent"
+   ],
+   "properties": {
+    "id": {
+     "type": "string",
+     "pattern": "^[a-z][a-z0-9_-]{1,31}$"
+    },
+    "name": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 20
+    },
+    "version": {
+     "type": "integer",
+     "minimum": 1
+    },
+    "icon": {
+     "$ref": "#/$defs/symbol"
+    },
+    "accent": {
+     "enum": [
+      "blue",
+      "indigo",
+      "purple",
+      "pink",
+      "red",
+      "orange",
+      "yellow",
+      "green",
+      "mint",
+      "teal",
+      "cyan",
+      "brown",
+      "gray"
+     ],
+     "description": "デザイン基盤のパレットから選ぶ"
+    },
+    "description": {
+     "type": "string",
+     "maxLength": 200
+    },
+    "locale": {
+     "type": "string",
+     "default": "ja-JP"
+    },
+    "permissions": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/permission"
+     }
+    },
+    "entry": {
+     "$ref": "#/$defs/ref"
+    },
+    "entry_points": {
+     "type": "object",
+     "propertyNames": {
+      "pattern": "^[a-z][a-z0-9_]*$"
+     },
+     "additionalProperties": {
+      "type": "object",
+      "properties": {
+       "screen": {
+        "$ref": "#/$defs/ref"
+       },
+       "do": {
+        "$ref": "#/$defs/actions"
+       },
+       "label": {
+        "type": "string"
+       },
+       "intent": {
+        "type": "boolean"
+       },
+       "phrase": {
+        "type": "string"
+       }
+      },
+      "additionalProperties": false
+     }
+    },
+    "orientation": {
+     "enum": [
+      "any",
+      "portrait",
+      "landscape"
+     ],
+     "default": "portrait"
+    },
+    "privacy": {
+     "type": "object",
+     "additionalProperties": false,
+     "properties": {
+      "lock": {
+       "type": "boolean",
+       "default": false
+      },
+      "relock_after": {
+       "$ref": "#/$defs/dur"
+      },
+      "shield": {
+       "type": "boolean",
+       "default": false
+      },
+      "notification_content": {
+       "enum": [
+        "full",
+        "generic"
+       ],
+       "default": "full"
+      },
+      "cloud_ai": {
+       "enum": [
+        "never",
+        "ask",
+        "allow"
+       ],
+       "default": "ask"
+      },
+      "recording_deny": {
+       "type": "array",
+       "items": {
+        "enum": [
+         "camera",
+         "audio",
+         "imu",
+         "location",
+         "touch",
+         "screen"
+        ]
+       }
+      }
+     }
+    }
+   }
+  },
+  "settings": {
+   "type": "object",
+   "propertyNames": {
+    "pattern": "^[a-z][a-z0-9_]*$"
+   },
+   "additionalProperties": {
+    "$ref": "#/$defs/setting"
+   }
+  },
+  "data": {
+   "type": "object",
+   "additionalProperties": false,
+   "properties": {
+    "tables": {
+     "type": "object",
+     "propertyNames": {
+      "pattern": "^[a-z][a-z0-9_]*$"
+     },
+     "additionalProperties": {
+      "type": "object",
+      "properties": {
+       "_pk": {
+        "type": "array",
+        "items": {
+         "$ref": "#/$defs/ident"
+        }
+       },
+       "_plain": {
+        "type": "boolean"
+       }
+      },
+      "patternProperties": {
+       "^[a-z][a-z0-9_]*$": {
+        "$ref": "#/$defs/column"
+       }
+      },
+      "additionalProperties": false
+     }
+    },
+    "indexes": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    },
+    "search": {
+     "type": "object",
+     "propertyNames": {
+      "pattern": "^[a-z][a-z0-9_]*$"
+     },
+     "additionalProperties": {
+      "type": "object",
+      "required": [
+       "table",
+       "columns"
+      ],
+      "additionalProperties": false,
+      "properties": {
+       "table": {
+        "$ref": "#/$defs/ident"
+       },
+       "columns": {
+        "type": "object",
+        "additionalProperties": {
+         "type": "number"
+        }
+       },
+       "tokenizer": {
+        "enum": [
+         "trigram",
+         "unicode61"
+        ],
+        "default": "trigram"
+       },
+       "where": {
+        "type": "string"
+       }
+      }
+     }
+    },
+    "packs": {
+     "type": "object",
+     "propertyNames": {
+      "pattern": "^[a-z][a-z0-9_]*$"
+     },
+     "additionalProperties": {
+      "type": "string",
+      "pattern": "^shared/[a-z0-9_/-]+(@[A-Za-z0-9_.]+)?$"
+     }
+    },
+    "seed": {
+     "type": "object",
+     "propertyNames": {
+      "pattern": "^[a-z][a-z0-9_]*$"
+     },
+     "additionalProperties": {
+      "anyOf": [
+       {
+        "type": "array",
+        "items": {
+         "$ref": "#/$defs/free_obj"
+        }
+       },
+       {
+        "type": "string",
+        "pattern": "^pack:[a-z][a-z0-9_]*$"
+       }
+      ]
+     }
+    },
+    "files": {
+     "type": "object",
+     "propertyNames": {
+      "pattern": "^[a-z][a-z0-9_]*$"
+     },
+     "additionalProperties": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+       "keep_local": {
+        "$ref": "#/$defs/dur"
+       },
+       "offload": {
+        "type": "boolean"
+       },
+       "sync": {
+        "type": "boolean",
+        "default": true
+       },
+       "protection": {
+        "enum": [
+         "until_first_unlock",
+         "complete"
+        ]
+       }
+      }
+     }
+    },
+    "sync": {
+     "type": "object",
+     "additionalProperties": false,
+     "properties": {
+      "to_pc": {
+       "type": "boolean",
+       "default": true
+      },
+      "when": {
+       "type": "array",
+       "items": {
+        "enum": [
+         "wifi",
+         "charging",
+         "tailscale",
+         "nightly"
+        ]
+       }
+      },
+      "encrypt": {
+       "type": "boolean",
+       "default": false
+      },
+      "except": {
+       "type": "array",
+       "items": {
+        "$ref": "#/$defs/ident"
+       }
+      }
+     }
+    },
+    "retention": {
+     "type": "object",
+     "propertyNames": {
+      "pattern": "^[a-z][a-z0-9_]*$"
+     },
+     "additionalProperties": {
+      "$ref": "#/$defs/dur"
+     }
+    }
+   }
+  },
+  "nodes": {
+   "type": "object",
+   "propertyNames": {
+    "pattern": "^[a-z][a-z0-9_]*$"
+   },
+   "additionalProperties": {
+    "$ref": "#/$defs/node"
+   }
+  },
+  "screens": {
+   "type": "object",
+   "minProperties": 1,
+   "propertyNames": {
+    "pattern": "^[a-z][a-z0-9_]*$"
+   },
+   "additionalProperties": {
+    "$ref": "#/$defs/screen"
+   }
+  },
+  "rules": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "required": [
+     "when",
+     "do"
+    ],
+    "additionalProperties": false,
+    "properties": {
+     "id": {
+      "$ref": "#/$defs/ident"
+     },
+     "when": {
+      "anyOf": [
+       {
+        "$ref": "#/$defs/event"
+       },
+       {
+        "type": "array",
+        "items": {
+         "$ref": "#/$defs/event"
+        }
+       },
+       {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+         "at": {
+          "type": "string",
+          "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$|^\\$\\{.*\\}$"
+         },
+         "days": {
+          "type": "array",
+          "items": {
+           "enum": [
+            "mon",
+            "tue",
+            "wed",
+            "thu",
+            "fri",
+            "sat",
+            "sun"
+           ]
+          }
+         },
+         "every": {
+          "$ref": "#/$defs/dur"
+         },
+         "via": {
+          "enum": [
+           "notification",
+           "background"
+          ],
+          "default": "notification"
+         },
+         "requires": {
+          "type": "array",
+          "items": {
+           "enum": [
+            "charging",
+            "network",
+            "wifi"
+           ]
+          }
+         }
+        }
+       }
+      ]
+     },
+     "if": {
+      "type": "string"
+     },
+     "do": {
+      "$ref": "#/$defs/actions"
+     }
+    }
+   }
+  },
+  "assets": {
+   "type": "object",
+   "description": "作るときに PC が生成する絵（{名前: {prompt, style, aspect}}）。画面では \"asset:名前\" で使う。絵は定義の大きさの予算に数えない（長辺 768px の webp で別に配る）",
+   "maxProperties": 8,
+   "propertyNames": {
+    "pattern": "^[a-z][a-z0-9_]*$"
+   },
+   "additionalProperties": {
+    "type": "object",
+    "required": [
+     "prompt"
+    ],
+    "additionalProperties": false,
+    "properties": {
+     "prompt": {
+      "type": "string",
+      "minLength": 8,
+      "maxLength": 400
+     },
+     "style": {
+      "enum": [
+       "illustration",
+       "photo",
+       "icon",
+       "sketch"
+      ],
+      "default": "illustration"
+     },
+     "aspect": {
+      "enum": [
+       "1:1",
+       "4:3",
+       "3:4",
+       "16:9"
+      ],
+      "default": "1:1"
+     },
+     "alt": {
+      "type": "string",
+      "maxLength": 60
+     },
+     "src": {
+      "type": "string",
+      "pattern": "^/out/gen/images/[0-9a-f]{16}\\.webp$",
+      "description": "配置の時に PC が入れる（書かない）"
+     }
+    }
+   }
+  },
+  "scripts": {
+   "type": "object",
+   "description": "逃げ道のスクリプト本体（proc.script の code から参照）。予算に数える",
+   "additionalProperties": {
+    "type": "string",
+    "maxLength": 4096
+   }
+  },
+  "tests": {
+   "type": "array",
+   "description": "録画での試験。定義の大きさの予算には数えない",
+   "items": {
+    "type": "object",
+    "required": [
+     "id",
+     "expect"
+    ],
+    "additionalProperties": false,
+    "properties": {
+     "id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]+$"
+     },
+     "recording": {
+      "type": "string",
+      "pattern": "^rec://\\S+$"
+     },
+     "synthetic": {
+      "type": "string"
+     },
+     "window": {
+      "type": "string"
+     },
+     "replay": {
+      "type": "array",
+      "items": {
+       "$ref": "#/$defs/ref"
+      }
+     },
+     "fake": {
+      "type": "array",
+      "items": {
+       "$ref": "#/$defs/ref"
+      }
+     },
+     "expect": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "array",
+        "items": {
+         "type": "string"
+        }
+       }
+      ]
+     },
+     "gate": {
+      "type": "boolean",
+      "default": true,
+      "description": "true なら落ちたら配置しない"
+     }
+    }
+   }
+  }
+ },
+ "$defs": {
+  "ident": {
+   "type": "string",
+   "pattern": "^[a-z][a-z0-9_]*$"
+  },
+  "ref": {
+   "type": "string",
+   "pattern": "^[a-z][a-z0-9_]*(\\.[a-z0-9_]+)*$"
+  },
+  "refs": {
+   "anyOf": [
+    {
+     "$ref": "#/$defs/ref"
+    },
+    {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/ref"
+     }
+    }
+   ]
+  },
+  "from": {
+   "anyOf": [
+    {
+     "$ref": "#/$defs/ref"
+    },
+    {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/ref"
+     },
+     "minItems": 1
+    },
+    {
+     "type": "object",
+     "propertyNames": {
+      "pattern": "^[a-z][a-z0-9_]*$"
+     },
+     "additionalProperties": {
+      "$ref": "#/$defs/ref"
+     }
+    }
+   ]
+  },
+  "dur": {
+   "type": "string",
+   "pattern": "^[0-9]+(\\.[0-9]+)?(ms|s|min|h|d)$"
+  },
+  "expr": {
+   "type": "string",
+   "pattern": "^\\$\\{[\\s\\S]*\\}$"
+  },
+  "symbol": {
+   "type": "string",
+   "pattern": "^[a-z0-9]+(\\.[a-z0-9]+)*$",
+   "description": "SF Symbols の名前。Android は土台の対応表で Material Symbols に置き換える"
+  },
+  "free": {
+   "description": "設定値の自由な入れ物。色・大きさ・フォントの鍵と、#RRGGBB・px/pt の値は書けない",
+   "anyOf": [
+    {
+     "$ref": "#/$defs/free_obj"
+    },
+    {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/free_val"
+     }
+    }
+   ]
+  },
+  "free_obj": {
+   "type": "object",
+   "propertyNames": {
+    "not": {
+     "pattern": "^(color|colour|colors|tint|background|bg|font|font_size|font_weight|size|size_pt|width|height|padding|margin|radius|corner_radius|opacity|shadow|css|style_css|rgb|hex)$"
+    }
+   },
+   "additionalProperties": {
+    "$ref": "#/$defs/free_val"
+   }
+  },
+  "free_val": {
+   "anyOf": [
+    {
+     "type": "string",
+     "not": {
+      "pattern": "^#[0-9a-fA-F]{3,8}$|^[0-9.]+ ?(px|pt|dp|sp|em|rem)$|^rgba?\\("
+     }
+    },
+    {
+     "type": [
+      "number",
+      "boolean",
+      "null"
+     ]
+    },
+    {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/free_val"
+     }
+    },
+    {
+     "$ref": "#/$defs/free_obj"
+    }
+   ]
+  },
+  "action": {
+   "anyOf": [
+    {
+     "type": "string",
+     "pattern": "^(go|back|sheet|close|run|start|stop|toggle|set|emit|write|delete|notify|speak|sound|haptic|light|toast|confirm|enqueue|sync|open|export|share|record|call)(:[\\s\\S]+)?$"
+    },
+    {
+     "type": "object",
+     "minProperties": 1,
+     "maxProperties": 2,
+     "properties": {
+      "go": {
+       "$ref": "#/$defs/free_val"
+      },
+      "back": {
+       "$ref": "#/$defs/free_val"
+      },
+      "sheet": {
+       "$ref": "#/$defs/free_val"
+      },
+      "close": {
+       "$ref": "#/$defs/free_val"
+      },
+      "run": {
+       "$ref": "#/$defs/free_val"
+      },
+      "start": {
+       "$ref": "#/$defs/free_val"
+      },
+      "stop": {
+       "$ref": "#/$defs/free_val"
+      },
+      "toggle": {
+       "$ref": "#/$defs/free_val"
+      },
+      "set": {
+       "$ref": "#/$defs/free_val"
+      },
+      "emit": {
+       "$ref": "#/$defs/free_val"
+      },
+      "write": {
+       "$ref": "#/$defs/free_val"
+      },
+      "delete": {
+       "$ref": "#/$defs/free_val"
+      },
+      "notify": {
+       "$ref": "#/$defs/free_val"
+      },
+      "speak": {
+       "$ref": "#/$defs/free_val"
+      },
+      "sound": {
+       "$ref": "#/$defs/free_val"
+      },
+      "haptic": {
+       "$ref": "#/$defs/free_val"
+      },
+      "light": {
+       "$ref": "#/$defs/free_val"
+      },
+      "toast": {
+       "$ref": "#/$defs/free_val"
+      },
+      "confirm": {
+       "$ref": "#/$defs/free_val"
+      },
+      "enqueue": {
+       "$ref": "#/$defs/free_val"
+      },
+      "sync": {
+       "$ref": "#/$defs/free_val"
+      },
+      "open": {
+       "$ref": "#/$defs/free_val"
+      },
+      "export": {
+       "$ref": "#/$defs/free_val"
+      },
+      "share": {
+       "$ref": "#/$defs/free_val"
+      },
+      "record": {
+       "$ref": "#/$defs/free_val"
+      },
+      "call": {
+       "$ref": "#/$defs/free_val"
+      },
+      "if": {
+       "type": "string"
+      }
+     },
+     "additionalProperties": false
+    }
+   ]
+  },
+  "actions": {
+   "anyOf": [
+    {
+     "$ref": "#/$defs/action"
+    },
+    {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/action"
+     }
+    }
+   ]
+  },
+  "event": {
+   "type": "string",
+   "pattern": "^[a-z][a-z0-9_]*(\\.[a-z0-9_]+)*$",
+   "description": "部品id.出来事 / ui.画面部品id.tap / app.open|app.background|app.first_run / data.表.insert"
+  },
+  "fsm_state": {
+   "type": "object",
+   "properties": {
+    "enter": {
+     "$ref": "#/$defs/actions"
+    },
+    "exit": {
+     "$ref": "#/$defs/actions"
+    },
+    "on": {
+     "type": "object",
+     "propertyNames": {
+      "pattern": "^[a-z][a-z0-9_]*(\\.[a-z0-9_]+)*$"
+     },
+     "additionalProperties": {
+      "$ref": "#/$defs/ident"
+     }
+    },
+    "after": {
+     "type": "object",
+     "propertyNames": {
+      "pattern": "^[0-9]+(\\.[0-9]+)?(ms|s|min|h|d)$"
+     },
+     "additionalProperties": {
+      "$ref": "#/$defs/ident"
+     }
+    }
+   },
+   "additionalProperties": false
+  },
+  "list_row": {
+   "type": "object",
+   "properties": {
+    "title": {
+     "type": "string"
+    },
+    "subtitle": {
+     "type": "string"
+    },
+    "thumb": {
+     "type": "string"
+    },
+    "snippet": {
+     "type": "string"
+    },
+    "trailing": {
+     "type": "string"
+    },
+    "badges": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    },
+    "action": {
+     "type": "object",
+     "properties": {
+      "label": {
+       "type": "string"
+      },
+      "icon": {
+       "$ref": "#/$defs/symbol"
+      },
+      "set": {
+       "type": "object"
+      },
+      "tap": {
+       "$ref": "#/$defs/actions"
+      },
+      "done": {
+       "type": "string"
+      },
+      "done_label": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "label"
+     ],
+     "additionalProperties": false
+    }
+   },
+   "additionalProperties": false
+  },
+  "form_field": {
+   "type": "object",
+   "properties": {
+    "bind": {
+     "type": "string"
+    },
+    "label": {
+     "type": "string"
+    },
+    "kind": {
+     "enum": [
+      "text",
+      "multiline",
+      "number",
+      "stepper",
+      "slider",
+      "toggle",
+      "choice",
+      "date",
+      "datetime",
+      "date_range",
+      "time",
+      "tags",
+      "photo",
+      "location",
+      "duration",
+      "computed"
+     ]
+    },
+    "options": {
+     "type": [
+      "array",
+      "string"
+     ]
+    },
+    "default": {},
+    "optional": {
+     "type": "boolean"
+    },
+    "placeholder": {
+     "type": "string"
+    },
+    "voice": {
+     "type": "boolean"
+    },
+    "suggest": {
+     "$ref": "#/$defs/ref"
+    },
+    "min": {
+     "type": "number"
+    },
+    "max": {
+     "type": "number"
+    },
+    "step": {
+     "type": "number"
+    }
+   },
+   "required": [
+    "bind"
+   ],
+   "additionalProperties": false
+  },
+  "overlay": {
+   "type": "object",
+   "properties": {
+    "kind": {
+     "enum": [
+      "skeleton",
+      "angle_arc",
+      "missing_joints",
+      "boxes",
+      "text_boxes",
+      "codes",
+      "mask",
+      "guide",
+      "translation"
+     ]
+    },
+    "from": {
+     "$ref": "#/$defs/ref"
+    },
+    "when": {
+     "type": "string"
+    },
+    "status_from": {
+     "$ref": "#/$defs/ref"
+    },
+    "others": {
+     "enum": [
+      "thin",
+      "hidden"
+     ]
+    }
+   },
+   "required": [
+    "kind",
+    "from"
+   ],
+   "additionalProperties": false
+  },
+  "button_item": {
+   "type": "object",
+   "properties": {
+    "label": {
+     "type": "string"
+    },
+    "icon": {
+     "$ref": "#/$defs/symbol"
+    },
+    "tap": {
+     "$ref": "#/$defs/actions"
+    },
+    "role": {
+     "enum": [
+      "primary",
+      "secondary",
+      "destructive"
+     ]
+    }
+   },
+   "required": [
+    "label",
+    "tap"
+   ],
+   "additionalProperties": false
+  },
+  "metric_item": {
+   "type": "object",
+   "properties": {
+    "value": {
+     "type": "string"
+    },
+    "label": {
+     "type": "string"
+    },
+    "format": {
+     "enum": [
+      "int",
+      "num1",
+      "hms",
+      "ms",
+      "pace",
+      "km",
+      "kcal",
+      "percent"
+     ]
+    }
+   },
+   "required": [
+    "value"
+   ],
+   "additionalProperties": false
+  },
+  "step_item": {
+   "type": "object",
+   "properties": {
+    "label": {
+     "type": "string"
+    },
+    "done_when": {
+     "type": "string"
+    },
+    "icon": {
+     "$ref": "#/$defs/symbol"
+    }
+   },
+   "required": [
+    "label"
+   ],
+   "additionalProperties": false
+  },
+  "permission": {
+   "anyOf": [
+    {
+     "enum": [
+      "camera",
+      "microphone",
+      "speech",
+      "location_when_in_use",
+      "location_always",
+      "motion",
+      "health_read",
+      "health_write",
+      "photos_add",
+      "bluetooth",
+      "notifications",
+      "local_network",
+      "contacts_add",
+      "homekit",
+      "calendar",
+      "nfc",
+      "device_auth"
+     ]
+    },
+    {
+     "type": "object",
+     "properties": {
+      "kind": {
+       "enum": [
+        "camera",
+        "microphone",
+        "speech",
+        "location_when_in_use",
+        "location_always",
+        "motion",
+        "health_read",
+        "health_write",
+        "photos_add",
+        "bluetooth",
+        "notifications",
+        "local_network",
+        "contacts_add",
+        "homekit",
+        "calendar",
+        "nfc",
+        "device_auth"
+       ]
+      },
+      "reason": {
+       "type": "string",
+       "maxLength": 120
+      },
+      "ask": {
+       "enum": [
+        "onboarding",
+        "on_use"
+       ],
+       "default": "on_use"
+      },
+      "optional": {
+       "type": "boolean",
+       "default": false
+      }
+     },
+     "required": [
+      "kind"
+     ],
+     "additionalProperties": false
+    }
+   ]
+  },
+  "column": {
+   "type": "string",
+   "pattern": "^(id|text|int|real|bool|json|blob|file|ts|date|enum\\([a-z0-9_]+(\\|[a-z0-9_]+)*\\))\\??( pk)?( unique)?( fk\\([a-z][a-z0-9_.]*\\)( cascade)?)?( =\\S.*)?$",
+   "description": "列の型。? は空を許す。id/created_at/updated_at は自動で付く（_plain: true で付けない）"
+  },
+  "setting": {
+   "anyOf": [
+    {
+     "type": "string",
+     "pattern": "^(int|num|bool|str|dur|time|enum\\([^)]*\\)|list<[^>]*>)(=.*)?$"
+    },
+    {
+     "type": "object",
+     "properties": {
+      "type": {
+       "type": "string"
+      },
+      "default": {},
+      "min": {
+       "type": "number"
+      },
+      "max": {
+       "type": "number"
+      },
+      "label": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "type"
+     ],
+     "additionalProperties": false
+    }
+   ]
+  },
+  "screen": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "enum": [
+      "stack",
+      "tabs",
+      "camera",
+      "map",
+      "sheet",
+      "settings"
+     ],
+     "default": "stack"
+    },
+    "title": {
+     "type": "string"
+    },
+    "subtitle": {
+     "type": "string"
+    },
+    "tabs": {
+     "type": "array",
+     "minItems": 2,
+     "maxItems": 5,
+     "items": {
+      "type": "object",
+      "properties": {
+       "screen": {
+        "$ref": "#/$defs/ref"
+       },
+       "label": {
+        "type": "string"
+       },
+       "icon": {
+        "$ref": "#/$defs/symbol"
+       }
+      },
+      "required": [
+       "screen",
+       "label",
+       "icon"
+      ],
+      "additionalProperties": false
+     }
+    },
+    "body": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/ui"
+     }
+    },
+    "toolbar": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/button_item"
+     }
+    },
+    "on_open": {
+     "$ref": "#/$defs/actions"
+    },
+    "orientation": {
+     "enum": [
+      "any",
+      "portrait",
+      "landscape"
+     ]
+    }
+   },
+   "additionalProperties": false
+  },
+  "node": {
+   "type": "object",
+   "required": [
+    "type"
+   ],
+   "properties": {
+    "type": {
+     "enum": [
+      "input.camera",
+      "input.depth",
+      "input.pose",
+      "input.face",
+      "input.text",
+      "input.barcode",
+      "input.image_classify",
+      "input.subject_mask",
+      "input.image_embedding",
+      "input.location",
+      "input.heading",
+      "input.motion",
+      "input.altimeter",
+      "input.pedometer",
+      "input.activity",
+      "input.mic",
+      "input.speech",
+      "input.sound_classify",
+      "input.song_recognize",
+      "input.ble",
+      "input.health",
+      "input.photo_pick",
+      "input.timer",
+      "input.region",
+      "input.notification_response",
+      "input.app_intent",
+      "input.share_inbox",
+      "input.weather",
+      "input.touch",
+      "input.device_state",
+      "input.network",
+      "input.device_event",
+      "proc.threshold",
+      "proc.smooth",
+      "proc.distance_speed",
+      "proc.aggregate",
+      "proc.settle",
+      "proc.filter",
+      "proc.ask_ai",
+      "proc.format",
+      "proc.extract",
+      "proc.text_normalize",
+      "proc.image_resize",
+      "proc.redact",
+      "proc.gps_clean",
+      "proc.geocode",
+      "proc.place_search",
+      "proc.route",
+      "proc.route_tracker",
+      "proc.polyline_simplify",
+      "proc.privacy_zone",
+      "proc.sun_phase",
+      "proc.nearest",
+      "proc.image_generate",
+      "proc.translate",
+      "proc.capture_quality",
+      "proc.joint_angle",
+      "proc.rep_counter",
+      "proc.subject_lock",
+      "proc.in_frame_check",
+      "proc.view_estimate",
+      "proc.hold_timer",
+      "proc.form_rules",
+      "proc.cue_scheduler",
+      "proc.gesture_trigger",
+      "proc.calibration",
+      "proc.image_pipeline",
+      "proc.script",
+      "output.speak",
+      "output.sound",
+      "output.haptic",
+      "output.notify",
+      "output.pc",
+      "output.live_activity",
+      "output.export",
+      "output.share",
+      "output.open",
+      "output.light",
+      "output.keep_awake",
+      "output.health_write",
+      "output.device_control",
+      "data.query",
+      "data.write",
+      "data.files",
+      "data.sample_collect",
+      "ctrl.state_machine",
+      "ctrl.background",
+      "ctrl.job_queue",
+      "ctrl.confirm",
+      "ctrl.budget",
+      "ctrl.device_guard",
+      "ctrl.debounce",
+      "recipe.set_progress",
+      "recipe.crud_list",
+      "recipe.search",
+      "recipe.history",
+      "recipe.capture_ask",
+      "recipe.session_recorder",
+      "recipe.teach",
+      "recipe.voice_note"
+     ]
+    }
+   },
+   "allOf": [
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "input.camera"
+       }
+      }
+     },
+     "then": {
+      "$ref": "#/$defs/cfg.input.camera"
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "input.depth"
+       }
+      }
+     },
+     "then": {
+      "$ref": "#/$defs/cfg.input.depth"
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "input.pose"
+       }
+      }
+     },
+     "then": {
+      "$ref": "#/$defs/cfg.input.pose"
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "input.face"
+       }
+      }
+     },
+     "then": {
+      "$ref": "#/$defs/cfg.input.face"
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "input.text"
+       }
+      }
+     },
+     "then": {
+      "$ref": "#/$defs/cfg.input.text"
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "input.barcode"
+       }
+      }
+     },
+     "then": {
+      "$ref": "#/$defs/cfg.input.barcode"
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "input.image_classify"
+       }
+      }
+     },
+     "then": {
+      "$ref": "#/$defs/cfg.input.image_classify"
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "input.subject_mask"
+       }
+      }
+     },
+     "then": {
+      "$ref": "#/$defs/cfg.input.subject_mask"
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "input.image_embedding"
+       }
+      }
+     },
+     "then": {
+      "$ref": "#/$defs/cfg.input.image_embedding"
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "input.location"
+       }
+      }
+     },
+     "then": {
+      "$ref": "#/$defs/cfg.input.location"
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "input.heading"
+       }
+      }
+     },
+     "then": {
+      "$ref": "#/$defs/cfg.input.heading"
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "input.motion"
+       }
+      }
+     },
+     "then": {
+      "$ref": "#/$defs/cfg.input.motion"
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "input.altimeter"
+       }
+      }
+     },
+     "then": {
+      "$ref": "#/$defs/cfg.input.altimeter"
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "input.pedometer"
+       }
+      }
+     },
+     "then": {
+      "$ref": "#/$defs/cfg.input.pedometer"
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "input.activity"
+       }
+      }
+     },
+     "then": {
+      "$ref": "#/$defs/cfg.input.activity"
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "input.mic"
+       }
+      }
+     },
+     "then": {
+      "$ref": "#/$defs/cfg.input.mic"
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "input.speech"
+       }
+      }
+     },
+     "then": {
+      "$ref": "#/$defs/cfg.input.speech"
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "input.sound_classify"
+       }
+      }
+     },
+     "then": {
+      "$ref": "#/$defs/cfg.input.sound_classify"
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "input.song_recognize"
+       }
+      }
+     },
+     "then": {
+      "$ref": "#/$defs/cfg.input.song_recognize"
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "input.ble"
+       }
+      }
+     },
+     "then": {
+      "$ref": "#/$defs/cfg.input.ble"
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "input.health"
+       }
+      }
+     },
+     "then": {
+      "$ref": "#/$defs/cfg.input.health"
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "input.photo_pick"
+       }
+      }
+     },
+     "then": {
+      "$ref": "#/$defs/cfg.input.photo_pick"
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "input.timer"
+       }
+      }
+     },
+     "then": {
+      "$ref": "#/$defs/cfg.input.timer"
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "input.region"
+       }
+      }
+     },
+     "then": {
+      "$ref": "#/$defs/cfg.input.region"
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "input.notification_response"
+       }
+      }
+     },
+     "then": {
+      "$ref": "#/$defs/cfg.input.notification_response"
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "input.app_intent"
+       }
+      }
+     },
+     "then": {
+      "$ref": "#/$defs/cfg.input.app_intent"
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "input.share_inbox"
+       }
+      }
+     },
+     "then": {
+      "$ref": "#/$defs/cfg.input.share_inbox"
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "input.weather"
+       }
+      }
+     },
+     "then": {
+      "$ref": "#/$defs/cfg.input.weather"
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "input.touch"
+       }
+      }
+     },
+     "then": {
+      "$ref": "#/$defs/cfg.input.touch"
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "input.device_state"
+       }
+      }
+     },
+     "then": {
+      "$ref": "#/$defs/cfg.input.device_state"
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "input.network"
+       }
+      }
+     },
+     "then": {
+      "$ref": "#/$defs/cfg.input.network"
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "input.device_event"
+       }
+      }
+     },
+     "then": {
+      "$ref": "#/$defs/cfg.input.device_event"
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "proc.threshold"
+       }
+      }
+     },
+     "then": {
+      "$ref": "#/$defs/cfg.proc.threshold"
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "proc.smooth"
+       }
+      }
+     },
+     "then": {
+      "$ref": "#/$defs/cfg.proc.smooth"
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "proc.distance_speed"
+       }
+      }
+     },
+     "then": {
+      "$ref": "#/$defs/cfg.proc.distance_speed"
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "proc.aggregate"
+       }
+      }
+     },
+     "then": {
+      "$ref": "#/$defs/cfg.proc.aggregate"
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "proc.settle"
+       }
+      }
+     },
+     "then": {
+      "$ref": "#/$defs/cfg.proc.settle"
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "proc.filter"
+       }
+      }
+     },
+     "then": {
+      "$ref": "#/$defs/cfg.proc.filter"
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "proc.ask_ai"
+       }
+      }
+     },
+     "then": {
+      "$ref": "#/$defs/cfg.proc.ask_ai"
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "proc.format"
+       }
+      }
+     },
+     "then": {
+      "$ref": "#/$defs/cfg.proc.format"
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "proc.extract"
+       }
+      }
+     },
+     "then": {
+      "$ref": "#/$defs/cfg.proc.extract"
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "proc.text_normalize"
+       }
+      }
+     },
+     "then": {
+      "$ref": "#/$defs/cfg.proc.text_normalize"
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "proc.image_resize"
+       }
+      }
+     },
+     "then": {
+      "$ref": "#/$defs/cfg.proc.image_resize"
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "proc.redact"
+       }
+      }
+     },
+     "then": {
+      "$ref": "#/$defs/cfg.proc.redact"
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "proc.gps_clean"
+       }
+      }
+     },
+     "then": {
+      "$ref": "#/$defs/cfg.proc.gps_clean"
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "proc.geocode"
+       }
+      }
+     },
+     "then": {
+      "$ref": "#/$defs/cfg.proc.geocode"
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "proc.place_search"
+       }
+      }
+     },
+     "then": {
+      "$ref": "#/$defs/cfg.proc.place_search"
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "proc.route"
+       }
+      }
+     },
+     "then": {
+      "$ref": "#/$defs/cfg.proc.route"
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "proc.route_tracker"
+       }
+      }
+     },
+     "then": {
+      "$ref": "#/$defs/cfg.proc.route_tracker"
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "proc.polyline_simplify"
+       }
+      }
+     },
+     "then": {
+      "$ref": "#/$defs/cfg.proc.polyline_simplify"
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "proc.privacy_zone"
+       }
+      }
+     },
+     "then": {
+      "$ref": "#/$defs/cfg.proc.privacy_zone"
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "proc.sun_phase"
+       }
+      }
+     },
+     "then": {
+      "$ref": "#/$defs/cfg.proc.sun_phase"
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "proc.nearest"
+       }
+      }
+     },
+     "then": {
+      "$ref": "#/$defs/cfg.proc.nearest"
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "proc.image_generate"
+       }
+      }
+     },
+     "then": {
+      "$ref": "#/$defs/cfg.proc.image_generate"
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "proc.translate"
+       }
+      }
+     },
+     "then": {
+      "$ref": "#/$defs/cfg.proc.translate"
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "proc.capture_quality"
+       }
+      }
+     },
+     "then": {
+      "$ref": "#/$defs/cfg.proc.capture_quality"
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "proc.joint_angle"
+       }
+      }
+     },
+     "then": {
+      "$ref": "#/$defs/cfg.proc.joint_angle"
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "proc.rep_counter"
+       }
+      }
+     },
+     "then": {
+      "$ref": "#/$defs/cfg.proc.rep_counter"
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "proc.subject_lock"
+       }
+      }
+     },
+     "then": {
+      "$ref": "#/$defs/cfg.proc.subject_lock"
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "proc.in_frame_check"
+       }
+      }
+     },
+     "then": {
+      "$ref": "#/$defs/cfg.proc.in_frame_check"
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "proc.view_estimate"
+       }
+      }
+     },
+     "then": {
+      "$ref": "#/$defs/cfg.proc.view_estimate"
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "proc.hold_timer"
+       }
+      }
+     },
+     "then": {
+      "$ref": "#/$defs/cfg.proc.hold_timer"
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "proc.form_rules"
+       }
+      }
+     },
+     "then": {
+      "$ref": "#/$defs/cfg.proc.form_rules"
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "proc.cue_scheduler"
+       }
+      }
+     },
+     "then": {
+      "$ref": "#/$defs/cfg.proc.cue_scheduler"
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "proc.gesture_trigger"
+       }
+      }
+     },
+     "then": {
+      "$ref": "#/$defs/cfg.proc.gesture_trigger"
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "proc.calibration"
+       }
+      }
+     },
+     "then": {
+      "$ref": "#/$defs/cfg.proc.calibration"
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "proc.image_pipeline"
+       }
+      }
+     },
+     "then": {
+      "$ref": "#/$defs/cfg.proc.image_pipeline"
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "proc.script"
+       }
+      }
+     },
+     "then": {
+      "$ref": "#/$defs/cfg.proc.script"
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "output.speak"
+       }
+      }
+     },
+     "then": {
+      "$ref": "#/$defs/cfg.output.speak"
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "output.sound"
+       }
+      }
+     },
+     "then": {
+      "$ref": "#/$defs/cfg.output.sound"
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "output.haptic"
+       }
+      }
+     },
+     "then": {
+      "$ref": "#/$defs/cfg.output.haptic"
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "output.notify"
+       }
+      }
+     },
+     "then": {
+      "$ref": "#/$defs/cfg.output.notify"
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "output.pc"
+       }
+      }
+     },
+     "then": {
+      "$ref": "#/$defs/cfg.output.pc"
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "output.live_activity"
+       }
+      }
+     },
+     "then": {
+      "$ref": "#/$defs/cfg.output.live_activity"
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "output.export"
+       }
+      }
+     },
+     "then": {
+      "$ref": "#/$defs/cfg.output.export"
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "output.share"
+       }
+      }
+     },
+     "then": {
+      "$ref": "#/$defs/cfg.output.share"
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "output.open"
+       }
+      }
+     },
+     "then": {
+      "$ref": "#/$defs/cfg.output.open"
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "output.light"
+       }
+      }
+     },
+     "then": {
+      "$ref": "#/$defs/cfg.output.light"
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "output.keep_awake"
+       }
+      }
+     },
+     "then": {
+      "$ref": "#/$defs/cfg.output.keep_awake"
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "output.health_write"
+       }
+      }
+     },
+     "then": {
+      "$ref": "#/$defs/cfg.output.health_write"
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "output.device_control"
+       }
+      }
+     },
+     "then": {
+      "$ref": "#/$defs/cfg.output.device_control"
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "data.query"
+       }
+      }
+     },
+     "then": {
+      "$ref": "#/$defs/cfg.data.query"
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "data.write"
+       }
+      }
+     },
+     "then": {
+      "$ref": "#/$defs/cfg.data.write"
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "data.files"
+       }
+      }
+     },
+     "then": {
+      "$ref": "#/$defs/cfg.data.files"
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "data.sample_collect"
+       }
+      }
+     },
+     "then": {
+      "$ref": "#/$defs/cfg.data.sample_collect"
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "ctrl.state_machine"
+       }
+      }
+     },
+     "then": {
+      "$ref": "#/$defs/cfg.ctrl.state_machine"
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "ctrl.background"
+       }
+      }
+     },
+     "then": {
+      "$ref": "#/$defs/cfg.ctrl.background"
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "ctrl.job_queue"
+       }
+      }
+     },
+     "then": {
+      "$ref": "#/$defs/cfg.ctrl.job_queue"
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "ctrl.confirm"
+       }
+      }
+     },
+     "then": {
+      "$ref": "#/$defs/cfg.ctrl.confirm"
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "ctrl.budget"
+       }
+      }
+     },
+     "then": {
+      "$ref": "#/$defs/cfg.ctrl.budget"
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "ctrl.device_guard"
+       }
+      }
+     },
+     "then": {
+      "$ref": "#/$defs/cfg.ctrl.device_guard"
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "ctrl.debounce"
+       }
+      }
+     },
+     "then": {
+      "$ref": "#/$defs/cfg.ctrl.debounce"
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "recipe.set_progress"
+       }
+      }
+     },
+     "then": {
+      "$ref": "#/$defs/cfg.recipe.set_progress"
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "recipe.crud_list"
+       }
+      }
+     },
+     "then": {
+      "$ref": "#/$defs/cfg.recipe.crud_list"
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "recipe.search"
+       }
+      }
+     },
+     "then": {
+      "$ref": "#/$defs/cfg.recipe.search"
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "recipe.history"
+       }
+      }
+     },
+     "then": {
+      "$ref": "#/$defs/cfg.recipe.history"
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "recipe.capture_ask"
+       }
+      }
+     },
+     "then": {
+      "$ref": "#/$defs/cfg.recipe.capture_ask"
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "recipe.session_recorder"
+       }
+      }
+     },
+     "then": {
+      "$ref": "#/$defs/cfg.recipe.session_recorder"
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "recipe.teach"
+       }
+      }
+     },
+     "then": {
+      "$ref": "#/$defs/cfg.recipe.teach"
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "recipe.voice_note"
+       }
+      }
+     },
+     "then": {
+      "$ref": "#/$defs/cfg.recipe.voice_note"
+     }
+    }
+   ]
+  },
+  "ui": {
+   "type": "object",
+   "required": [
+    "type"
+   ],
+   "properties": {
+    "type": {
+     "enum": [
+      "ui.list",
+      "ui.card",
+      "ui.button",
+      "ui.button_row",
+      "ui.form",
+      "ui.search",
+      "ui.choice",
+      "ui.map",
+      "ui.camera_view",
+      "ui.chart",
+      "ui.photo_grid",
+      "ui.calendar",
+      "ui.text",
+      "ui.share",
+      "ui.banner",
+      "ui.metric",
+      "ui.gauge",
+      "ui.timer",
+      "ui.text_editor",
+      "ui.audio",
+      "ui.image_view",
+      "ui.ar_view",
+      "ui.steps",
+      "ui.device_card",
+      "ui.image_editor",
+      "ui.free_screen"
+     ]
+    }
+   },
+   "allOf": [
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "ui.list"
+       }
+      }
+     },
+     "then": {
+      "$ref": "#/$defs/cfg.ui.list"
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "ui.card"
+       }
+      }
+     },
+     "then": {
+      "$ref": "#/$defs/cfg.ui.card"
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "ui.button"
+       }
+      }
+     },
+     "then": {
+      "$ref": "#/$defs/cfg.ui.button"
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "ui.button_row"
+       }
+      }
+     },
+     "then": {
+      "$ref": "#/$defs/cfg.ui.button_row"
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "ui.form"
+       }
+      }
+     },
+     "then": {
+      "$ref": "#/$defs/cfg.ui.form"
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "ui.search"
+       }
+      }
+     },
+     "then": {
+      "$ref": "#/$defs/cfg.ui.search"
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "ui.choice"
+       }
+      }
+     },
+     "then": {
+      "$ref": "#/$defs/cfg.ui.choice"
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "ui.map"
+       }
+      }
+     },
+     "then": {
+      "$ref": "#/$defs/cfg.ui.map"
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "ui.camera_view"
+       }
+      }
+     },
+     "then": {
+      "$ref": "#/$defs/cfg.ui.camera_view"
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "ui.chart"
+       }
+      }
+     },
+     "then": {
+      "$ref": "#/$defs/cfg.ui.chart"
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "ui.photo_grid"
+       }
+      }
+     },
+     "then": {
+      "$ref": "#/$defs/cfg.ui.photo_grid"
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "ui.calendar"
+       }
+      }
+     },
+     "then": {
+      "$ref": "#/$defs/cfg.ui.calendar"
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "ui.text"
+       }
+      }
+     },
+     "then": {
+      "$ref": "#/$defs/cfg.ui.text"
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "ui.share"
+       }
+      }
+     },
+     "then": {
+      "$ref": "#/$defs/cfg.ui.share"
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "ui.banner"
+       }
+      }
+     },
+     "then": {
+      "$ref": "#/$defs/cfg.ui.banner"
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "ui.metric"
+       }
+      }
+     },
+     "then": {
+      "$ref": "#/$defs/cfg.ui.metric"
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "ui.gauge"
+       }
+      }
+     },
+     "then": {
+      "$ref": "#/$defs/cfg.ui.gauge"
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "ui.timer"
+       }
+      }
+     },
+     "then": {
+      "$ref": "#/$defs/cfg.ui.timer"
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "ui.text_editor"
+       }
+      }
+     },
+     "then": {
+      "$ref": "#/$defs/cfg.ui.text_editor"
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "ui.audio"
+       }
+      }
+     },
+     "then": {
+      "$ref": "#/$defs/cfg.ui.audio"
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "ui.image_view"
+       }
+      }
+     },
+     "then": {
+      "$ref": "#/$defs/cfg.ui.image_view"
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "ui.ar_view"
+       }
+      }
+     },
+     "then": {
+      "$ref": "#/$defs/cfg.ui.ar_view"
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "ui.steps"
+       }
+      }
+     },
+     "then": {
+      "$ref": "#/$defs/cfg.ui.steps"
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "ui.device_card"
+       }
+      }
+     },
+     "then": {
+      "$ref": "#/$defs/cfg.ui.device_card"
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "ui.image_editor"
+       }
+      }
+     },
+     "then": {
+      "$ref": "#/$defs/cfg.ui.image_editor"
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "ui.free_screen"
+       }
+      }
+     },
+     "then": {
+      "$ref": "#/$defs/cfg.ui.free_screen"
+     }
+    }
+   ]
+  },
+  "cfg.input.camera": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "input.camera"
+    },
+    "from": {
+     "$ref": "#/$defs/from"
+    },
+    "enabled": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "facing": {
+     "anyOf": [
+      {
+       "enum": [
+        "back",
+        "front"
+       ]
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": "back"
+    },
+    "mode": {
+     "anyOf": [
+      {
+       "enum": [
+        "video",
+        "still",
+        "ar"
+       ]
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": "video"
+    },
+    "resolution": {
+     "anyOf": [
+      {
+       "enum": [
+        "720p",
+        "1080p",
+        "4k"
+       ]
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": "720p"
+    },
+    "fps": {
+     "anyOf": [
+      {
+       "type": "integer"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": 30
+    },
+    "torch": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": false
+    },
+    "zoom": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": false
+    },
+    "run_in": {
+     "anyOf": [
+      {
+       "type": "array",
+       "items": {
+        "type": "string"
+       }
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    }
+   },
+   "required": [
+    "type"
+   ],
+   "additionalProperties": false,
+   "description": "カメラ映像と静止画。露出の値も出す（04 の camera_exposure を統合）"
+  },
+  "cfg.input.depth": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "input.depth"
+    },
+    "from": {
+     "$ref": "#/$defs/from"
+    },
+    "enabled": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "smoothed": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": true
+    },
+    "min_confidence": {
+     "anyOf": [
+      {
+       "enum": [
+        "low",
+        "medium",
+        "high"
+       ]
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": "medium"
+    }
+   },
+   "required": [
+    "type"
+   ],
+   "additionalProperties": false,
+   "description": "LiDAR・深度（平面・距離・体積の元）"
+  },
+  "cfg.input.pose": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "input.pose"
+    },
+    "from": {
+     "$ref": "#/$defs/from"
+    },
+    "enabled": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "dims": {
+     "anyOf": [
+      {
+       "enum": [
+        "2d",
+        "3d"
+       ]
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": "2d"
+    },
+    "max_people": {
+     "anyOf": [
+      {
+       "type": "integer"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": 1
+    },
+    "min_confidence": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": 0.1
+    },
+    "fps": {
+     "anyOf": [
+      {
+       "type": "integer"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": 30
+    }
+   },
+   "required": [
+    "type"
+   ],
+   "additionalProperties": false,
+   "description": "骨格推定（2D／3D、複数人）"
+  },
+  "cfg.input.face": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "input.face"
+    },
+    "from": {
+     "$ref": "#/$defs/from"
+    },
+    "enabled": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "landmarks": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": false
+    }
+   },
+   "required": [
+    "type"
+   ],
+   "additionalProperties": false,
+   "description": "顔の位置（主にクラウド送信前のぼかし・写り込み判定）"
+  },
+  "cfg.input.text": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "input.text"
+    },
+    "from": {
+     "$ref": "#/$defs/from"
+    },
+    "enabled": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "level": {
+     "anyOf": [
+      {
+       "enum": [
+        "fast",
+        "accurate"
+       ]
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": "accurate"
+    },
+    "languages": {
+     "anyOf": [
+      {
+       "type": "array",
+       "items": {
+        "type": "string"
+       }
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": [
+      "ja-JP",
+      "en-US"
+     ]
+    },
+    "every_n_frames": {
+     "anyOf": [
+      {
+       "type": "integer"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": 1
+    }
+   },
+   "required": [
+    "type"
+   ],
+   "additionalProperties": false,
+   "description": "文字認識（ライブは速さ優先、静止画は正確さ優先）"
+  },
+  "cfg.input.barcode": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "input.barcode"
+    },
+    "from": {
+     "$ref": "#/$defs/from"
+    },
+    "enabled": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "symbologies": {
+     "anyOf": [
+      {
+       "type": "array",
+       "items": {
+        "enum": [
+         "qr",
+         "ean13",
+         "ean8",
+         "upce",
+         "code128",
+         "code39",
+         "itf",
+         "datamatrix",
+         "pdf417",
+         "aztec"
+        ]
+       }
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": [
+      "qr",
+      "ean13"
+     ]
+    },
+    "stable_frames": {
+     "anyOf": [
+      {
+       "type": "integer"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": 2
+    }
+   },
+   "required": [
+    "type"
+   ],
+   "additionalProperties": false,
+   "description": "バーコード・QR"
+  },
+  "cfg.input.image_classify": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "input.image_classify"
+    },
+    "from": {
+     "$ref": "#/$defs/from"
+    },
+    "enabled": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "model": {
+     "type": "string",
+     "default": "system"
+    },
+    "top_k": {
+     "anyOf": [
+      {
+       "type": "integer"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": 5
+    },
+    "min_confidence": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": 0.3
+    },
+    "every_n_frames": {
+     "anyOf": [
+      {
+       "type": "integer"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": 1
+    }
+   },
+   "required": [
+    "type"
+   ],
+   "additionalProperties": false,
+   "description": "物体・画像の分類（OS 内蔵 または 自作モデル）"
+  },
+  "cfg.input.subject_mask": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "input.subject_mask"
+    },
+    "from": {
+     "$ref": "#/$defs/from"
+    },
+    "enabled": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "kind": {
+     "anyOf": [
+      {
+       "enum": [
+        "foreground",
+        "person"
+       ]
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": "foreground"
+    },
+    "max_instances": {
+     "anyOf": [
+      {
+       "type": "integer"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": 8
+    }
+   },
+   "required": [
+    "type"
+   ],
+   "additionalProperties": false,
+   "description": "人・前景の切り抜き（インスタンスごと）"
+  },
+  "cfg.input.image_embedding": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "input.image_embedding"
+    },
+    "from": {
+     "$ref": "#/$defs/from"
+    },
+    "enabled": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "model": {
+     "type": "string",
+     "default": "system"
+    }
+   },
+   "required": [
+    "type"
+   ],
+   "additionalProperties": false,
+   "description": "画像の特徴量（似た物探し・前に見た物）"
+  },
+  "cfg.input.location": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "input.location"
+    },
+    "from": {
+     "$ref": "#/$defs/from"
+    },
+    "enabled": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "mode": {
+     "anyOf": [
+      {
+       "enum": [
+        "continuous",
+        "once",
+        "significant"
+       ]
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": "continuous"
+    },
+    "accuracy_m": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": 10
+    },
+    "interval": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/dur"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": "1s"
+    },
+    "timeout": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/dur"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": "10s"
+    },
+    "reduced_ok": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": false
+    },
+    "activity": {
+     "anyOf": [
+      {
+       "enum": [
+        "other",
+        "fitness",
+        "navigation",
+        "automotive"
+       ]
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": "other"
+    }
+   },
+   "required": [
+    "type"
+   ],
+   "additionalProperties": false,
+   "description": "位置（連続・1 回だけ・大きな移動だけ）。背景での継続は ctrl.background と組む"
+  },
+  "cfg.input.heading": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "input.heading"
+    },
+    "from": {
+     "$ref": "#/$defs/from"
+    },
+    "enabled": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "min_accuracy_deg": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": 25
+    }
+   },
+   "required": [
+    "type"
+   ],
+   "additionalProperties": false,
+   "description": "方位（コンパス）"
+  },
+  "cfg.input.motion": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "input.motion"
+    },
+    "from": {
+     "$ref": "#/$defs/from"
+    },
+    "enabled": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "hz": {
+     "anyOf": [
+      {
+       "type": "integer"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": 20
+    },
+    "window": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/dur"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": "2s"
+    }
+   },
+   "required": [
+    "type"
+   ],
+   "additionalProperties": false,
+   "description": "加速度・ジャイロ・重力・地磁気をまとめた端末の動き"
+  },
+  "cfg.input.altimeter": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "input.altimeter"
+    },
+    "from": {
+     "$ref": "#/$defs/from"
+    },
+    "enabled": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "absolute": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": false
+    }
+   },
+   "required": [
+    "type"
+   ],
+   "additionalProperties": false,
+   "description": "気圧・相対高度・絶対高度"
+  },
+  "cfg.input.pedometer": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "input.pedometer"
+    },
+    "from": {
+     "$ref": "#/$defs/from"
+    },
+    "enabled": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "history_days": {
+     "anyOf": [
+      {
+       "type": "integer"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": 0
+    }
+   },
+   "required": [
+    "type"
+   ],
+   "additionalProperties": false,
+   "description": "歩数・距離・ケイデンス、過去の履歴（閉じていた間の補い）"
+  },
+  "cfg.input.activity": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "input.activity"
+    },
+    "from": {
+     "$ref": "#/$defs/from"
+    },
+    "enabled": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "min_confidence": {
+     "anyOf": [
+      {
+       "enum": [
+        "low",
+        "medium",
+        "high"
+       ]
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": "medium"
+    }
+   },
+   "required": [
+    "type"
+   ],
+   "additionalProperties": false,
+   "description": "移動の種類（静止・歩く・走る・自転車・乗り物）"
+  },
+  "cfg.input.mic": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "input.mic"
+    },
+    "from": {
+     "$ref": "#/$defs/from"
+    },
+    "enabled": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "mode": {
+     "anyOf": [
+      {
+       "enum": [
+        "continuous",
+        "push_to_talk",
+        "on_demand"
+       ]
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": "on_demand"
+    },
+    "sample_rate": {
+     "anyOf": [
+      {
+       "type": "integer"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": 16000
+    },
+    "record_to_file": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": false
+    },
+    "codec": {
+     "anyOf": [
+      {
+       "enum": [
+        "aac",
+        "flac",
+        "pcm"
+       ]
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": "aac"
+    },
+    "max": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/dur"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": "30min"
+    },
+    "ring_buffer": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/dur"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": "0s"
+    },
+    "background": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": false
+    },
+    "echo_cancel": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": false
+    },
+    "duck_others": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": false
+    }
+   },
+   "required": [
+    "type"
+   ],
+   "additionalProperties": false,
+   "description": "マイク（1 本を複数の部品に配る。録音ファイル・直前の音・音量も出す）"
+  },
+  "cfg.input.speech": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "input.speech"
+    },
+    "from": {
+     "$ref": "#/$defs/from"
+    },
+    "enabled": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "mode": {
+     "anyOf": [
+      {
+       "enum": [
+        "dictation",
+        "commands"
+       ]
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": "dictation"
+    },
+    "source": {
+     "anyOf": [
+      {
+       "enum": [
+        "mic",
+        "file"
+       ]
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": "mic"
+    },
+    "words": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/free"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "min_confidence": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": 0.5
+    },
+    "locale": {
+     "type": "string",
+     "default": "ja-JP"
+    },
+    "on_device_only": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": true
+    },
+    "vocabulary": {
+     "type": "string"
+    },
+    "timestamps": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": false
+    },
+    "max": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/dur"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": "60s"
+    },
+    "mute_while_speaking": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": true
+    }
+   },
+   "required": [
+    "type"
+   ],
+   "additionalProperties": false,
+   "description": "音声認識。書き取り（dictation）と命令語（commands）、録音ファイルの文字起こし（source=file）"
+  },
+  "cfg.input.sound_classify": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "input.sound_classify"
+    },
+    "from": {
+     "$ref": "#/$defs/from"
+    },
+    "enabled": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "model": {
+     "type": "string",
+     "default": "system"
+    },
+    "window": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/dur"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": "1.5s"
+    },
+    "overlap": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": 0.5
+    },
+    "top_k": {
+     "anyOf": [
+      {
+       "type": "integer"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": 3
+    },
+    "labels": {
+     "anyOf": [
+      {
+       "type": "array",
+       "items": {
+        "type": "string"
+       }
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "label_map": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "type"
+   ],
+   "additionalProperties": false,
+   "description": "周りの音の分類（内蔵分類器・自作モデル。自作は教えた直後は近傍照合）"
+  },
+  "cfg.input.song_recognize": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "input.song_recognize"
+    },
+    "from": {
+     "$ref": "#/$defs/from"
+    },
+    "enabled": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "max": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/dur"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": "12s"
+    },
+    "extend_on_noisy": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/dur"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": "8s"
+    },
+    "offline_signature": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": true
+    }
+   },
+   "required": [
+    "type"
+   ],
+   "additionalProperties": false,
+   "description": "曲の認識"
+  },
+  "cfg.input.ble": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "input.ble"
+    },
+    "from": {
+     "$ref": "#/$defs/from"
+    },
+    "enabled": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "profile": {
+     "anyOf": [
+      {
+       "enum": [
+        "heart_rate",
+        "advertisement",
+        "custom"
+       ]
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": "advertisement"
+    },
+    "device": {
+     "type": "string"
+    },
+    "auto_reconnect": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": true
+    },
+    "scan_on": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/dur"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": "5s"
+    },
+    "scan_off": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/dur"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": "30s"
+    }
+   },
+   "required": [
+    "type"
+   ],
+   "additionalProperties": false,
+   "description": "BLE（心拍ベルト・広告の受信）"
+  },
+  "cfg.input.health": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "input.health"
+    },
+    "from": {
+     "$ref": "#/$defs/from"
+    },
+    "enabled": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "types": {
+     "anyOf": [
+      {
+       "type": "array",
+       "items": {
+        "type": "string"
+       }
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "background": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": false
+    },
+    "range": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/dur"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": "7d"
+    }
+   },
+   "required": [
+    "type",
+    "types"
+   ],
+   "additionalProperties": false,
+   "description": "ヘルスケアの読み取り（体重・心拍・歩数・活動）"
+  },
+  "cfg.input.photo_pick": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "input.photo_pick"
+    },
+    "from": {
+     "$ref": "#/$defs/from"
+    },
+    "enabled": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "multiple": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": false
+    },
+    "max": {
+     "anyOf": [
+      {
+       "type": "integer"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": 1
+    },
+    "media": {
+     "anyOf": [
+      {
+       "enum": [
+        "image",
+        "video",
+        "any"
+       ]
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": "image"
+    }
+   },
+   "required": [
+    "type"
+   ],
+   "additionalProperties": false,
+   "description": "写真を選ぶ（権限なしのピッカー）。撮影日時・位置も出す（06 の exif_read を統合）"
+  },
+  "cfg.input.timer": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "input.timer"
+    },
+    "from": {
+     "$ref": "#/$defs/from"
+    },
+    "enabled": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "every": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/dur"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "at": {
+     "type": "string"
+    },
+    "days": {
+     "anyOf": [
+      {
+       "type": "array",
+       "items": {
+        "enum": [
+         "mon",
+         "tue",
+         "wed",
+         "thu",
+         "fri",
+         "sat",
+         "sun"
+        ]
+       }
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "once_after": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/dur"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    }
+   },
+   "required": [
+    "type"
+   ],
+   "additionalProperties": false,
+   "description": "時刻・間隔・一回きり（rules の when からも使える）"
+  },
+  "cfg.input.region": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "input.region"
+    },
+    "from": {
+     "$ref": "#/$defs/from"
+    },
+    "enabled": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "places": {
+     "type": "string"
+    },
+    "min_radius_m": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": 150
+    }
+   },
+   "required": [
+    "type",
+    "places"
+   ],
+   "additionalProperties": false,
+   "description": "場所に入った／出た"
+  },
+  "cfg.input.notification_response": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "input.notification_response"
+    },
+    "from": {
+     "$ref": "#/$defs/from"
+    },
+    "enabled": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    }
+   },
+   "required": [
+    "type"
+   ],
+   "additionalProperties": false,
+   "description": "通知のタップ・ボタン"
+  },
+  "cfg.input.app_intent": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "input.app_intent"
+    },
+    "from": {
+     "$ref": "#/$defs/from"
+    },
+    "enabled": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "entry": {
+     "type": "string"
+    },
+    "phrase": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "type",
+    "entry"
+   ],
+   "additionalProperties": false,
+   "description": "外からの入口（ショートカット・Siri・アクションボタン・ウィジェット・コントロール）。土台の汎用 Intent に引数で小アプリを指す"
+  },
+  "cfg.input.share_inbox": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "input.share_inbox"
+    },
+    "from": {
+     "$ref": "#/$defs/from"
+    },
+    "enabled": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "accepts": {
+     "anyOf": [
+      {
+       "type": "array",
+       "items": {
+        "enum": [
+         "image",
+         "text",
+         "url",
+         "file"
+        ]
+       }
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": [
+      "image"
+     ]
+    }
+   },
+   "required": [
+    "type"
+   ],
+   "additionalProperties": false,
+   "description": "他アプリからの共有の受け口"
+  },
+  "cfg.input.weather": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "input.weather"
+    },
+    "from": {
+     "$ref": "#/$defs/from"
+    },
+    "enabled": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "fields": {
+     "anyOf": [
+      {
+       "type": "array",
+       "items": {
+        "enum": [
+         "condition",
+         "temperature",
+         "humidity",
+         "wind",
+         "precipitation"
+        ]
+       }
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": [
+      "condition",
+      "temperature"
+     ]
+    },
+    "historical": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": false
+    },
+    "cache_km": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": 1
+    },
+    "cache": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/dur"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": "60min"
+    }
+   },
+   "required": [
+    "type"
+   ],
+   "additionalProperties": false,
+   "description": "天気（現在・過去）"
+  },
+  "cfg.input.touch": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "input.touch"
+    },
+    "from": {
+     "$ref": "#/$defs/from"
+    },
+    "enabled": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    }
+   },
+   "required": [
+    "type"
+   ],
+   "additionalProperties": false,
+   "description": "画面の触れ方（録画・修正モード・ゲーム用の生の入力）"
+  },
+  "cfg.input.device_state": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "input.device_state"
+    },
+    "from": {
+     "$ref": "#/$defs/from"
+    },
+    "enabled": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "poll": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/dur"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": "60s"
+    }
+   },
+   "required": [
+    "type"
+   ],
+   "additionalProperties": false,
+   "description": "電池・充電・省電力・熱・空きメモリ・空き容量"
+  },
+  "cfg.input.network": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "input.network"
+    },
+    "from": {
+     "$ref": "#/$defs/from"
+    },
+    "enabled": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    }
+   },
+   "required": [
+    "type"
+   ],
+   "additionalProperties": false,
+   "description": "回線の状態（オンライン・従量制）"
+  },
+  "cfg.input.device_event": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "input.device_event"
+    },
+    "from": {
+     "$ref": "#/$defs/from"
+    },
+    "enabled": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "devices": {
+     "type": "string"
+    },
+    "dedupe": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/dur"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": "5s"
+    }
+   },
+   "required": [
+    "type"
+   ],
+   "additionalProperties": false,
+   "description": "外の機器からの状態変化（webhook・BLE・HomeKit・PC）を一本化"
+  },
+  "cfg.proc.threshold": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "proc.threshold"
+    },
+    "from": {
+     "$ref": "#/$defs/from"
+    },
+    "enabled": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "above": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "below": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "bands": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/free"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "hysteresis": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": 0
+    },
+    "hold": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/dur"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": "0s"
+    }
+   },
+   "required": [
+    "type"
+   ],
+   "additionalProperties": false,
+   "description": "しきい値・帯・ヒステリシス・「T 秒続いたら」（10 の hold_for を統合）"
+  },
+  "cfg.proc.smooth": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "proc.smooth"
+    },
+    "from": {
+     "$ref": "#/$defs/from"
+    },
+    "enabled": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "method": {
+     "anyOf": [
+      {
+       "enum": [
+        "ema",
+        "moving_avg",
+        "kalman",
+        "one_euro",
+        "majority"
+       ]
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": "ema"
+    },
+    "window": {
+     "anyOf": [
+      {
+       "type": "integer"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": 3
+    },
+    "alpha": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": 0.3
+    },
+    "min_cutoff": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": 1.0
+    },
+    "beta": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": 0.02
+    }
+   },
+   "required": [
+    "type"
+   ],
+   "additionalProperties": false,
+   "description": "なめらかにする（EMA・移動平均・カルマン・One Euro・多数決）"
+  },
+  "cfg.proc.distance_speed": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "proc.distance_speed"
+    },
+    "from": {
+     "$ref": "#/$defs/from"
+    },
+    "enabled": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "count_when": {
+     "type": "string"
+    },
+    "pace_window_m": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": 200
+    }
+   },
+   "required": [
+    "type"
+   ],
+   "additionalProperties": false,
+   "description": "距離・速度・ペース・移動時間（数える条件つき）"
+  },
+  "cfg.proc.aggregate": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "proc.aggregate"
+    },
+    "from": {
+     "$ref": "#/$defs/from"
+    },
+    "enabled": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "source": {
+     "type": "string"
+    },
+    "op": {
+     "anyOf": [
+      {
+       "enum": [
+        "count",
+        "sum",
+        "avg",
+        "min",
+        "max",
+        "consecutive_days",
+        "top",
+        "split_by_distance",
+        "group"
+       ]
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": "count"
+    },
+    "field": {
+     "type": "string"
+    },
+    "group": {
+     "type": "string"
+    },
+    "period": {
+     "anyOf": [
+      {
+       "enum": [
+        "day",
+        "week",
+        "month",
+        "year",
+        "set",
+        "session"
+       ]
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "limit": {
+     "anyOf": [
+      {
+       "type": "integer"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": 10
+    }
+   },
+   "required": [
+    "type"
+   ],
+   "additionalProperties": false,
+   "description": "集計（数・合計・平均・連続日数・区切りごと・上位 N）"
+  },
+  "cfg.proc.settle": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "proc.settle"
+    },
+    "from": {
+     "$ref": "#/$defs/from"
+    },
+    "enabled": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "source": {
+     "type": "string"
+    },
+    "payer": {
+     "type": "string",
+     "default": "payer"
+    },
+    "amount": {
+     "type": "string",
+     "default": "amount"
+    },
+    "members": {
+     "type": "string"
+    },
+    "members_count": {
+     "type": "string"
+    },
+    "round": {
+     "anyOf": [
+      {
+       "type": "integer"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": 1
+    }
+   },
+   "required": [
+    "type"
+   ],
+   "additionalProperties": false,
+   "description": "精算（割り勘）。立替の表から一人あたり・各人の差し引き・「誰が誰にいくら払えば終わるか」を出す"
+  },
+  "cfg.proc.filter": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "proc.filter"
+    },
+    "from": {
+     "$ref": "#/$defs/from"
+    },
+    "enabled": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "when": {
+     "type": "string"
+    },
+    "dedupe": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/dur"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    }
+   },
+   "required": [
+    "type",
+    "when"
+   ],
+   "additionalProperties": false,
+   "description": "条件で通す・重複を除く"
+  },
+  "cfg.proc.ask_ai": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "proc.ask_ai"
+    },
+    "from": {
+     "$ref": "#/$defs/from"
+    },
+    "enabled": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "engine": {
+     "anyOf": [
+      {
+       "enum": [
+        "on_device",
+        "cloud",
+        "on_device_then_cloud"
+       ]
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": "on_device"
+    },
+    "provider": {
+     "anyOf": [
+      {
+       "enum": [
+        "auto",
+        "claude",
+        "gemini"
+       ]
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": "auto"
+    },
+    "prompt": {
+     "type": "string"
+    },
+    "input": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/free"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "output": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/free"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "validate": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/free"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "cache": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": false
+    },
+    "on_refused": {
+     "anyOf": [
+      {
+       "enum": [
+        "skip",
+        "show"
+       ]
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": "skip"
+    },
+    "split_on_overflow": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": false
+    },
+    "consent": {
+     "anyOf": [
+      {
+       "enum": [
+        "per_request",
+        "once",
+        "none"
+       ]
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": "per_request"
+    },
+    "redact": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/ref"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "timeout": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/dur"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": "20s"
+    }
+   },
+   "required": [
+    "type",
+    "prompt",
+    "output"
+   ],
+   "additionalProperties": false,
+   "description": "AI に聞く（端末内 LLM／クラウドの Claude・Gemini。文字・画像・音声を入力に、型つきで受け取る）。画像について聞く・構造化取り出し・意図の分類もこれ"
+  },
+  "cfg.proc.format": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "proc.format"
+    },
+    "from": {
+     "$ref": "#/$defs/from"
+    },
+    "enabled": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "template": {
+     "type": "string"
+    },
+    "reading": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": false
+    }
+   },
+   "required": [
+    "type",
+    "template"
+   ],
+   "additionalProperties": false,
+   "description": "文字のひな型（日付・数値の書式、読み上げ用の日本語読み、ファイル名）。03 speech_text・05 export_name・06 template のスクリプトを昇格"
+  },
+  "cfg.proc.extract": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "proc.extract"
+    },
+    "from": {
+     "$ref": "#/$defs/from"
+    },
+    "enabled": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "pattern": {
+     "type": "string"
+    },
+    "normalize": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": true
+    }
+   },
+   "required": [
+    "type",
+    "pattern"
+   ],
+   "additionalProperties": false,
+   "description": "正規表現で取り出す（ハッシュタグ・柱番号・成分表示・式）"
+  },
+  "cfg.proc.text_normalize": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "proc.text_normalize"
+    },
+    "from": {
+     "$ref": "#/$defs/from"
+    },
+    "enabled": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "ops": {
+     "anyOf": [
+      {
+       "type": "array",
+       "items": {
+        "enum": [
+         "nfkc",
+         "lower",
+         "kata_to_hira",
+         "strip_markdown"
+        ]
+       }
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": [
+      "nfkc",
+      "lower",
+      "kata_to_hira"
+     ]
+    }
+   },
+   "required": [
+    "type"
+   ],
+   "additionalProperties": false,
+   "description": "文字の正規化（NFKC・小文字・カタカナ→ひらがな・Markdown 除去）"
+  },
+  "cfg.proc.image_resize": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "proc.image_resize"
+    },
+    "from": {
+     "$ref": "#/$defs/from"
+    },
+    "enabled": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "long_edge": {
+     "anyOf": [
+      {
+       "type": "integer"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": 2048
+    },
+    "format": {
+     "anyOf": [
+      {
+       "enum": [
+        "heic",
+        "jpeg",
+        "png"
+       ]
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": "heic"
+    },
+    "quality": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": 0.8
+    },
+    "thumb": {
+     "anyOf": [
+      {
+       "type": "integer"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": 256
+    }
+   },
+   "required": [
+    "type"
+   ],
+   "additionalProperties": false,
+   "description": "画像の縮小・形式変換・縮小版"
+  },
+  "cfg.proc.redact": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "proc.redact"
+    },
+    "from": {
+     "$ref": "#/$defs/from"
+    },
+    "enabled": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "faces": {
+     "anyOf": [
+      {
+       "enum": [
+        "blur",
+        "none"
+       ]
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": "blur"
+    },
+    "persons": {
+     "anyOf": [
+      {
+       "enum": [
+        "mask",
+        "none"
+       ]
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": "none"
+    },
+    "strip_exif": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": true
+    },
+    "max_side": {
+     "anyOf": [
+      {
+       "type": "integer"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": 1024
+    }
+   },
+   "required": [
+    "type"
+   ],
+   "additionalProperties": false,
+   "description": "クラウドに送る前の加工（顔ぼかし・人の塗り・EXIF 削除・縮小）。クラウドに画像を送る全部品の既定"
+  },
+  "cfg.proc.gps_clean": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "proc.gps_clean"
+    },
+    "from": {
+     "$ref": "#/$defs/from"
+    },
+    "enabled": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "max_accuracy_m": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": 30
+    },
+    "max_speed_mps": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": 12
+    },
+    "max_accel_mps2": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": 6
+    },
+    "lost_after": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/dur"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": "15s"
+    },
+    "dead_reckoning": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": false
+    },
+    "smoother": {
+     "anyOf": [
+      {
+       "enum": [
+        "kalman",
+        "ema",
+        "none"
+       ]
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": "kalman"
+    }
+   },
+   "required": [
+    "type"
+   ],
+   "additionalProperties": false,
+   "description": "位置の品質ゲート（精度・飛び・速度・加速度で捨てる。喪失の判定・推定前進）"
+  },
+  "cfg.proc.geocode": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "proc.geocode"
+    },
+    "from": {
+     "$ref": "#/$defs/from"
+    },
+    "enabled": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "direction": {
+     "anyOf": [
+      {
+       "enum": [
+        "reverse",
+        "forward"
+       ]
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": "reverse"
+    },
+    "precision": {
+     "anyOf": [
+      {
+       "enum": [
+        "place",
+        "city",
+        "none"
+       ]
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": "place"
+    },
+    "snap_to_places": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": true
+    },
+    "offline": {
+     "anyOf": [
+      {
+       "enum": [
+        "queue",
+        "skip"
+       ]
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": "queue"
+    }
+   },
+   "required": [
+    "type"
+   ],
+   "additionalProperties": false,
+   "description": "住所⇔座標・地名。登録地への丸め（08 place_tag を統合）"
+  },
+  "cfg.proc.place_search": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "proc.place_search"
+    },
+    "from": {
+     "$ref": "#/$defs/from"
+    },
+    "enabled": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "kind": {
+     "anyOf": [
+      {
+       "enum": [
+        "text",
+        "suggest",
+        "nearby"
+       ]
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": "text"
+    },
+    "categories": {
+     "anyOf": [
+      {
+       "type": "array",
+       "items": {
+        "type": "string"
+       }
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "max_results": {
+     "anyOf": [
+      {
+       "type": "integer"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": 20
+    }
+   },
+   "required": [
+    "type"
+   ],
+   "additionalProperties": false,
+   "description": "場所の検索・候補・周辺カテゴリ"
+  },
+  "cfg.proc.route": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "proc.route"
+    },
+    "from": {
+     "$ref": "#/$defs/from"
+    },
+    "enabled": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "transport": {
+     "anyOf": [
+      {
+       "enum": [
+        "walk",
+        "car",
+        "transit",
+        "cycle"
+       ]
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": "walk"
+    },
+    "alternates": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": true
+    }
+   },
+   "required": [
+    "type"
+   ],
+   "additionalProperties": false,
+   "description": "経路計算"
+  },
+  "cfg.proc.route_tracker": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "proc.route_tracker"
+    },
+    "from": {
+     "$ref": "#/$defs/from"
+    },
+    "enabled": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "off_route_m": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": 40
+    },
+    "announce_at_m": {
+     "anyOf": [
+      {
+       "type": "array",
+       "items": {
+        "type": "number"
+       }
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": [
+      200,
+      50
+     ]
+    },
+    "arrive_m": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": 20
+    }
+   },
+   "required": [
+    "type"
+   ],
+   "additionalProperties": false,
+   "description": "経路の追従（残り距離・次の指示・外れ・到着）"
+  },
+  "cfg.proc.polyline_simplify": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "proc.polyline_simplify"
+    },
+    "from": {
+     "$ref": "#/$defs/from"
+    },
+    "enabled": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "tolerance_m": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": 5
+    },
+    "encoding": {
+     "anyOf": [
+      {
+       "enum": [
+        "polyline",
+        "geojson"
+       ]
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": "polyline"
+    }
+   },
+   "required": [
+    "type"
+   ],
+   "additionalProperties": false,
+   "description": "線の間引き・エンコード"
+  },
+  "cfg.proc.privacy_zone": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "proc.privacy_zone"
+    },
+    "from": {
+     "$ref": "#/$defs/from"
+    },
+    "enabled": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "radius_m": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": 200
+    },
+    "mode": {
+     "anyOf": [
+      {
+       "enum": [
+        "trim",
+        "circles"
+       ]
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": "trim"
+    }
+   },
+   "required": [
+    "type"
+   ],
+   "additionalProperties": false,
+   "description": "自宅などを隠す（共有・書き出し・AI 送信の前）"
+  },
+  "cfg.proc.sun_phase": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "proc.sun_phase"
+    },
+    "from": {
+     "$ref": "#/$defs/from"
+    },
+    "enabled": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "twilight": {
+     "anyOf": [
+      {
+       "enum": [
+        "official",
+        "civil"
+       ]
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": "official"
+    }
+   },
+   "required": [
+    "type"
+   ],
+   "additionalProperties": false,
+   "description": "日の出・日の入り・夜か"
+  },
+  "cfg.proc.nearest": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "proc.nearest"
+    },
+    "from": {
+     "$ref": "#/$defs/from"
+    },
+    "enabled": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "table": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/ident"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "k": {
+     "anyOf": [
+      {
+       "type": "integer"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": 5
+    },
+    "max_dist": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": 0.5
+    }
+   },
+   "required": [
+    "type",
+    "table"
+   ],
+   "additionalProperties": false,
+   "description": "特徴量の近傍検索（前に見た物・似た物）"
+  },
+  "cfg.proc.image_generate": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "proc.image_generate"
+    },
+    "from": {
+     "$ref": "#/$defs/from"
+    },
+    "enabled": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "prompt": {
+     "type": "string"
+    },
+    "engine": {
+     "anyOf": [
+      {
+       "enum": [
+        "on_device",
+        "cloud"
+       ]
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": "on_device"
+    },
+    "style": {
+     "anyOf": [
+      {
+       "enum": [
+        "illustration",
+        "photo",
+        "icon",
+        "sketch",
+        "animation"
+       ]
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": "illustration"
+    },
+    "aspect": {
+     "anyOf": [
+      {
+       "enum": [
+        "1:1",
+        "4:3",
+        "3:4",
+        "16:9"
+       ]
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": 61
+    }
+   },
+   "required": [
+    "type"
+   ],
+   "additionalProperties": false,
+   "description": "画像生成"
+  },
+  "cfg.proc.translate": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "proc.translate"
+    },
+    "from": {
+     "$ref": "#/$defs/from"
+    },
+    "enabled": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "to": {
+     "type": "string",
+     "default": "ja"
+    },
+    "cloud_fallback": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": false
+    }
+   },
+   "required": [
+    "type"
+   ],
+   "additionalProperties": false,
+   "description": "翻訳（端末内、対応外はクラウド）"
+  },
+  "cfg.proc.capture_quality": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "proc.capture_quality"
+    },
+    "from": {
+     "$ref": "#/$defs/from"
+    },
+    "enabled": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "checks": {
+     "anyOf": [
+      {
+       "type": "array",
+       "items": {
+        "enum": [
+         "dark",
+         "blur",
+         "tilt",
+         "small",
+         "distance",
+         "low_confidence"
+        ]
+       }
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": [
+      "dark",
+      "blur"
+     ]
+    },
+    "hold": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/dur"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": "2s"
+    }
+   },
+   "required": [
+    "type"
+   ],
+   "additionalProperties": false,
+   "description": "撮影品質（暗い・ぶれ・傾き・小さすぎ・距離）。04 light_check を統合"
+  },
+  "cfg.proc.joint_angle": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "proc.joint_angle"
+    },
+    "from": {
+     "$ref": "#/$defs/from"
+    },
+    "enabled": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "angles": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/free"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "use_3d": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": false
+    }
+   },
+   "required": [
+    "type",
+    "angles"
+   ],
+   "additionalProperties": false,
+   "description": "関節角度（3 点・線と鉛直・x のずれの比）"
+  },
+  "cfg.proc.rep_counter": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "proc.rep_counter"
+    },
+    "from": {
+     "$ref": "#/$defs/from"
+    },
+    "enabled": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "top": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "bottom": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "direction": {
+     "anyOf": [
+      {
+       "enum": [
+        "down_first",
+        "up_first"
+       ]
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": "down_first"
+    },
+    "partial_band": {
+     "anyOf": [
+      {
+       "type": "array",
+       "items": {
+        "type": "number"
+       }
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "min_rep": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/dur"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": "500ms"
+    },
+    "max_rep": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/dur"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": "8s"
+    },
+    "spec": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/free"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "calib": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/ref"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "model": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "type"
+   ],
+   "additionalProperties": false,
+   "description": "往復を数える（ヒステリシス・最短最長・浅い回・小モデルへの差し替え）"
+  },
+  "cfg.proc.subject_lock": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "proc.subject_lock"
+    },
+    "from": {
+     "$ref": "#/$defs/from"
+    },
+    "enabled": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "pick": {
+     "anyOf": [
+      {
+       "enum": [
+        "largest_center",
+        "largest",
+        "leftmost",
+        "rightmost"
+       ]
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": "largest_center"
+    },
+    "relock_on": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/refs"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "lost_after": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/dur"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": "700ms"
+    }
+   },
+   "required": [
+    "type"
+   ],
+   "additionalProperties": false,
+   "description": "主役 1 人を固定（複数人の中から）"
+  },
+  "cfg.proc.in_frame_check": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "proc.in_frame_check"
+    },
+    "from": {
+     "$ref": "#/$defs/from"
+    },
+    "enabled": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "required_joints": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/free"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "min_confidence": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": 0.3
+    },
+    "edge_margin": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": 0.05
+    },
+    "debounce": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/dur"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": "1s"
+    }
+   },
+   "required": [
+    "type",
+    "required_joints"
+   ],
+   "additionalProperties": false,
+   "description": "必要な関節が画面内か（欠けた関節と方向）"
+  },
+  "cfg.proc.view_estimate": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "proc.view_estimate"
+    },
+    "from": {
+     "$ref": "#/$defs/from"
+    },
+    "enabled": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    }
+   },
+   "required": [
+    "type"
+   ],
+   "additionalProperties": false,
+   "description": "体の向き（横・正面・斜め・寝）"
+  },
+  "cfg.proc.hold_timer": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "proc.hold_timer"
+    },
+    "from": {
+     "$ref": "#/$defs/from"
+    },
+    "enabled": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "condition": {
+     "type": "string"
+    },
+    "grace": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/dur"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": "1s"
+    },
+    "target": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/dur"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    }
+   },
+   "required": [
+    "type",
+    "condition"
+   ],
+   "additionalProperties": false,
+   "description": "姿勢の保持時間（プランクなど）"
+  },
+  "cfg.proc.form_rules": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "proc.form_rules"
+    },
+    "from": {
+     "$ref": "#/$defs/from"
+    },
+    "enabled": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "rules": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/free"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "evaluate_at": {
+     "anyOf": [
+      {
+       "enum": [
+        "rep_end",
+        "continuous"
+       ]
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": "rep_end"
+    }
+   },
+   "required": [
+    "type",
+    "rules"
+   ],
+   "additionalProperties": false,
+   "description": "フォーム規則（条件式→違反・点数・関節の色）"
+  },
+  "cfg.proc.cue_scheduler": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "proc.cue_scheduler"
+    },
+    "from": {
+     "$ref": "#/$defs/from"
+    },
+    "enabled": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "priority": {
+     "anyOf": [
+      {
+       "type": "array",
+       "items": {
+        "type": "string"
+       }
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "min_interval": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/dur"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": "4s"
+    },
+    "max_per_rep": {
+     "anyOf": [
+      {
+       "type": "integer"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": 1
+    },
+    "after_count_voice": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": true
+    }
+   },
+   "required": [
+    "type",
+    "priority"
+   ],
+   "additionalProperties": false,
+   "description": "声の指示の順番係（優先度・間隔・1 回 1 つ）"
+  },
+  "cfg.proc.gesture_trigger": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "proc.gesture_trigger"
+    },
+    "from": {
+     "$ref": "#/$defs/from"
+    },
+    "enabled": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "pose": {
+     "anyOf": [
+      {
+       "enum": [
+        "hand_above_head",
+        "both_hands_up",
+        "t_pose"
+       ]
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": "hand_above_head"
+    },
+    "hold": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/dur"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": "1s"
+    }
+   },
+   "required": [
+    "type"
+   ],
+   "additionalProperties": false,
+   "description": "身ぶりの合図（手を頭の上に）"
+  },
+  "cfg.proc.calibration": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "proc.calibration"
+    },
+    "from": {
+     "$ref": "#/$defs/from"
+    },
+    "enabled": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "steps": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/free"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "table": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/ident"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    }
+   },
+   "required": [
+    "type",
+    "steps",
+    "table"
+   ],
+   "additionalProperties": false,
+   "description": "較正（立った姿勢・いちばん深い姿勢を測って表に書く）"
+  },
+  "cfg.proc.image_pipeline": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "proc.image_pipeline"
+    },
+    "from": {
+     "$ref": "#/$defs/from"
+    },
+    "enabled": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "ops": {
+     "anyOf": [
+      {
+       "type": "array",
+       "items": {
+        "type": "string"
+       }
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "color_space": {
+     "anyOf": [
+      {
+       "enum": [
+        "display_p3",
+        "srgb"
+       ]
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": "display_p3"
+    },
+    "proxy_long_edge": {
+     "anyOf": [
+      {
+       "type": "integer"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": 2048
+    }
+   },
+   "required": [
+    "type"
+   ],
+   "additionalProperties": false,
+   "description": "非破壊の画像編集（手順の列から描画。プレビューと原寸）"
+  },
+  "cfg.proc.script": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "proc.script"
+    },
+    "from": {
+     "$ref": "#/$defs/from"
+    },
+    "enabled": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "code": {
+     "type": "string"
+    },
+    "out": {
+     "anyOf": [
+      {
+       "type": "array",
+       "items": {
+        "type": "string"
+       }
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "max_ms": {
+     "anyOf": [
+      {
+       "type": "integer"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": 5
+    },
+    "memory_mb": {
+     "anyOf": [
+      {
+       "type": "integer"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": 16
+    }
+   },
+   "required": [
+    "type",
+    "code"
+   ],
+   "additionalProperties": false,
+   "description": "逃げ道（スクリプト）。入出力が決まった箱の中の小さな JS。ネット不可・時間とメモリに上限"
+  },
+  "cfg.output.speak": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "output.speak"
+    },
+    "from": {
+     "$ref": "#/$defs/from"
+    },
+    "enabled": {
+     "type": "string"
+    },
+    "voice": {
+     "type": "string",
+     "default": "ja-JP"
+    },
+    "rate": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": 0.5
+    },
+    "duck": {
+     "anyOf": [
+      {
+       "enum": [
+        "never",
+        "speaking",
+        "always"
+       ]
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": "speaking"
+    },
+    "phrases": {
+     "type": "string"
+    },
+    "numbers": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "type"
+   ],
+   "additionalProperties": false,
+   "description": "読み上げ（他の音を下げる・通話中は保留・録音済みの数字を先に使う）"
+  },
+  "cfg.output.sound": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "output.sound"
+    },
+    "from": {
+     "$ref": "#/$defs/from"
+    },
+    "enabled": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "clips": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/free"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "respect_silent": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": true
+    }
+   },
+   "required": [
+    "type"
+   ],
+   "additionalProperties": false,
+   "description": "効果音（共有ライブラリの音だけ）"
+  },
+  "cfg.output.haptic": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "output.haptic"
+    },
+    "from": {
+     "$ref": "#/$defs/from"
+    },
+    "enabled": {
+     "type": "string"
+    },
+    "pattern": {
+     "anyOf": [
+      {
+       "enum": [
+        "light",
+        "medium",
+        "heavy",
+        "success",
+        "warning",
+        "error",
+        "selection",
+        "tick"
+       ]
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": "light"
+    }
+   },
+   "required": [
+    "type"
+   ],
+   "additionalProperties": false,
+   "description": "振動（型は名前で選ぶ）"
+  },
+  "cfg.output.notify": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "output.notify"
+    },
+    "from": {
+     "$ref": "#/$defs/from"
+    },
+    "enabled": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "text": {
+     "type": "string"
+    },
+    "content": {
+     "anyOf": [
+      {
+       "enum": [
+        "full",
+        "generic"
+       ]
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": "full"
+    },
+    "interruption": {
+     "anyOf": [
+      {
+       "enum": [
+        "passive",
+        "active",
+        "time_sensitive"
+       ]
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": "active"
+    },
+    "actions": {
+     "anyOf": [
+      {
+       "type": "array",
+       "items": {
+        "type": "string"
+       }
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "thread": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "type"
+   ],
+   "additionalProperties": false,
+   "description": "通知（すぐ・予約。中身を隠す・ボタン・時間指定の割り込み）。予約は土台が 64 件を全小アプリで配分"
+  },
+  "cfg.output.pc": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "output.pc"
+    },
+    "from": {
+     "$ref": "#/$defs/from"
+    },
+    "enabled": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "kind": {
+     "anyOf": [
+      {
+       "enum": [
+        "event",
+        "desktop_notify",
+        "job"
+       ]
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": "event"
+    },
+    "job": {
+     "type": "string"
+    },
+    "wifi_only": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": false
+    }
+   },
+   "required": [
+    "type"
+   ],
+   "additionalProperties": false,
+   "description": "PC に送る（出来事・デスクトップ通知・作業の依頼）。表とファイルの控えは data.sync が受け持つ"
+  },
+  "cfg.output.live_activity": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "output.live_activity"
+    },
+    "from": {
+     "$ref": "#/$defs/from"
+    },
+    "enabled": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "template": {
+     "anyOf": [
+      {
+       "enum": [
+        "metrics",
+        "progress",
+        "status"
+       ]
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": "metrics"
+    },
+    "fields": {
+     "anyOf": [
+      {
+       "type": "array",
+       "items": {
+        "type": "string"
+       }
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "min_interval": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/dur"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": "5s"
+    },
+    "end_after": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/dur"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": "8h"
+    }
+   },
+   "required": [
+    "type",
+    "fields"
+   ],
+   "additionalProperties": false,
+   "description": "ロック画面・Dynamic Island の継続表示（雛形は土台。小アプリは値だけ）"
+  },
+  "cfg.output.export": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "output.export"
+    },
+    "from": {
+     "$ref": "#/$defs/from"
+    },
+    "enabled": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "source": {
+     "type": "string"
+    },
+    "formats": {
+     "anyOf": [
+      {
+       "type": "array",
+       "items": {
+        "enum": [
+         "markdown",
+         "json",
+         "json_zip",
+         "pdf",
+         "csv",
+         "gpx",
+         "heic",
+         "jpeg",
+         "png"
+        ]
+       }
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "include_files": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": true
+    },
+    "pdf_renderer": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/ref"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "then": {
+     "anyOf": [
+      {
+       "enum": [
+        "share",
+        "save",
+        "pc",
+        "none"
+       ]
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": "share"
+    }
+   },
+   "required": [
+    "type",
+    "formats"
+   ],
+   "additionalProperties": false,
+   "description": "ファイルに書き出す（Markdown・JSON+ZIP・PDF・CSV・GPX・画像）"
+  },
+  "cfg.output.share": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "output.share"
+    },
+    "from": {
+     "$ref": "#/$defs/from"
+    },
+    "enabled": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    }
+   },
+   "required": [
+    "type"
+   ],
+   "additionalProperties": false,
+   "description": "共有シート"
+  },
+  "cfg.output.open": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "output.open"
+    },
+    "from": {
+     "$ref": "#/$defs/from"
+    },
+    "enabled": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "kind": {
+     "anyOf": [
+      {
+       "enum": [
+        "url",
+        "maps",
+        "settings",
+        "app"
+       ]
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": "url"
+    },
+    "confirm": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": true
+    }
+   },
+   "required": [
+    "type"
+   ],
+   "additionalProperties": false,
+   "description": "外を開く（URL・他の地図アプリ・OS の設定）。URL は確認を挟む"
+  },
+  "cfg.output.light": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "output.light"
+    },
+    "from": {
+     "$ref": "#/$defs/from"
+    },
+    "enabled": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "target": {
+     "anyOf": [
+      {
+       "enum": [
+        "torch",
+        "screen"
+       ]
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": "torch"
+    },
+    "level": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": 1.0
+    }
+   },
+   "required": [
+    "type"
+   ],
+   "additionalProperties": false,
+   "description": "ライト（背面のトーチ、または画面の縁を白く・明るさ最大）"
+  },
+  "cfg.output.keep_awake": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "output.keep_awake"
+    },
+    "from": {
+     "$ref": "#/$defs/from"
+    },
+    "enabled": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "when": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "type"
+   ],
+   "additionalProperties": false,
+   "description": "画面を点けたまま"
+  },
+  "cfg.output.health_write": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "output.health_write"
+    },
+    "from": {
+     "$ref": "#/$defs/from"
+    },
+    "enabled": {
+     "type": "string"
+    },
+    "kind": {
+     "anyOf": [
+      {
+       "enum": [
+        "workout",
+        "nutrition",
+        "body_mass"
+       ]
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "activity": {
+     "type": "string"
+    },
+    "kcal": {
+     "type": "string"
+    },
+    "route": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": false
+    }
+   },
+   "required": [
+    "type",
+    "kind"
+   ],
+   "additionalProperties": false,
+   "description": "ヘルスケアに書く（ワークアウト・経路・栄養・体重）"
+  },
+  "cfg.output.device_control": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "output.device_control"
+    },
+    "from": {
+     "$ref": "#/$defs/from"
+    },
+    "enabled": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "drivers": {
+     "anyOf": [
+      {
+       "type": "array",
+       "items": {
+        "enum": [
+         "switchbot_cloud",
+         "switchbot_ble",
+         "homekit",
+         "pc_agent"
+        ]
+       }
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "timeout": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/dur"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": "8s"
+    },
+    "confirm_for": {
+     "anyOf": [
+      {
+       "type": "array",
+       "items": {
+        "type": "string"
+       }
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    }
+   },
+   "required": [
+    "type",
+    "drivers"
+   ],
+   "additionalProperties": false,
+   "description": "家電操作（SwitchBot・HomeKit・PC。経路の選択と再送は中で）"
+  },
+  "cfg.data.query": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "data.query"
+    },
+    "from": {
+     "$ref": "#/$defs/from"
+    },
+    "enabled": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "source": {
+     "type": "string"
+    },
+    "search": {
+     "type": "string"
+    },
+    "q": {
+     "type": "string"
+    },
+    "limit": {
+     "anyOf": [
+      {
+       "type": "integer"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": 50
+    },
+    "live": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": true
+    },
+    "debounce": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/dur"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": "150ms"
+    }
+   },
+   "required": [
+    "type",
+    "source"
+   ],
+   "additionalProperties": false,
+   "description": "表を読む（条件・並び・全文検索・変化の購読）。画面の source もこれに展開される"
+  },
+  "cfg.data.write": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "data.write"
+    },
+    "from": {
+     "$ref": "#/$defs/from"
+    },
+    "enabled": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "table": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/ident"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "op": {
+     "anyOf": [
+      {
+       "enum": [
+        "insert",
+        "update",
+        "upsert",
+        "delete",
+        "soft_delete"
+       ]
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": "insert"
+    },
+    "values": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/free"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "batch_every": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/dur"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": "0s"
+    },
+    "revision": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": false
+    }
+   },
+   "required": [
+    "type",
+    "table"
+   ],
+   "additionalProperties": false,
+   "description": "表に書く（追加・更新・削除・まとめ書き・取引）。01 transaction と 03 buffer を統合"
+  },
+  "cfg.data.files": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "data.files"
+    },
+    "from": {
+     "$ref": "#/$defs/from"
+    },
+    "enabled": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "kind": {
+     "type": "string"
+    },
+    "keep_local": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/dur"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "offload": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": true
+    },
+    "protection": {
+     "anyOf": [
+      {
+       "enum": [
+        "until_first_unlock",
+        "complete"
+       ]
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": "until_first_unlock"
+    }
+   },
+   "required": [
+    "type",
+    "kind"
+   ],
+   "additionalProperties": false,
+   "description": "大きなファイル（写真・音声・骨格・録画）の置き場。PC へ控え、容量超えで端末から外し、PC から取り戻す（06 fetch_from_pc を統合）"
+  },
+  "cfg.data.sample_collect": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "data.sample_collect"
+    },
+    "from": {
+     "$ref": "#/$defs/from"
+    },
+    "enabled": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "table": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/ident"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "crop_side": {
+     "anyOf": [
+      {
+       "type": "integer"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": 384
+    },
+    "priority_if_corrected": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": true
+    }
+   },
+   "required": [
+    "type",
+    "table"
+   ],
+   "additionalProperties": false,
+   "description": "学習サンプルを集める（切り抜き＋確定ラベル→PC で学習）"
+  },
+  "cfg.ctrl.state_machine": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "ctrl.state_machine"
+    },
+    "from": {
+     "$ref": "#/$defs/from"
+    },
+    "enabled": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "initial": {
+     "type": "string"
+    },
+    "states": {
+     "anyOf": [
+      {
+       "type": "object",
+       "propertyNames": {
+        "pattern": "^[a-z][a-z0-9_]*$"
+       },
+       "additionalProperties": {
+        "$ref": "#/$defs/fsm_state"
+       }
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    }
+   },
+   "required": [
+    "type",
+    "initial",
+    "states"
+   ],
+   "additionalProperties": false,
+   "description": "状態の切り替え（入る時の動作・時間での遷移）"
+  },
+  "cfg.ctrl.background": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "ctrl.background"
+    },
+    "from": {
+     "$ref": "#/$defs/from"
+    },
+    "enabled": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "kind": {
+     "anyOf": [
+      {
+       "enum": [
+        "location",
+        "audio",
+        "workout"
+       ]
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "while": {
+     "type": "string"
+    },
+    "parts": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/refs"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "journal": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/ident"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "relaunch_on_kill": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": false
+    },
+    "max": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/dur"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": "8h"
+    }
+   },
+   "required": [
+    "type",
+    "kind",
+    "while"
+   ],
+   "additionalProperties": false,
+   "description": "裏で動き続ける枠（位置・音・ワークアウト）。落ちても戻る・電池の段・同時に 1 つだけ"
+  },
+  "cfg.ctrl.job_queue": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "ctrl.job_queue"
+    },
+    "from": {
+     "$ref": "#/$defs/from"
+    },
+    "enabled": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "kinds": {
+     "anyOf": [
+      {
+       "type": "array",
+       "items": {
+        "type": "string"
+       }
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "retry": {
+     "anyOf": [
+      {
+       "type": "array",
+       "items": {
+        "type": "string"
+       }
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": [
+      "1min",
+      "10min",
+      "1h"
+     ]
+    },
+    "run_on": {
+     "anyOf": [
+      {
+       "type": "array",
+       "items": {
+        "enum": [
+         "network_back",
+         "app_open",
+         "charging",
+         "background_refresh"
+        ]
+       }
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": [
+      "network_back",
+      "app_open"
+     ]
+    }
+   },
+   "required": [
+    "type",
+    "kinds"
+   ],
+   "additionalProperties": false,
+   "description": "後で処理する待ち行列（オフライン・失敗の再試行・裏の仕事）"
+  },
+  "cfg.ctrl.confirm": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "ctrl.confirm"
+    },
+    "from": {
+     "$ref": "#/$defs/from"
+    },
+    "enabled": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "kind": {
+     "anyOf": [
+      {
+       "enum": [
+        "confirm",
+        "consent",
+        "biometric"
+       ]
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": "confirm"
+    },
+    "scope": {
+     "type": "string"
+    },
+    "show_payload": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": true
+    },
+    "remember": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/dur"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": "0s"
+    }
+   },
+   "required": [
+    "type"
+   ],
+   "additionalProperties": false,
+   "description": "関所（確認・クラウド送信の同意・本人確認）。送る中身の事前表示"
+  },
+  "cfg.ctrl.budget": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "ctrl.budget"
+    },
+    "from": {
+     "$ref": "#/$defs/from"
+    },
+    "enabled": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "per_month": {
+     "anyOf": [
+      {
+       "type": "integer"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "per_day": {
+     "anyOf": [
+      {
+       "type": "integer"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "yen_per_month": {
+     "anyOf": [
+      {
+       "type": "integer"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "scope": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "type",
+    "scope"
+   ],
+   "additionalProperties": false,
+   "description": "回数・費用の上限（クラウド AI・外部 API）"
+  },
+  "cfg.ctrl.device_guard": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "ctrl.device_guard"
+    },
+    "from": {
+     "$ref": "#/$defs/from"
+    },
+    "enabled": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "battery_warn": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": 0.15
+    },
+    "battery_stop": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": 0.05
+    },
+    "thermal_reduce": {
+     "anyOf": [
+      {
+       "enum": [
+        "fair",
+        "serious"
+       ]
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": "serious"
+    },
+    "thermal_stop": {
+     "anyOf": [
+      {
+       "enum": [
+        "serious",
+        "critical"
+       ]
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": "critical"
+    },
+    "moved_deg": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": 20
+    }
+   },
+   "required": [
+    "type"
+   ],
+   "additionalProperties": false,
+   "description": "端末の見張り（電池・熱・メモリ・端末が動いた）と電池の段"
+  },
+  "cfg.ctrl.debounce": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "ctrl.debounce"
+    },
+    "from": {
+     "$ref": "#/$defs/from"
+    },
+    "enabled": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "wait": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/dur"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": "600ms"
+    },
+    "max_wait": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/dur"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": "2s"
+    }
+   },
+   "required": [
+    "type"
+   ],
+   "additionalProperties": false,
+   "description": "連打をまとめる（最後の値を 1 回）"
+  },
+  "cfg.ui.list": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "ui.list"
+    },
+    "id": {
+     "type": "string",
+     "pattern": "^[a-z][a-z0-9_]*$"
+    },
+    "when": {
+     "type": "string"
+    },
+    "title": {
+     "type": "string"
+    },
+    "source": {
+     "type": "string"
+    },
+    "style": {
+     "anyOf": [
+      {
+       "enum": [
+        "plain",
+        "cards",
+        "grid",
+        "compact"
+       ]
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": "plain"
+    },
+    "group_by": {
+     "type": "string"
+    },
+    "row": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/list_row"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "tap": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/actions"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "swipe": {
+     "anyOf": [
+      {
+       "type": "array",
+       "items": {
+        "enum": [
+         "star",
+         "trash",
+         "restore",
+         "delete",
+         "archive",
+         "edit"
+        ]
+       }
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "long_press": {
+     "anyOf": [
+      {
+       "type": "array",
+       "items": {
+        "type": "string"
+       }
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "reorder": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": false
+    },
+    "editable": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": false
+    },
+    "empty": {
+     "type": "string"
+    },
+    "page": {
+     "anyOf": [
+      {
+       "type": "integer"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": 50
+    }
+   },
+   "required": [
+    "type",
+    "source"
+   ],
+   "additionalProperties": false,
+   "description": "一覧（まとまり・払う操作・並べ替え・ページ送り）"
+  },
+  "cfg.ui.card": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "ui.card"
+    },
+    "id": {
+     "type": "string",
+     "pattern": "^[a-z][a-z0-9_]*$"
+    },
+    "when": {
+     "type": "string"
+    },
+    "title": {
+     "type": "string"
+    },
+    "text": {
+     "type": "string"
+    },
+    "fields": {
+     "anyOf": [
+      {
+       "type": "array",
+       "items": {
+        "type": "string"
+       }
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "source": {
+     "type": "string"
+    },
+    "kind": {
+     "anyOf": [
+      {
+       "enum": [
+        "plain",
+        "chip",
+        "ai",
+        "header",
+        "numbers"
+       ]
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": "plain"
+    },
+    "tap": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/actions"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "long_press": {
+     "anyOf": [
+      {
+       "type": "array",
+       "items": {
+        "type": "string"
+       }
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    }
+   },
+   "required": [
+    "type"
+   ],
+   "additionalProperties": false,
+   "description": "カード（見出し・本文・値の並び・AI の出力）"
+  },
+  "cfg.ui.button": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "ui.button"
+    },
+    "id": {
+     "type": "string",
+     "pattern": "^[a-z][a-z0-9_]*$"
+    },
+    "when": {
+     "type": "string"
+    },
+    "title": {
+     "type": "string"
+    },
+    "label": {
+     "type": "string"
+    },
+    "icon": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/symbol"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "tap": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/actions"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "role": {
+     "anyOf": [
+      {
+       "enum": [
+        "primary",
+        "secondary",
+        "destructive"
+       ]
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": "secondary"
+    },
+    "prominence": {
+     "anyOf": [
+      {
+       "enum": [
+        "normal",
+        "large",
+        "half_screen"
+       ]
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": "normal"
+    }
+   },
+   "required": [
+    "type",
+    "label",
+    "tap"
+   ],
+   "additionalProperties": false,
+   "description": "ボタン"
+  },
+  "cfg.ui.button_row": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "ui.button_row"
+    },
+    "id": {
+     "type": "string",
+     "pattern": "^[a-z][a-z0-9_]*$"
+    },
+    "when": {
+     "type": "string"
+    },
+    "title": {
+     "type": "string"
+    },
+    "items": {
+     "anyOf": [
+      {
+       "type": "array",
+       "items": {
+        "$ref": "#/$defs/button_item"
+       }
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    }
+   },
+   "required": [
+    "type",
+    "items"
+   ],
+   "additionalProperties": false,
+   "description": "ボタンの横並び"
+  },
+  "cfg.ui.form": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "ui.form"
+    },
+    "id": {
+     "type": "string",
+     "pattern": "^[a-z][a-z0-9_]*$"
+    },
+    "when": {
+     "type": "string"
+    },
+    "title": {
+     "type": "string"
+    },
+    "fields": {
+     "anyOf": [
+      {
+       "type": "array",
+       "items": {
+        "$ref": "#/$defs/form_field"
+       }
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "bind": {
+     "type": "string"
+    },
+    "submit": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/actions"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    }
+   },
+   "required": [
+    "type",
+    "fields"
+   ],
+   "additionalProperties": false,
+   "description": "入力フォーム（数値・選択・日付・タグ・写真 など。項目の型は列挙）"
+  },
+  "cfg.ui.search": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "ui.search"
+    },
+    "id": {
+     "type": "string",
+     "pattern": "^[a-z][a-z0-9_]*$"
+    },
+    "when": {
+     "type": "string"
+    },
+    "title": {
+     "type": "string"
+    },
+    "target": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/ref"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "voice": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": false
+    },
+    "placeholder": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "type",
+    "target"
+   ],
+   "additionalProperties": false,
+   "description": "検索欄（声で検索も）"
+  },
+  "cfg.ui.choice": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "ui.choice"
+    },
+    "id": {
+     "type": "string",
+     "pattern": "^[a-z][a-z0-9_]*$"
+    },
+    "when": {
+     "type": "string"
+    },
+    "title": {
+     "type": "string"
+    },
+    "items": {
+     "anyOf": [
+      {
+       "type": "array",
+       "items": {
+        "type": "string"
+       }
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "mode": {
+     "anyOf": [
+      {
+       "enum": [
+        "segmented",
+        "chips",
+        "menu"
+       ]
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": "segmented"
+    },
+    "multi": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": false
+    },
+    "bind": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "type",
+    "items"
+   ],
+   "additionalProperties": false,
+   "description": "選択（セグメント・チップ・メニュー）。02/06/09 の chips と 04/08 の segmented を統合"
+  },
+  "cfg.ui.map": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "ui.map"
+    },
+    "id": {
+     "type": "string",
+     "pattern": "^[a-z][a-z0-9_]*$"
+    },
+    "when": {
+     "type": "string"
+    },
+    "title": {
+     "type": "string"
+    },
+    "source": {
+     "type": "string"
+    },
+    "pins": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/free"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "track": {
+     "type": "string"
+    },
+    "circles": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/free"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "cluster": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": false
+    },
+    "follow": {
+     "anyOf": [
+      {
+       "enum": [
+        "none",
+        "user",
+        "heading"
+       ]
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": "none"
+    },
+    "on_region": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/actions"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    }
+   },
+   "required": [
+    "type"
+   ],
+   "additionalProperties": false,
+   "description": "地図（ピン・円・線・クラスタ・追従）。地図にピン（出力）もここ"
+  },
+  "cfg.ui.camera_view": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "ui.camera_view"
+    },
+    "id": {
+     "type": "string",
+     "pattern": "^[a-z][a-z0-9_]*$"
+    },
+    "when": {
+     "type": "string"
+    },
+    "title": {
+     "type": "string"
+    },
+    "source": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/ref"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "mirror": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": false
+    },
+    "overlays": {
+     "anyOf": [
+      {
+       "type": "array",
+       "items": {
+        "$ref": "#/$defs/overlay"
+       }
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    }
+   },
+   "required": [
+    "type",
+    "source"
+   ],
+   "additionalProperties": false,
+   "description": "カメラ映像と認識結果の重ね描き（重ね描きの種類は列挙）"
+  },
+  "cfg.ui.chart": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "ui.chart"
+    },
+    "id": {
+     "type": "string",
+     "pattern": "^[a-z][a-z0-9_]*$"
+    },
+    "when": {
+     "type": "string"
+    },
+    "title": {
+     "type": "string"
+    },
+    "kind": {
+     "anyOf": [
+      {
+       "enum": [
+        "line",
+        "bar",
+        "area",
+        "point",
+        "stacked_bar"
+       ]
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": "line"
+    },
+    "source": {
+     "type": "string"
+    },
+    "x": {
+     "type": "string"
+    },
+    "y": {
+     "anyOf": [
+      {
+       "type": "array",
+       "items": {
+        "type": "string"
+       }
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "ranges": {
+     "anyOf": [
+      {
+       "type": "array",
+       "items": {
+        "enum": [
+         "day",
+         "week",
+         "month",
+         "3month",
+         "year"
+        ]
+       }
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "select": {
+     "anyOf": [
+      {
+       "enum": [
+        "none",
+        "point",
+        "range"
+       ]
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": "none"
+    }
+   },
+   "required": [
+    "type",
+    "source",
+    "x",
+    "y"
+   ],
+   "additionalProperties": false,
+   "description": "グラフ（線・棒・面・点・積み上げ。範囲選択）"
+  },
+  "cfg.ui.photo_grid": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "ui.photo_grid"
+    },
+    "id": {
+     "type": "string",
+     "pattern": "^[a-z][a-z0-9_]*$"
+    },
+    "when": {
+     "type": "string"
+    },
+    "title": {
+     "type": "string"
+    },
+    "source": {
+     "type": "string"
+    },
+    "add": {
+     "anyOf": [
+      {
+       "type": "array",
+       "items": {
+        "enum": [
+         "pick",
+         "camera"
+        ]
+       }
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "reorder": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": false
+    },
+    "tap": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/actions"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    }
+   },
+   "required": [
+    "type",
+    "source"
+   ],
+   "additionalProperties": false,
+   "description": "写真の格子（追加・並べ替え・PC から取り戻し）"
+  },
+  "cfg.ui.calendar": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "ui.calendar"
+    },
+    "id": {
+     "type": "string",
+     "pattern": "^[a-z][a-z0-9_]*$"
+    },
+    "when": {
+     "type": "string"
+    },
+    "title": {
+     "type": "string"
+    },
+    "source": {
+     "type": "string"
+    },
+    "mode": {
+     "anyOf": [
+      {
+       "enum": [
+        "month",
+        "week",
+        "year"
+       ]
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": "month"
+    },
+    "value": {
+     "type": "string"
+    },
+    "decoration": {
+     "anyOf": [
+      {
+       "enum": [
+        "dot",
+        "count",
+        "photo",
+        "heat"
+       ]
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": "dot"
+    },
+    "tap_day": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/actions"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    }
+   },
+   "required": [
+    "type",
+    "source"
+   ],
+   "additionalProperties": false,
+   "description": "カレンダー表示（日ごとの飾り・年表示）"
+  },
+  "cfg.ui.text": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "ui.text"
+    },
+    "id": {
+     "type": "string",
+     "pattern": "^[a-z][a-z0-9_]*$"
+    },
+    "when": {
+     "type": "string"
+    },
+    "title": {
+     "type": "string"
+    },
+    "text": {
+     "type": "string"
+    },
+    "format": {
+     "anyOf": [
+      {
+       "enum": [
+        "plain",
+        "markdown"
+       ]
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": "plain"
+    },
+    "transient": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/dur"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": "0s"
+    }
+   },
+   "required": [
+    "type",
+    "text"
+   ],
+   "additionalProperties": false,
+   "description": "文の表示（Markdown 可・一時的な字幕）"
+  },
+  "cfg.ui.share": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "ui.share"
+    },
+    "id": {
+     "type": "string",
+     "pattern": "^[a-z][a-z0-9_]*$"
+    },
+    "when": {
+     "type": "string"
+    },
+    "title": {
+     "type": "string"
+    },
+    "text": {
+     "type": "string"
+    },
+    "send": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/actions"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "copy": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/actions"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    }
+   },
+   "required": [
+    "type",
+    "text"
+   ],
+   "additionalProperties": false,
+   "description": "共有（OS の共有シート。送る物の下見・送り先の列・コピー）"
+  },
+  "cfg.ui.banner": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "ui.banner"
+    },
+    "id": {
+     "type": "string",
+     "pattern": "^[a-z][a-z0-9_]*$"
+    },
+    "when": {
+     "type": "string"
+    },
+    "title": {
+     "type": "string"
+    },
+    "text": {
+     "type": "string"
+    },
+    "tone": {
+     "anyOf": [
+      {
+       "enum": [
+        "info",
+        "positive",
+        "warning",
+        "critical"
+       ]
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": "info"
+    },
+    "tap": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/actions"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "max_per_day": {
+     "anyOf": [
+      {
+       "type": "integer"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": 0
+    }
+   },
+   "required": [
+    "type",
+    "text"
+   ],
+   "additionalProperties": false,
+   "description": "帯（注意・案内・追加データの依頼）"
+  },
+  "cfg.ui.metric": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "ui.metric"
+    },
+    "id": {
+     "type": "string",
+     "pattern": "^[a-z][a-z0-9_]*$"
+    },
+    "when": {
+     "type": "string"
+    },
+    "title": {
+     "type": "string"
+    },
+    "value": {
+     "type": "string"
+    },
+    "items": {
+     "anyOf": [
+      {
+       "type": "array",
+       "items": {
+        "$ref": "#/$defs/metric_item"
+       }
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "label": {
+     "type": "string"
+    },
+    "format": {
+     "anyOf": [
+      {
+       "enum": [
+        "int",
+        "num1",
+        "hms",
+        "ms",
+        "pace",
+        "km",
+        "kcal",
+        "percent"
+       ]
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": "int"
+    },
+    "prominence": {
+     "anyOf": [
+      {
+       "enum": [
+        "normal",
+        "hero"
+       ]
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": "normal"
+    },
+    "dim_when": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "type"
+   ],
+   "additionalProperties": false,
+   "description": "大きな数字（1 つまたは格子）。走行中・運動中の値"
+  },
+  "cfg.ui.gauge": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "ui.gauge"
+    },
+    "id": {
+     "type": "string",
+     "pattern": "^[a-z][a-z0-9_]*$"
+    },
+    "when": {
+     "type": "string"
+    },
+    "title": {
+     "type": "string"
+    },
+    "kind": {
+     "anyOf": [
+      {
+       "enum": [
+        "ring",
+        "bar",
+        "depth",
+        "level"
+       ]
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": "ring"
+    },
+    "value": {
+     "type": "string"
+    },
+    "min": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": 0
+    },
+    "max": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": 1
+    },
+    "target": {
+     "type": "string"
+    },
+    "label": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "type",
+    "value"
+   ],
+   "additionalProperties": false,
+   "description": "進み具合（輪・棒・深さのバー・音量計）"
+  },
+  "cfg.ui.timer": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "ui.timer"
+    },
+    "id": {
+     "type": "string",
+     "pattern": "^[a-z][a-z0-9_]*$"
+    },
+    "when": {
+     "type": "string"
+    },
+    "title": {
+     "type": "string"
+    },
+    "seconds": {
+     "type": "string"
+    },
+    "mode": {
+     "anyOf": [
+      {
+       "enum": [
+        "countdown",
+        "stopwatch"
+       ]
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": "countdown"
+    },
+    "announce_from": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/dur"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": "10s"
+    },
+    "extend_by": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/dur"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": "30s"
+    },
+    "next": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "type",
+    "seconds"
+   ],
+   "additionalProperties": false,
+   "description": "休憩・保持・カウントダウンの時計"
+  },
+  "cfg.ui.text_editor": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "ui.text_editor"
+    },
+    "id": {
+     "type": "string",
+     "pattern": "^[a-z][a-z0-9_]*$"
+    },
+    "when": {
+     "type": "string"
+    },
+    "title": {
+     "type": "string"
+    },
+    "bind": {
+     "type": "string"
+    },
+    "toolbar": {
+     "anyOf": [
+      {
+       "type": "array",
+       "items": {
+        "enum": [
+         "heading",
+         "bold",
+         "list",
+         "check",
+         "link"
+        ]
+       }
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": [
+      "heading",
+      "bold",
+      "list",
+      "check"
+     ]
+    },
+    "autosave": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/dur"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": "2s"
+    }
+   },
+   "required": [
+    "type",
+    "bind"
+   ],
+   "additionalProperties": false,
+   "description": "文章エディタ（Markdown。他部品から挿入できる）"
+  },
+  "cfg.ui.audio": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "ui.audio"
+    },
+    "id": {
+     "type": "string",
+     "pattern": "^[a-z][a-z0-9_]*$"
+    },
+    "when": {
+     "type": "string"
+    },
+    "title": {
+     "type": "string"
+    },
+    "mode": {
+     "anyOf": [
+      {
+       "enum": [
+        "recorder",
+        "player",
+        "waveform"
+       ]
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "input": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/ref"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "live_text": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/ref"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "insert_into": {
+     "type": "string"
+    },
+    "source": {
+     "type": "string"
+    },
+    "segments": {
+     "type": "string"
+    },
+    "seek": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "type",
+    "mode"
+   ],
+   "additionalProperties": false,
+   "description": "録音ボタン・再生（区間の文字をタップで頭出し）・波形"
+  },
+  "cfg.ui.image_view": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "ui.image_view"
+    },
+    "id": {
+     "type": "string",
+     "pattern": "^[a-z][a-z0-9_]*$"
+    },
+    "when": {
+     "type": "string"
+    },
+    "title": {
+     "type": "string"
+    },
+    "src": {
+     "type": "string"
+    },
+    "source": {
+     "type": "string"
+    },
+    "height": {
+     "anyOf": [
+      {
+       "type": "integer"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "fit": {
+     "anyOf": [
+      {
+       "enum": [
+        "cover",
+        "contain"
+       ]
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": "cover"
+    },
+    "caption": {
+     "type": "string"
+    },
+    "text_selection": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": false
+    },
+    "region_select": {
+     "anyOf": [
+      {
+       "enum": [
+        "none",
+        "rect",
+        "lasso"
+       ]
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": "none"
+    },
+    "overlays": {
+     "anyOf": [
+      {
+       "type": "array",
+       "items": {
+        "$ref": "#/$defs/overlay"
+       }
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    }
+   },
+   "required": [
+    "type"
+   ],
+   "additionalProperties": false,
+   "description": "静止画の表示（文字選択・範囲選択・重ね描き）"
+  },
+  "cfg.ui.ar_view": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "ui.ar_view"
+    },
+    "id": {
+     "type": "string",
+     "pattern": "^[a-z][a-z0-9_]*$"
+    },
+    "when": {
+     "type": "string"
+    },
+    "title": {
+     "type": "string"
+    },
+    "source": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/ref"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "place": {
+     "type": "string"
+    },
+    "plane": {
+     "anyOf": [
+      {
+       "enum": [
+        "horizontal",
+        "vertical",
+        "any"
+       ]
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": "horizontal"
+    },
+    "fallback": {
+     "anyOf": [
+      {
+       "enum": [
+        "none",
+        "flat"
+       ]
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": "flat"
+    }
+   },
+   "required": [
+    "type",
+    "source"
+   ],
+   "additionalProperties": false,
+   "description": "AR 表示（物を置く・矢印）"
+  },
+  "cfg.ui.steps": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "ui.steps"
+    },
+    "id": {
+     "type": "string",
+     "pattern": "^[a-z][a-z0-9_]*$"
+    },
+    "when": {
+     "type": "string"
+    },
+    "title": {
+     "type": "string"
+    },
+    "steps": {
+     "anyOf": [
+      {
+       "type": "array",
+       "items": {
+        "$ref": "#/$defs/step_item"
+       }
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "current": {
+     "type": "string"
+    },
+    "live_check": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/refs"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    }
+   },
+   "required": [
+    "type",
+    "steps"
+   ],
+   "additionalProperties": false,
+   "description": "手順の進み（教える手順・置き方の案内）"
+  },
+  "cfg.ui.device_card": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "ui.device_card"
+    },
+    "id": {
+     "type": "string",
+     "pattern": "^[a-z][a-z0-9_]*$"
+    },
+    "when": {
+     "type": "string"
+    },
+    "title": {
+     "type": "string"
+    },
+    "source": {
+     "type": "string"
+    },
+    "controls": {
+     "anyOf": [
+      {
+       "enum": [
+        "auto",
+        "none"
+       ]
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": "auto"
+    },
+    "freshness": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": true
+    }
+   },
+   "required": [
+    "type",
+    "source"
+   ],
+   "additionalProperties": false,
+   "description": "機器カード（能力表から操作部品を自動で並べる）"
+  },
+  "cfg.ui.image_editor": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "ui.image_editor"
+    },
+    "id": {
+     "type": "string",
+     "pattern": "^[a-z][a-z0-9_]*$"
+    },
+    "when": {
+     "type": "string"
+    },
+    "title": {
+     "type": "string"
+    },
+    "source": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/ref"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "tools": {
+     "anyOf": [
+      {
+       "type": "array",
+       "items": {
+        "enum": [
+         "crop",
+         "adjust",
+         "filter",
+         "mask",
+         "erase",
+         "text",
+         "subject"
+        ]
+       }
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "compare_on_long_press": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": true
+    }
+   },
+   "required": [
+    "type",
+    "source",
+    "tools"
+   ],
+   "additionalProperties": false,
+   "description": "写真の上で編集する画面（拡大・比較・範囲・切り抜き・パラメータの目盛り）"
+  },
+  "cfg.ui.free_screen": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "ui.free_screen"
+    },
+    "id": {
+     "type": "string",
+     "pattern": "^[a-z][a-z0-9_]*$"
+    },
+    "when": {
+     "type": "string"
+    },
+    "title": {
+     "type": "string"
+    },
+    "html": {
+     "type": "string"
+    },
+    "input": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/free"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "output": {
+     "anyOf": [
+      {
+       "type": "array",
+       "items": {
+        "type": "string"
+       }
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "network": {
+     "anyOf": [
+      {
+       "enum": [
+        "none"
+       ]
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": "none"
+    }
+   },
+   "required": [
+    "type",
+    "html"
+   ],
+   "additionalProperties": false,
+   "description": "逃げ道（自由画面）。WebView の中で自由に描く。土台の CSS 変数だけ使え、ネット不可"
+  },
+  "cfg.recipe.set_progress": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "recipe.set_progress"
+    },
+    "from": {
+     "$ref": "#/$defs/from"
+    },
+    "enabled": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "menus": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/ident"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "items": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/ident"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "exercises": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/ident"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "target": {
+     "type": "string"
+    },
+    "progress": {
+     "type": "string"
+    },
+    "start_on": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/refs"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "pause_on": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/refs"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "resume_on": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/refs"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "next_on": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/refs"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "extend_on": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/refs"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "finish_on": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/refs"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "end_on": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/refs"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "countdown": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/dur"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": "5s"
+    },
+    "rest": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/dur"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": "60s"
+    },
+    "rest_notify": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": true
+    },
+    "pause_timeout": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/dur"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": "30s"
+    },
+    "sessions": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/ident"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "sets": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/ident"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    }
+   },
+   "required": [
+    "type",
+    "menus",
+    "items",
+    "exercises",
+    "target",
+    "progress",
+    "start_on",
+    "sessions",
+    "sets"
+   ],
+   "additionalProperties": false,
+   "description": "セット進行（準備→カウントダウン→実施→一時停止→セット終了→休憩→次）。04 の状態機械 40 行を置き換える"
+  },
+  "cfg.recipe.crud_list": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "recipe.crud_list"
+    },
+    "from": {
+     "$ref": "#/$defs/from"
+    },
+    "enabled": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "table": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/ident"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "title": {
+     "type": "string"
+    },
+    "subtitle": {
+     "type": "string"
+    },
+    "thumb": {
+     "type": "string"
+    },
+    "row_action": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/free"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "group_by": {
+     "type": "string"
+    },
+    "order": {
+     "type": "string"
+    },
+    "children": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/ident"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "fields": {
+     "anyOf": [
+      {
+       "type": "array",
+       "items": {
+        "$ref": "#/$defs/form_field"
+       }
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "empty": {
+     "type": "string"
+    },
+    "editor": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/ref"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "trash": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/dur"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": "30d"
+    },
+    "revisions": {
+     "anyOf": [
+      {
+       "type": "integer"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": 0
+    }
+   },
+   "required": [
+    "type",
+    "table"
+   ],
+   "additionalProperties": false,
+   "description": "一覧＋詳細＋編集＋ゴミ箱。画面 （部品id）.list / （部品id）.detail / （部品id）.edit / （部品id）.trash を作る"
+  },
+  "cfg.recipe.search": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "recipe.search"
+    },
+    "from": {
+     "$ref": "#/$defs/from"
+    },
+    "enabled": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "index": {
+     "type": "string"
+    },
+    "filters": {
+     "anyOf": [
+      {
+       "type": "array",
+       "items": {
+        "type": "string"
+       }
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "voice": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": false
+    },
+    "row": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/list_row"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "tap": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/actions"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "history": {
+     "anyOf": [
+      {
+       "type": "integer"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": 10
+    }
+   },
+   "required": [
+    "type",
+    "index"
+   ],
+   "additionalProperties": false,
+   "description": "検索画面（検索欄・絞り込みチップ・最近の検索・結果）。画面 （部品id） を作る"
+  },
+  "cfg.recipe.history": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "recipe.history"
+    },
+    "from": {
+     "$ref": "#/$defs/from"
+    },
+    "enabled": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "table": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/ident"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "date": {
+     "type": "string"
+    },
+    "value": {
+     "type": "string"
+    },
+    "chart": {
+     "anyOf": [
+      {
+       "enum": [
+        "bar",
+        "line"
+       ]
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": "bar"
+    },
+    "period": {
+     "anyOf": [
+      {
+       "enum": [
+        "week",
+        "month"
+       ]
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": "week"
+    },
+    "tap": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/actions"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    }
+   },
+   "required": [
+    "type",
+    "table",
+    "date",
+    "value"
+   ],
+   "additionalProperties": false,
+   "description": "振り返り画面（カレンダー・週や月のグラフ・一覧）。画面 （部品id） を作る"
+  },
+  "cfg.recipe.capture_ask": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "recipe.capture_ask"
+    },
+    "from": {
+     "$ref": "#/$defs/from"
+    },
+    "enabled": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "source": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/ref"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "ask": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/ref"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "save_to": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/ident"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "retake_hints": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": true
+    }
+   },
+   "required": [
+    "type",
+    "source",
+    "ask"
+   ],
+   "additionalProperties": false,
+   "description": "撮る→送る前の加工→同意→AI→結果カード→直す"
+  },
+  "cfg.recipe.session_recorder": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "recipe.session_recorder"
+    },
+    "from": {
+     "$ref": "#/$defs/from"
+    },
+    "enabled": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "table": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/ident"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "background": {
+     "anyOf": [
+      {
+       "enum": [
+        "location",
+        "audio",
+        "workout"
+       ]
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "parts": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/refs"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "auto_pause": {
+     "type": "string"
+    },
+    "stale_after": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/dur"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": "3h"
+    }
+   },
+   "required": [
+    "type",
+    "table",
+    "background",
+    "parts"
+   ],
+   "additionalProperties": false,
+   "description": "記録の開始・一時停止・終了（裏での継続・落ちた時の復帰・止め忘れ）"
+  },
+  "cfg.recipe.teach": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "recipe.teach"
+    },
+    "from": {
+     "$ref": "#/$defs/from"
+    },
+    "enabled": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "produces": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/ident"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "topics": {
+     "anyOf": [
+      {
+       "type": "array",
+       "items": {
+        "type": "string"
+       }
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "labels": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/free"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "pass": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/free"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "trial": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": true
+    }
+   },
+   "required": [
+    "type",
+    "produces",
+    "topics",
+    "pass"
+   ],
+   "additionalProperties": false,
+   "description": "録画で教える流れ（録画→喋ってラベル→PC で作る→録画で試験→試しに配置）"
+  },
+  "cfg.recipe.voice_note": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "recipe.voice_note"
+    },
+    "from": {
+     "$ref": "#/$defs/from"
+    },
+    "enabled": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ]
+    },
+    "insert_into": {
+     "type": "string"
+    },
+    "keep_audio": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "$ref": "#/$defs/expr"
+      }
+     ],
+     "default": true
+    },
+    "vocabulary": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "type",
+    "insert_into"
+   ],
+   "additionalProperties": false,
+   "description": "声で書く（録音＋逐次の文字起こしを入力欄へ。録音ファイルも残す）"
+  }
+ }
+}

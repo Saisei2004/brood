@@ -1,0 +1,176 @@
+# 09 食事記録「ごはん帳」（正式形式 dodai/1）
+# 元の定義（personas/09 の 4 章、約 19KB）から:
+#   - 撮る→切り出し→端末内の判定→クラウドで確認→量→直す→記録 は recipe.capture_ask 1 つ（画面は shoot と result）
+#   - 栄養の値は共有パックの「見本」の表（架空の値）。成分表・実在の商品の値ではない
+#   - 今日の合計・週・体重は proc.aggregate、学習用の写真は data.sample_collect、PC での学習と配置は output.pc
+#   - 既定値と同じ設定は書かない
+spec: dodai/1
+meta:
+  id: meal_log
+  name: 食事記録
+  version: 1
+  icon: fork.knife
+  accent: green
+  description: 料理を真上から撮って料理と量を判定し、バーコードと手入力でも記録する。今日の合計と目標、週の振り返り、自分の写真で育つ判定
+  permissions:
+    - {kind: camera, ask: onboarding, reason: 料理とバーコードを撮るため。写真は端末と自分のPCにだけ置きます}
+    - {kind: health_write, optional: true, reason: 食事の栄養をヘルスケアに書くため}
+    - {kind: health_read, optional: true, reason: 体重を読むため}
+  entry: home
+  entry_points:
+    quick_shoot: {do: "start:meal", intent: true, phrase: 食事を撮る}
+    quick_code: {do: "start:code", label: バーコード}
+  privacy: {cloud_ai: ask, recording_deny: [audio]}
+
+settings:
+  goal_kcal: int=1980
+  target_kg: num=69.0
+  cloud_check: bool=true
+  health_write: bool=false
+
+data:
+  packs: {nut: shared/meal/foods_sample_v1}
+  seed: {foods: "pack:nut", products: "pack:nut"}
+  tables:
+    foods: {code: text unique, name: text, kana: text, cat: enum(staple|main|side|soup|fruit|drink), unit: text, unit_g: real, kcal: real, p: real, f: real, c: real, salt: real}
+    products: {barcode: text unique, name: text, short: "text?", serving: text, serving_g: real, kcal: real, p: real, f: real, c: real, salt: real}
+    meals: {date: date, slot: enum(breakfast|lunch|dinner|snack), at: ts, method: enum(photo|barcode|manual), scene: "text?", kcal: real, p: real, f: real, c: real, salt: real, sample: bool =0}
+    meal_items: {meal_id: id fk(meals) cascade, food: text, name: text, grams: real, kcal: real, p: real, f: real, c: real, salt: real, conf: "real?", est_grams: "real?", corrected: bool =0, source: enum(device|cloud|barcode|manual), box: "json?"}
+    weights: {at: ts, kg: real, sample: bool =0}
+    samples: {food: text, meal_id: "id?", corrected: bool =0, status: enum(pending|sent|used) =pending}
+    models: {version: text, top1: real, n: int, active: bool =0, deployed_at: "ts?"}
+    data_requests: {food: text, name: text, need: int, got: int =0, status: enum(open|done) =open}
+  indexes: [meals(date, slot), meal_items(meal_id)]
+  files:
+    photos: {keep_local: 30d}
+
+nodes:
+  # 入力（深度は最初に作る: 量の推定）
+  depth: {type: input.depth, from: cam}
+  cam: {type: input.camera, mode: still, resolution: 4k}
+  dish: {type: input.image_classify, from: cam, model: own_meal, top_k: 3}
+  code: {type: input.barcode, from: cam, symbologies: [ean13, ean8], stable_frames: 3}
+  # クラウドで確かめる（確信度 0.7 未満の料理だけ。顔・人・位置情報を消して縮小）
+  vlm:
+    type: proc.ask_ai
+    engine: cloud
+    provider: gemini
+    enabled: "${settings.cloud_check}"
+    consent: once
+    prompt: 枠ごとに料理を 1 品目にし、量を g で見積もる。見えない物を足さない。候補表に合う物はそのコードを使う
+    output: {items: "array({region: int, food: string, grams: number, confidence: number})"}
+  # 撮る→判定→直す→記録
+  meal: {type: recipe.capture_ask, from: [dish, depth], source: cam, ask: vlm, save_to: meals}
+  # 集計
+  day: {type: proc.aggregate, source: meals, op: sum, field: kcal, period: day}
+  week: {type: proc.aggregate, source: meals, op: group, field: kcal, group: date, period: week}
+  wt: {type: proc.aggregate, source: weights, op: avg, field: kg, period: month}
+  # 学習（自分の写真で料理の見分けを良くする）
+  learn: {type: data.sample_collect, from: meal.saved, table: samples}
+  pc: {type: output.pc, from: learn, kind: job, job: train_meal_classifier, wifi_only: true}
+  # 出力
+  health: {type: output.health_write, kind: nutrition, kcal: "${meal.saved_kcal}", enabled: "${settings.health_write}"}
+
+screens:
+  home:
+    type: tabs
+    tabs:
+      - {screen: today, label: 今日, icon: fork.knife}
+      - {screen: review, label: まとめ, icon: chart.bar}
+      - {screen: weight, label: 体重, icon: chart.line.uptrend.xyaxis}
+  today:
+    toolbar:
+      - {label: バーコード, icon: barcode.viewfinder, tap: "start:code"}
+    body:
+      - {type: ui.text, id: day_nav, text: "${day.date_label}"}
+      - {type: ui.metric, id: kcal, label: 摂取, value: "${day.kcal}", format: kcal, prominence: hero}
+      - {type: ui.gauge, kind: bar, label: たんぱく質, value: "${day.p}", target: "${day.goal.p}"}
+      - {type: ui.gauge, kind: bar, label: 脂質, value: "${day.f}", target: "${day.goal.f}"}
+      - {type: ui.gauge, kind: bar, label: 炭水化物, value: "${day.c}", target: "${day.goal.c}"}
+      - {type: ui.text, id: advice, text: "${day.advice}"}
+      - {type: ui.list, id: slots, title: 食事, source: "${day.slots}", tap: "sheet:meal_detail"}
+      - {type: ui.button, label: 撮る, icon: camera, role: primary, tap: "start:meal"}
+  shoot:
+    type: camera
+    body:
+      - {type: ui.camera_view, source: cam, overlays: [{kind: boxes, from: meal.regions}, {kind: guide, from: meal.quality}]}
+      - {type: ui.banner, text: "${meal.request_text}", when: "meal.request_text != ''"}
+      - {type: ui.text, text: "${meal.hint}"}
+      - {type: ui.button, label: 撮る, icon: camera, role: primary, tap: "call:meal.capture"}
+  result:
+    type: sheet
+    title: 撮った料理
+    body:
+      - {type: ui.list, id: dishes, source: "${meal.items}", editable: true}
+      - {type: ui.button, label: 記録する, role: primary, tap: "call:meal.save"}
+  code_scan:
+    type: camera
+    body:
+      - {type: ui.camera_view, source: code, overlays: [{kind: codes, from: code.value}]}
+      - {type: ui.text, text: "${code.hint}"}
+  product:
+    type: sheet
+    title: バーコード
+    body:
+      - {type: ui.card, kind: numbers, source: "products where barcode = ${code.value}", fields: [kcal, p, f, c, salt]}
+      - {type: ui.choice, id: qty, items: [半分, 1個, 2個], when: "code.product != null"}
+      - {type: ui.button, label: 記録する, role: primary, tap: "call:meal.add_product", when: "code.product != null"}
+      - {type: ui.button, label: 成分表示を撮る, icon: camera, role: primary, tap: "call:code.read_label", when: "code.product == null"}
+      - {type: ui.button, label: 手入力で追加, icon: magnifyingglass, tap: "sheet:add", when: "code.product == null"}
+  label_in:
+    type: sheet
+    title: 成分表示
+    body:
+      - {type: ui.card, kind: numbers, id: label, source: "${code.label}", fields: [kcal, p, f, c, salt]}
+      - {type: ui.button, label: 記録する, role: primary, tap: "call:code.save_label"}
+  add:
+    type: sheet
+    title: 手入力
+    body:
+      - {type: ui.search, id: q, target: found, placeholder: 料理・食品を検索}
+      - {type: ui.list, id: found, source: "foods where name contains ${ui.q.value} order by name", tap: "call:meal.add_food", empty: 見つかりませんでした}
+  meal_detail:
+    type: sheet
+    title: "${row.title}"
+    body:
+      - {type: ui.list, id: items, source: "meal_items where meal_id = ${row.meal_id} order by created_at", row: {title: "${name}", trailing: "${kcal} kcal"}}
+      - {type: ui.button, label: 食事を削除, role: destructive, tap: "call:meal.delete_slot"}
+  day_pick:
+    type: sheet
+    title: 日付
+    body:
+      - {type: ui.calendar, id: pick, source: "meals", decoration: heat, tap_day: "call:day.pick"}
+  review:
+    title: まとめ
+    body:
+      - {type: ui.text, id: week_line, text: "${week.summary}"}
+      - {type: ui.chart, id: week_kcal, kind: bar, title: エネルギー, source: "${week.days}", x: label, y: [kcal]}
+      - {type: ui.chart, id: week_pfc, kind: stacked_bar, title: 栄養の内訳, source: "${week.days}", x: label, y: [p_kcal, f_kcal, c_kcal]}
+      - {type: ui.calendar, id: month_cal, title: 月の記録, source: "meals", decoration: heat, tap_day: "call:day.pick"}
+      - {type: ui.list, id: top_foods, title: よく食べた物, source: "${week.top}", row: {title: "${name}", trailing: "${n}回"}}
+      - {type: ui.list, id: grow, title: 料理の見分けを良くする, source: "${week.top}", tap: "go:model"}
+  weight:
+    body:
+      - {type: ui.metric, id: kg, label: 7日平均, value: "${wt.avg7}", format: num1}
+      - {type: ui.chart, id: kg_line, title: 体重, source: "${wt.days}", x: label, y: [kg, avg7]}
+      - {type: ui.button, label: 体重を入力, icon: plus, role: primary, tap: "sheet:weight_in"}
+  weight_in:
+    type: sheet
+    title: 体重を入力
+    body:
+      - {type: ui.form, id: wform, bind: weights, fields: [{bind: kg, kind: number, min: 30, max: 200, step: 0.1}], submit: "write:weights"}
+  model:
+    title: 料理の見分けを良くする
+    body:
+      - {type: ui.steps, id: pipe, steps: [{label: 撮りためる}, {label: PCに送る}, {label: PCで覚えさせる}, {label: 入れ替える}], current: "${pc.stage}"}
+      - {type: ui.list, id: requests, title: もう少し撮ってほしい料理, source: "data_requests where status = 'open' order by created_at desc", tap: "start:meal"}
+      - {type: ui.list, id: versions, title: これまでの判定, source: "models order by created_at desc"}
+      - {type: ui.button, label: PCで覚えさせる, icon: desktopcomputer, role: primary, tap: "run:pc"}
+
+rules:
+  - {when: meal.saved, do: ["run:health", "haptic:success"]}
+  - {when: code.read, do: "sheet:product"}
+
+tests:
+  - {id: T-SHOT-01, recording: "rec://meal_log/lunch_karaage", replay: [cam, touch], fake: [vlm], expect: ["meal.saved_count == 1", "meal.last_items == 5", "p95(meal.result - meal.captured) <= 5s"]}
+  - {id: T-TOP1-01, recording: "rec://meal_log/frequent_30", replay: [cam, touch], fake: [vlm], expect: ["meal.saved_count == 30", "meal.top1_rate >= 0.8"]}

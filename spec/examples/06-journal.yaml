@@ -1,0 +1,211 @@
+# 06 ジャーナル「ひび帳」（短くした正式形式 dodai/1）
+# 元の定義（personas/06 の 4 章、約 12KB・コメント込み 18KB）から:
+#   - 記録の一覧・詳細・編集・ゴミ箱・版の保存 → recipe.crud_list、検索画面 → recipe.search、
+#     カレンダーの振り返り → recipe.history、声で書く → recipe.voice_note
+#   - 場所・天気・同期待ち・仕事の待ち行列・同意の表は土台の共通表（base.places / base.jobs / base.sync_outbox / base.consents）
+#   - テンプレートの本文は共有パック、ロック・裏でぼかす・通知の中身を隠すは meta.privacy の 1 行ずつ
+#   - 既定値と同じ設定は書かない
+spec: dodai/1
+meta:
+  id: journal
+  name: ひび帳
+  version: 2
+  icon: book.closed.fill
+  accent: brown
+  description: 文章・写真・声・場所・天気つきで毎日を記録し、探して振り返る
+  permissions:
+    - {kind: microphone, reason: 声で書く・声を残すため}
+    - {kind: speech, reason: 声を端末の中で文字にするため}
+    - {kind: location_when_in_use, reason: 記録に場所を残すため}
+    - {kind: camera, optional: true}
+    - {kind: notifications, reason: 書く時刻と、何年前の今日を知らせるため}
+    - {kind: device_auth, reason: 日記を開く時に本人か確かめるため}
+  entry: home
+  entry_points:
+    new_entry: {do: "go:entries.edit"}
+    quick_voice: {do: ["go:entries.edit", "start:voice"], intent: true, phrase: 声で日記}
+    on_this_day: {screen: on_this_day}
+    weekly: {screen: weekly}
+  privacy: {lock: true, relock_after: 60s, shield: true, notification_content: generic, cloud_ai: never, recording_deny: [camera, imu, location]}
+
+settings:
+  remind_at: time=21:00
+  on_this_day_at: time=08:00
+  weekly_summary: bool=true
+  place_precision: enum(place|city|none)=place
+  attach_weather: bool=true
+  ai_on_device: bool=true
+  photo_long_edge: int=2048
+
+data:
+  packs: {templates: shared/journal/templates_ja_v1}
+  seed: {templates: "pack:templates"}
+  tables:
+    entries:
+      status: enum(draft|saved) =draft
+      title: text?
+      body: text
+      occurred_at: ts
+      tz: text
+      local_date: date
+      month_day: text
+      place_id: id? fk(base.places)
+      weather: json?
+      starred: bool =0
+      template_id: id? fk(templates)
+    attachments:
+      entry_id: id fk(entries) cascade
+      kind: enum(photo|audio)
+      sort: int
+      file: file
+      duration_ms: int?
+      taken_at: ts?
+      ocr_text: text?
+      transcript_status: enum(none|pending|done|empty|failed) =none
+    transcript_segments:
+      attachment_id: id fk(attachments) cascade
+      start_ms: int
+      end_ms: int
+      text: text
+    tags:
+      name: text unique
+      use_count: int =0
+    entry_tags:
+      _plain: true
+      _pk: [entry_id, tag_id]
+      entry_id: id fk(entries) cascade
+      tag_id: id fk(tags) cascade
+      source: enum(user|ai|hashtag)
+    templates:
+      name: text
+      body: text
+      default_tags: json?
+    vocabulary:
+      phrase: text unique
+      kind: enum(person|place|term)
+    ai_outputs:
+      kind: enum(title|tags|prompt|digest|weekly)
+      entry_id: id?
+      period_start: date?
+      content: json
+      input_hash: text
+      accepted: bool?
+    ai_feedback:
+      ai_output_id: id fk(ai_outputs) cascade
+      line: int?
+      verdict: enum(wrong|good|hide)
+  indexes:
+    - entries(local_date desc) where deleted_at is null
+    - entries(month_day) where status = 'saved'
+    - attachments(entry_id, kind, sort)
+  search:
+    entries_fts: {table: entries, columns: {title: 2, body: 1, tags: 3, place: 1.5, transcript: 0.8, ocr_text: 0.5}, where: "status = 'saved'"}
+  files:
+    photo: {offload: true}
+    audio: {offload: true}
+  sync: {when: [charging, wifi], encrypt: true}
+
+nodes:
+  # 記録（レシピ）
+  entries: {type: recipe.crud_list, table: entries, editor: editor, revisions: 20}
+  voice: {type: recipe.voice_note, insert_into: body_editor, vocabulary: vocabulary.phrase}
+  search: {type: recipe.search, index: entries_fts, voice: true, filters: [period, tags, has_photo, has_audio, starred], tap: "go:entries.detail"}
+  calendar: {type: recipe.history, table: entries, date: local_date, value: count, period: month, tap: "go:entries.detail"}
+  # 入力
+  mic: {type: input.mic, record_to_file: true, background: true}
+  transcribe: {type: input.speech, source: file, from: mic.file, timestamps: true, vocabulary: vocabulary.phrase}
+  gps: {type: input.location, mode: once, accuracy_m: 100, reduced_ok: true}
+  photos: {type: input.photo_pick, multiple: true, max: 20}
+  network: {type: input.network}
+  # 処理
+  place: {type: proc.geocode, from: gps, precision: "${settings.place_precision}"}
+  weather: {type: input.weather, from: gps, historical: true, enabled: "${settings.attach_weather}"}
+  shrink: {type: proc.image_resize, from: photos.images, long_edge: "${settings.photo_long_edge}"}
+  photo_text: {type: input.text, from: shrink.image}
+  hashtags: {type: proc.extract, pattern: "#([^\\s#]+)"}
+  on_this_day: {type: data.query, source: "entries where month_day = ${today.month_day} and local_date < ${today.year_start} and status = 'saved' order by local_date desc"}
+  streak: {type: proc.aggregate, source: entries, op: consecutive_days, field: local_date}
+  jobs: {type: ctrl.job_queue, kinds: [transcribe, geocode, weather, ocr, digest]}
+  # AI（端末内だけ。クラウドは meta.privacy.cloud_ai: never）
+  title_ai: {type: proc.ask_ai, enabled: "${settings.ai_on_device && length(entry.body) >= 400}", prompt: 日記の見出しを1つ。25字以内。本文にない事実を足さない。評価・助言をしない。, input: {body: "${tail(entry.body, 3000)}"}, output: {title: string(25)}}
+  prompt_ai: {type: proc.ask_ai, prompt: 書き手が続きを書きやすくなる問いを1つ。60字以内。助言・診断・評価はしない。, input: {body: "${tail(entry.body, 1500)}"}, output: {question: string(60)}}
+  tags_ai: {type: proc.ask_ai, prompt: 既存タグから合うものを選ぶ。無い時だけ新しいタグを1つ。, input: {body: "${tail(entry.body, 2000)}", existing: "${top(tags.name, 50)}"}, output: {tags: "array(string, 3)"}}
+  digest_ai: {type: proc.ask_ai, cache: true, prompt: この日記を事実だけで2行に。推測しない。, input: {body: "${tail(entry.body, 2500)}"}, output: {digest: string(120)}}
+  weekly_ai: {type: proc.ask_ai, split_on_overflow: true, prompt: 1週間の要約を5〜8行。各行に根拠の記録IDを付ける。誤りと指摘された内容は繰り返さない。助言しない。, input: {digests: "${digest_ai.week}", wrong: "${recent(ai_feedback, 10)}"}, output: {lines: "array({text: string(80), source_ids: array(id)}, 8)"}, validate: {source_ids: exists_in(entries.id)}}
+  # 出力
+  notify: {type: output.notify, content: generic, thread: journal}
+  export: {type: output.export, formats: [markdown, json_zip, pdf], pdf_renderer: pdf_book}
+  save_ai: {type: data.write, from: [title_ai, tags_ai, digest_ai, weekly_ai], table: ai_outputs}
+
+screens:
+  home:
+    type: tabs
+    tabs:
+      - {screen: timeline, label: 記録, icon: book}
+      - {screen: search, label: 探す, icon: magnifyingglass}
+      - {screen: calendar, label: カレンダー, icon: calendar}
+      - {screen: map, label: 地図, icon: map}
+      - {screen: settings, label: 設定, icon: gearshape}
+  timeline:
+    title: ひび帳
+    toolbar: [{label: 書く, icon: square.and.pencil, tap: "go:entries.edit"}]
+    body:
+      - {type: ui.card, kind: chip, text: "${streak.value}日連続", when: streak.value >= 2}
+      - {type: ui.card, text: "${on_this_day.count}件の、何年前の今日", tap: "go:on_this_day", when: on_this_day.count > 0}
+      - type: ui.list
+        source: entries where deleted_at is null order by status = 'draft' desc, occurred_at desc
+        group_by: local_date
+        row: {title: "${title ?? first_line(body)}", subtitle: "${time(occurred_at)} ${place.name}", thumb: first_photo, badges: [audio, starred]}
+        swipe: [star, trash]
+        tap: "go:entries.detail"
+        empty: 最初の記録を書く
+  editor:
+    title: "${date_label(entry.occurred_at)}"
+    on_open: {run: gps, if: entry.is_new}
+    toolbar:
+      - {label: 声, icon: mic.fill, tap: "toggle:voice"}
+      - {label: 問い, icon: questionmark.bubble, tap: "run:prompt_ai"}
+      - {label: 完了, icon: checkmark, role: primary, tap: "call:entries.save"}
+    body:
+      - {type: ui.form, bind: entry, fields: [{bind: occurred_at, kind: datetime}]}
+      - {type: ui.card, kind: chip, text: "${place.name ?? '場所なし'} ${weather.condition}"}
+      - {type: ui.button, label: テンプレート, icon: doc.text, tap: "sheet:template_sheet"}
+      - {type: ui.text_editor, id: body_editor, bind: entry.body}
+      - {type: ui.audio, mode: player, source: "attachments where entry_id = ${entry.id} and kind = 'audio'", segments: transcript_segments}
+      - {type: ui.photo_grid, source: "attachments where entry_id = ${entry.id} and kind = 'photo'", add: [pick, camera], reorder: true}
+      - {type: ui.card, kind: ai, text: "${prompt_ai.result.question}", when: prompt_ai.result != null}
+      - {type: ui.form, bind: entry, fields: [{bind: tags, kind: tags, suggest: tags_ai}]}
+  template_sheet:
+    type: sheet
+    body: [{type: ui.list, source: templates order by name, tap: "call:entries.apply_template"}]
+  on_this_day:
+    body:
+      - {type: ui.list, style: cards, source: "${on_this_day.rows}", group_by: year(local_date), tap: "go:entries.detail"}
+      - {type: ui.button, label: 続けて今日書く, role: primary, tap: "go:entries.edit"}
+  weekly:
+    body: [{type: ui.card, kind: ai, source: "ai_outputs where kind = 'weekly' order by created_at desc limit 1", text: "${row.content.lines}", long_press: [wrong, hide]}]
+  map:
+    type: map
+    body: [{type: ui.map, source: entries join base.places, cluster: true}]
+  pdf_book:
+    type: sheet
+    body: [{type: ui.free_screen, html: shared/journal/pdf_book.html, input: {entries: "${export.rows}"}, output: [pdf]}]
+  settings:
+    type: settings
+    body:
+      - {type: ui.button, label: 書き出し, icon: square.and.arrow.up, tap: "run:export"}
+      - {type: ui.button, label: ゴミ箱, icon: trash, tap: "go:entries.trash"}
+
+rules:
+  - {id: remind, when: {at: "${settings.remind_at}"}, if: count(entries where local_date = today) == 0, do: "notify:今日のことを書きませんか"}
+  - {id: otd, when: {at: "${settings.on_this_day_at}"}, if: on_this_day.count > 0, do: "notify:何年か前の今日の記録があります"}
+  - {id: weekly, when: {at: "19:00", days: [sun], via: background}, if: settings.weekly_summary, do: ["run:digest_ai", "run:weekly_ai", "notify:今週のまとめができました"]}
+  - {id: saved, when: entries.saved, do: ["run:hashtags", "run:title_ai", "run:tags_ai", {enqueue: [photo_text, transcribe]}, "haptic:success"]}
+  - {id: back, when: [network.back_online, app.open], do: "run:jobs"}
+
+tests:
+  - {id: T-ASR-01, recording: "rec://journal/voice_names", replay: [mic], expect: "cer(transcript, label.text) <= 0.12"}
+  - {id: T-SEARCH-01, synthetic: fixtures/journal_100.json, expect: ["recall_at_10(search, queries) >= 0.95", "p95(search.latency) <= 150ms"]}
+  - {id: T-OTD-01, synthetic: fixtures/journal_leap.json, expect: "on_this_day.at('2027-02-28').years == [2024]"}
+  - {id: T-AI-01, synthetic: fixtures/journal_100.json, expect: "all_exist(weekly_ai.result.lines[*].source_ids, entries.id)"}
+  - {id: T-LOCK-01, recording: "rec://journal/app_switch", expect: "snapshot_when_background == 'shield'"}

@@ -1,0 +1,1266 @@
+# 部品カタログ（機械可読の正本）
+# BLOCKS.md の表と app-definition.schema.json の部品の列挙・設定値の検査は、このファイルから作る。
+#
+# 書き方:
+#   tier: core（中核・土台の初版に必須）/ ext（拡張）/ later（後回し。スキーマには入れない）
+#   p:    使うペルソナ番号
+#   in / out: ポート名: 型（frame, image, pose, number, bool, text, event, location, audio, rows, row, any, mask, vector）
+#   cfg:  設定値。型の書き方 = int | num | bool | str | dur | expr | ref | refs | table | obj | list<型> | enum(a|b)
+#         後ろに =既定値。必須は型の後ろに !。どの型の欄にも "${...}" の式を書ける。
+#   ios / android: 実現手段
+
+input.camera:
+  tier: core
+  desc: カメラ映像と静止画。露出の値も出す（04 の camera_exposure を統合）
+  p: [1, 2, 4, 5, 6, 7, 9, 10]
+  out: {frame: frame, still: image, exposure: obj}
+  cfg: {facing: enum(back|front)=back, mode: enum(video|still|ar)=video, resolution: enum(720p|1080p|4k)=720p, fps: int=30, torch: bool=false, zoom: bool=false, run_in: list<str>}
+  ios: AVCaptureSession / ARSession（mode=ar）
+  android: CameraX / ARCore Session
+
+input.depth:
+  tier: ext
+  desc: LiDAR・深度（平面・距離・体積の元）
+  p: [1, 2, 9]
+  in: {frame: frame}
+  out: {depth: frame, planes: any}
+  cfg: {smoothed: bool=true, min_confidence: enum(low|medium|high)=medium}
+  ios: ARKit sceneDepth / AVCaptureDepthDataOutput
+  android: ARCore Depth API（対応機種のみ）
+
+input.pose:
+  tier: ext
+  desc: 骨格推定（2D／3D、複数人）
+  p: [4]
+  in: {frame: frame}
+  out: {people: pose, person: pose}
+  cfg: {dims: enum(2d|3d)=2d, max_people: int=1, min_confidence: num=0.1, fps: int=30}
+  ios: Vision VNDetectHumanBodyPoseRequest / VNDetectHumanBodyPose3DRequest
+  android: ML Kit Pose Detection / MediaPipe Pose Landmarker
+
+input.hand:
+  tier: later
+  desc: 手の骨格・指さし
+  p: [10]
+  ios: VNDetectHumanHandPoseRequest
+  android: MediaPipe Hand Landmarker
+
+input.face:
+  tier: core
+  desc: 顔の位置（主にクラウド送信前のぼかし・写り込み判定）
+  p: [5, 7, 9, 10]
+  in: {frame: frame}
+  out: {faces: any, count: number}
+  cfg: {landmarks: bool=false}
+  ios: VNDetectFaceRectanglesRequest / VNDetectFaceLandmarksRequest
+  android: ML Kit Face Detection
+
+input.text:
+  tier: core
+  desc: 文字認識（ライブは速さ優先、静止画は正確さ優先）
+  p: [2, 6, 7, 9, 10]
+  in: {frame: frame}
+  out: {blocks: any, text: text}
+  cfg: {level: enum(fast|accurate)=accurate, languages: 'list<str>=[ja-JP, en-US]', every_n_frames: int=1}
+  ios: VNRecognizeTextRequest / DataScannerViewController
+  android: ML Kit Text Recognition v2（日本語モデル）
+
+input.document:
+  tier: later
+  desc: 書類スキャン・構造（段落・表）
+  p: [7]
+  ios: VNDocumentCameraViewController / RecognizeDocumentsRequest
+  android: ML Kit Document Scanner
+
+input.barcode:
+  tier: core
+  desc: バーコード・QR
+  p: [2, 7, 9, 10]
+  in: {frame: frame}
+  out: {codes: any, code: text}
+  cfg: {symbologies: 'list<enum(qr|ean13|ean8|upce|code128|code39|itf|datamatrix|pdf417|aztec)>=[qr, ean13]', stable_frames: int=2}
+  ios: VNDetectBarcodesRequest / DataScanner
+  android: ML Kit Barcode Scanning
+
+input.image_classify:
+  tier: core
+  desc: 物体・画像の分類（OS 内蔵 または 自作モデル）
+  p: [1, 6, 7, 9]
+  in: {image: image}
+  out: {labels: any, top: text, confidence: number}
+  cfg: {model: str=system, top_k: int=5, min_confidence: num=0.3, every_n_frames: int=1}
+  ios: VNClassifyImageRequest / VNCoreMLRequest（Core ML）
+  android: ML Kit Image Labeling / LiteRT
+
+input.subject_mask:
+  tier: ext
+  desc: 人・前景の切り抜き（インスタンスごと）
+  p: [5, 7, 9]
+  in: {image: image}
+  out: {instances: mask, mask: mask}
+  cfg: {kind: enum(foreground|person)=foreground, max_instances: int=8}
+  ios: VNGenerateForegroundInstanceMaskRequest / VNGeneratePersonInstanceMaskRequest
+  android: ML Kit Subject Segmentation / Selfie Segmentation
+
+input.image_embedding:
+  tier: ext
+  desc: 画像の特徴量（似た物探し・前に見た物）
+  p: [7, 9]
+  in: {image: image}
+  out: {vector: vector}
+  cfg: {model: str=system}
+  ios: VNGenerateImageFeaturePrintRequest / 自作 Core ML の埋め込み出力
+  android: MediaPipe Image Embedder / LiteRT
+
+input.location:
+  tier: core
+  desc: 位置（連続・1 回だけ・大きな移動だけ）。背景での継続は ctrl.background と組む
+  p: [1, 2, 3, 6, 7, 8, 10]
+  out: {fix: location, lat: number, lon: number, accuracy: number, speed: number}
+  cfg: {mode: enum(continuous|once|significant)=continuous, accuracy_m: num=10, interval: dur=1s, timeout: dur=10s, reduced_ok: bool=false, activity: enum(other|fitness|navigation|automotive)=other}
+  ios: CLLocationManager / CLLocationUpdate.liveUpdates
+  android: FusedLocationProviderClient
+
+input.heading:
+  tier: ext
+  desc: 方位（コンパス）
+  p: [1, 2]
+  out: {deg: number, accuracy: number}
+  cfg: {min_accuracy_deg: num=25}
+  ios: CLLocationManager heading
+  android: SensorManager（回転ベクトル）
+
+input.motion:
+  tier: core
+  desc: 加速度・ジャイロ・重力・地磁気をまとめた端末の動き
+  p: [1, 2, 3, 4, 7, 9]
+  out: {accel: any, gyro: any, gravity: any, tilt_deg: number, shock: event, variance: number}
+  cfg: {hz: int=20, window: dur=2s}
+  ios: CMMotionManager deviceMotion
+  android: SensorManager
+
+input.altimeter:
+  tier: ext
+  desc: 気圧・相対高度・絶対高度
+  p: [2, 3]
+  out: {relative_m: number, absolute_m: number, pressure_kpa: number}
+  cfg: {absolute: bool=false}
+  ios: CMAltimeter
+  android: Sensor.TYPE_PRESSURE
+
+input.pedometer:
+  tier: ext
+  desc: 歩数・距離・ケイデンス、過去の履歴（閉じていた間の補い）
+  p: [1, 2, 3]
+  out: {steps: number, distance_m: number, cadence_spm: number, history: rows}
+  cfg: {history_days: int=0}
+  ios: CMPedometer
+  android: Recording API on mobile / Health Connect / TYPE_STEP_COUNTER
+
+input.activity:
+  tier: core
+  desc: 移動の種類（静止・歩く・走る・自転車・乗り物）
+  p: [1, 2, 3, 10]
+  out: {kind: text, confidence: number, changed: event}
+  cfg: {min_confidence: enum(low|medium|high)=medium}
+  ios: CMMotionActivityManager
+  android: Activity Recognition Transition API
+
+input.mic:
+  tier: core
+  desc: マイク（1 本を複数の部品に配る。録音ファイル・直前の音・音量も出す）
+  p: [1, 2, 4, 5, 6, 7, 8, 9, 10]
+  out: {pcm: audio, level_db: number, file: any, interrupted: event, resumed: event}
+  cfg: {mode: enum(continuous|push_to_talk|on_demand)=on_demand, sample_rate: int=16000, record_to_file: bool=false, codec: enum(aac|flac|pcm)=aac, max: dur=30min, ring_buffer: dur=0s, background: bool=false, echo_cancel: bool=false, duck_others: bool=false}
+  ios: AVAudioEngine（土台で 1 つの AudioHub）
+  android: AudioRecord（土台で 1 つの AudioHub）
+
+input.speech:
+  tier: core
+  desc: 音声認識。書き取り（dictation）と命令語（commands）、録音ファイルの文字起こし（source=file）
+  p: [1, 2, 4, 5, 6, 7, 8, 9, 10]
+  in: {pcm: audio, file: any}
+  out: {text: text, partial: text, final: event, segments: any, command: event}
+  cfg: {mode: enum(dictation|commands)=dictation, source: enum(mic|file)=mic, words: obj, min_confidence: num=0.5, locale: str=ja-JP, on_device_only: bool=true, vocabulary: str, timestamps: bool=false, max: dur=60s, mute_while_speaking: bool=true}
+  ios: SpeechAnalyzer / SpeechTranscriber（iOS 26）、SFSpeechRecognizer（requiresOnDeviceRecognition）
+  android: SpeechRecognizer（オンデバイス） / ML Kit GenAI Speech
+
+input.sound_classify:
+  tier: ext
+  desc: 周りの音の分類（内蔵分類器・自作モデル。自作は教えた直後は近傍照合）
+  p: [8]
+  in: {pcm: audio}
+  out: {scores: any, top: text, detected: event}
+  cfg: {model: str=system, window: dur=1.5s, overlap: num=0.5, top_k: int=3, labels: list<str>, label_map: str}
+  ios: SoundAnalysis SNClassifySoundRequest
+  android: MediaPipe Audio Classifier（YAMNet）
+
+input.song_recognize:
+  tier: ext
+  desc: 曲の認識
+  p: [8]
+  in: {pcm: audio}
+  out: {match: row, no_match: event}
+  cfg: {max: dur=12s, extend_on_noisy: dur=8s, offline_signature: bool=true}
+  ios: ShazamKit SHManagedSession
+  android: ShazamKit for Android（開発者トークンは PC が発行）
+
+input.pitch:
+  tier: later
+  desc: 音高の列（鼻歌）
+  p: [8]
+  ios: Accelerate（自己相関）
+  android: TarsosDSP 相当を土台に
+
+input.nfc:
+  tier: later
+  desc: NFC タグの読み取り
+  p: []
+  ios: Core NFC
+  android: NfcAdapter
+
+input.ble:
+  tier: ext
+  desc: BLE（心拍ベルト・広告の受信）
+  p: [3, 10]
+  out: {value: any, adv: any, connected: bool}
+  cfg: {profile: enum(heart_rate|advertisement|custom)=advertisement, device: str, auto_reconnect: bool=true, scan_on: dur=5s, scan_off: dur=30s}
+  ios: Core Bluetooth
+  android: BluetoothLeScanner / BluetoothGatt
+
+input.health:
+  tier: ext
+  desc: ヘルスケアの読み取り（体重・心拍・歩数・活動）
+  p: [3, 9]
+  out: {samples: rows, latest: row}
+  cfg: {types: list<str>!, background: bool=false, range: dur=7d}
+  ios: HealthKit（HKAnchoredObjectQuery）
+  android: Health Connect
+
+input.photo_pick:
+  tier: core
+  desc: 写真を選ぶ（権限なしのピッカー）。撮影日時・位置も出す（06 の exif_read を統合）
+  p: [2, 5, 6, 7, 9]
+  out: {images: any, image: image, taken_at: number, location: location}
+  cfg: {multiple: bool=false, max: int=1, media: enum(image|video|any)=image}
+  ios: PHPickerViewController / PhotosPicker
+  android: Photo Picker（ActivityResultContracts.PickVisualMedia）
+
+input.calendar:
+  tier: later
+  desc: カレンダーの予定
+  p: []
+  ios: EventKit
+  android: CalendarContract
+
+input.timer:
+  tier: core
+  desc: 時刻・間隔・一回きり（rules の when からも使える）
+  p: [1, 2, 3, 4, 6, 8, 9, 10]
+  out: {tick: event, done: event, running: bool, state: text, left_s: number, elapsed_s: number, total_s: number}
+  cfg: {every: dur, at: str, days: list<enum(mon|tue|wed|thu|fri|sat|sun)>, once_after: dur}
+  ios: Timer / UNCalendarNotificationTrigger / BGTaskScheduler
+  android: Handler / AlarmManager / WorkManager
+
+input.region:
+  tier: ext
+  desc: 場所に入った／出た
+  p: [2, 10]
+  out: {enter: event, exit: event}
+  cfg: {places: str!, min_radius_m: num=150}
+  ios: CLMonitor（土台で上限を配分）
+  android: Geofencing API
+
+input.visit:
+  tier: later
+  desc: 滞在（訪問）の検出
+  p: [2]
+  ios: CLLocationManager.startMonitoringVisits
+  android: 自前の滞在判定
+
+input.notification_response:
+  tier: core
+  desc: 通知のタップ・ボタン
+  p: [6, 8, 9, 10]
+  out: {tap: event, action: event}
+  cfg: {}
+  ios: UNUserNotificationCenterDelegate
+  android: PendingIntent
+
+input.app_intent:
+  tier: core
+  desc: 外からの入口（ショートカット・Siri・アクションボタン・ウィジェット・コントロール）。土台の汎用 Intent に引数で小アプリを指す
+  p: [3, 6, 7, 10]
+  out: {invoked: event}
+  cfg: {entry: str!, phrase: str}
+  ios: App Intents（土台に 1 つ）
+  android: App Actions / Quick Settings タイル / ショートカット
+
+input.share_inbox:
+  tier: ext
+  desc: 他アプリからの共有の受け口
+  p: [5, 7]
+  out: {received: event, image: image, text: text}
+  cfg: {accepts: 'list<enum(image|text|url|file)>=[image]'}
+  ios: 土台の Share Extension
+  android: ACTION_SEND の Intent フィルタ
+
+input.weather:
+  tier: ext
+  desc: 天気（現在・過去）
+  p: [2, 3, 6]
+  in: {location: location}
+  out: {weather: row, condition: text, label: text, temp_c: number, rain_pct: number}
+  cfg: {fields: 'list<enum(condition|temperature|humidity|wind|precipitation)>=[condition, temperature]', historical: bool=false, cache_km: num=1, cache: dur=60min}
+  ios: WeatherKit
+  android: WeatherKit REST API（トークンは PC が発行）
+
+input.touch:
+  tier: ext
+  desc: 画面の触れ方（録画・修正モード・ゲーム用の生の入力）
+  p: [4, 5, 10]
+  out: {down: event, up: event, drag: any}
+  cfg: {}
+  ios: SwiftUI のジェスチャ
+  android: Compose pointerInput
+
+input.device_state:
+  tier: core
+  desc: 電池・充電・省電力・熱・空きメモリ・空き容量
+  p: [1, 2, 4, 5, 7, 8]
+  out: {battery: number, charging: bool, low_power: bool, thermal: text, free_mb: number, changed: event}
+  cfg: {poll: dur=60s}
+  ios: UIDevice / ProcessInfo.thermalState / os_proc_available_memory
+  android: BatteryManager / PowerManager / ActivityManager
+
+input.network:
+  tier: core
+  desc: 回線の状態（オンライン・従量制）
+  p: [1, 2, 5, 7, 8]
+  out: {online: bool, expensive: bool, back_online: event}
+  cfg: {}
+  ios: NWPathMonitor
+  android: ConnectivityManager.NetworkCallback
+
+input.device_event:
+  tier: ext
+  desc: 外の機器からの状態変化（webhook・BLE・HomeKit・PC）を一本化
+  p: [10]
+  out: {event: event, value: any}
+  cfg: {devices: str, dedupe: dur=5s}
+  ios: 土台の PC 常駐経由 / HomeKit
+  android: 土台の PC 常駐経由
+
+# ------------------------------------------------------------------ 処理
+proc.threshold:
+  tier: core
+  desc: しきい値・帯・ヒステリシス・「T 秒続いたら」（10 の hold_for を統合）
+  p: [1, 2, 3, 4, 7, 8, 9, 10]
+  in: {value: number}
+  out: {state: text, above: event, below: event, band: text}
+  cfg: {above: num, below: num, bands: obj, hysteresis: num=0, hold: dur=0s}
+  ios: 土台共通（Swift）
+  android: 土台共通（Kotlin）
+
+proc.smooth:
+  tier: core
+  desc: なめらかにする（EMA・移動平均・カルマン・One Euro・多数決）
+  p: [1, 2, 3, 4, 7, 8, 9, 10]
+  in: {value: any}
+  out: {value: any}
+  cfg: {method: enum(ema|moving_avg|kalman|one_euro|majority)=ema, window: int=3, alpha: num=0.3, min_cutoff: num=1.0, beta: num=0.02}
+  ios: 土台共通
+  android: 土台共通
+
+proc.distance_speed:
+  tier: core
+  desc: 距離・速度・ペース・移動時間（数える条件つき）
+  p: [1, 2, 3, 4]
+  in: {fix: location}
+  out: {distance_m: number, distance_km: number, speed: number, pace: number, moving_s: number, avg_kmh: number, path: rows}
+  cfg: {count_when: expr, pace_window_m: num=200}
+  ios: 土台共通
+  android: 土台共通
+
+proc.aggregate:
+  tier: core
+  desc: 集計（数・合計・平均・連続日数・区切りごと・上位 N）
+  p: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+  in: {rows: rows}
+  out: {value: any, rows: rows, count: number, latest: row}
+  cfg: {source: str, op: enum(count|sum|avg|min|max|consecutive_days|top|split_by_distance|group)=count, field: str, group: str, period: enum(day|week|month|year|set|session), limit: int=10}
+  ios: SQLite 集計（土台が SQL を生成）
+  android: 同左
+
+proc.settle:
+  tier: core
+  desc: 精算（割り勘）。立替の表から一人あたり・各人の差し引き・「誰が誰にいくら払えば終わるか」を出す
+  p: []
+  in: {rows: rows}
+  out: {per_person: number, total: number, count: number, balances: rows, transfers: rows, remainder: text}
+  cfg: {source: str, payer: str=payer, amount: str=amount, members: str, members_count: str, round: int=1}
+  ios: 土台共通
+  android: 土台共通
+
+proc.filter:
+  tier: core
+  desc: 条件で通す・重複を除く
+  p: [1, 2, 6, 7, 9, 10]
+  in: {value: any}
+  out: {value: any}
+  cfg: {when: expr!, dedupe: dur}
+  ios: 土台共通
+  android: 土台共通
+
+proc.ask_ai:
+  tier: core
+  desc: AI に聞く（端末内 LLM／クラウドの Claude・Gemini。文字・画像・音声を入力に、型つきで受け取る）。画像について聞く・構造化取り出し・意図の分類もこれ
+  p: [1, 2, 3, 5, 6, 7, 8, 9, 10]
+  in: {text: text, image: image, audio: audio}
+  out: {result: any, refused: event, failed: event}
+  cfg: {engine: enum(on_device|cloud|on_device_then_cloud)=on_device, provider: enum(auto|claude|gemini)=auto, prompt: str!, input: obj, output: obj!, validate: obj, cache: bool=false, on_refused: enum(skip|show)=skip, split_on_overflow: bool=false, consent: enum(per_request|once|none)=per_request, redact: ref, timeout: dur=20s}
+  ios: Foundation Models（@Generable）/ クラウド API（PC 経由または直接）
+  android: ML Kit GenAI（Gemini Nano）/ クラウド API
+
+proc.format:
+  tier: core
+  desc: 文字のひな型（日付・数値の書式、読み上げ用の日本語読み、ファイル名）。03 speech_text・05 export_name・06 template のスクリプトを昇格
+  p: [3, 4, 5, 6, 9]
+  out: {text: text}
+  cfg: {template: str!, reading: bool=false}
+  ios: 土台共通
+  android: 土台共通
+
+proc.extract:
+  tier: core
+  desc: 正規表現で取り出す（ハッシュタグ・柱番号・成分表示・式）
+  p: [2, 6, 7, 9]
+  in: {text: text}
+  out: {matches: any, first: text}
+  cfg: {pattern: str!, normalize: bool=true}
+  ios: NSRegularExpression
+  android: kotlin.text.Regex
+
+proc.text_normalize:
+  tier: ext
+  desc: 文字の正規化（NFKC・小文字・カタカナ→ひらがな・Markdown 除去）
+  p: [6, 9]
+  in: {text: text}
+  out: {text: text}
+  cfg: {ops: 'list<enum(nfkc|lower|kata_to_hira|strip_markdown)>=[nfkc, lower, kata_to_hira]'}
+  ios: 土台共通（ICU）
+  android: 土台共通（ICU）
+
+proc.image_resize:
+  tier: core
+  desc: 画像の縮小・形式変換・縮小版
+  p: [5, 6, 7, 9]
+  in: {image: image}
+  out: {image: image, thumb: image}
+  cfg: {long_edge: int=2048, format: enum(heic|jpeg|png)=heic, quality: num=0.8, thumb: int=256}
+  ios: ImageIO
+  android: ImageDecoder / Bitmap
+
+proc.redact:
+  tier: core
+  desc: クラウドに送る前の加工（顔ぼかし・人の塗り・EXIF 削除・縮小）。クラウドに画像を送る全部品の既定
+  p: [5, 7, 9, 10]
+  in: {image: image}
+  out: {image: image}
+  cfg: {faces: enum(blur|none)=blur, persons: enum(mask|none)=none, strip_exif: bool=true, max_side: int=1024}
+  ios: Vision + Core Image
+  android: ML Kit + Bitmap
+
+proc.gps_clean:
+  tier: ext
+  desc: 位置の品質ゲート（精度・飛び・速度・加速度で捨てる。喪失の判定・推定前進）
+  p: [1, 2, 3]
+  in: {fix: location}
+  out: {fix: location, quality: text, lost: event, rejected: any}
+  cfg: {max_accuracy_m: num=30, max_speed_mps: num=12, max_accel_mps2: num=6, lost_after: dur=15s, dead_reckoning: bool=false, smoother: enum(kalman|ema|none)=kalman}
+  ios: 土台共通
+  android: 土台共通
+
+proc.geocode:
+  tier: ext
+  desc: 住所⇔座標・地名。登録地への丸め（08 place_tag を統合）
+  p: [2, 6, 8]
+  in: {fix: location, text: text}
+  out: {place: row}
+  cfg: {direction: enum(reverse|forward)=reverse, precision: enum(place|city|none)=place, snap_to_places: bool=true, offline: enum(queue|skip)=queue}
+  ios: MKReverseGeocodingRequest / CLGeocoder
+  android: Geocoder / Geocoding API
+
+proc.place_search:
+  tier: ext
+  desc: 場所の検索・候補・周辺カテゴリ
+  p: [1, 2]
+  in: {text: text, region: any}
+  out: {places: rows, suggestions: rows}
+  cfg: {kind: enum(text|suggest|nearby)=text, categories: list<str>, max_results: int=20}
+  ios: MKLocalSearch / MKLocalSearchCompleter / MKLocalPointsOfInterestRequest
+  android: Places API（New） / PC の Nominatim・Photon
+
+proc.route:
+  tier: ext
+  desc: 経路計算
+  p: [2]
+  in: {from: location, to: location}
+  out: {routes: rows, failed: event}
+  cfg: {transport: enum(walk|car|transit|cycle)=walk, alternates: bool=true}
+  ios: MKDirections
+  android: Routes API / PC の OSRM・Valhalla
+
+proc.route_tracker:
+  tier: ext
+  desc: 経路の追従（残り距離・次の指示・外れ・到着）
+  p: [2]
+  in: {fix: location, route: row}
+  out: {remaining_m: number, next: row, announce: event, off_route: event, arrived: event}
+  cfg: {off_route_m: num=40, announce_at_m: 'list<num>=[200, 50]', arrive_m: num=20}
+  ios: 土台共通（線分への射影）
+  android: 土台共通
+
+proc.polyline_simplify:
+  tier: ext
+  desc: 線の間引き・エンコード
+  p: [2, 3]
+  in: {points: rows}
+  out: {line: text}
+  cfg: {tolerance_m: num=5, encoding: enum(polyline|geojson)=polyline}
+  ios: Douglas-Peucker（土台共通）
+  android: 同左
+
+proc.privacy_zone:
+  tier: ext
+  desc: 自宅などを隠す（共有・書き出し・AI 送信の前）
+  p: [2, 3]
+  in: {points: rows}
+  out: {points: rows}
+  cfg: {radius_m: num=200, mode: enum(trim|circles)=trim}
+  ios: 土台共通
+  android: 土台共通
+
+proc.sun_phase:
+  tier: ext
+  desc: 日の出・日の入り・夜か
+  p: [1, 10]
+  in: {fix: location}
+  out: {is_night: bool, sunrise: number, sunset: number}
+  cfg: {twilight: enum(official|civil)=official}
+  ios: 土台共通（天文計算）
+  android: 土台共通
+
+proc.nearest:
+  tier: ext
+  desc: 特徴量の近傍検索（前に見た物・似た物）
+  p: [7, 9]
+  in: {vector: vector}
+  out: {hits: rows}
+  cfg: {table: table!, k: int=5, max_dist: num=0.5}
+  ios: Accelerate（総当たり、1 万件まで）
+  android: 土台共通
+
+proc.image_generate:
+  tier: ext
+  desc: 画像生成
+  p: [1, 5]
+  in: {text: text, image: image}
+  out: {image: image, failed: event}
+  cfg: {prompt: str, engine: enum(on_device|cloud)=on_device, style: enum(illustration|photo|icon|sketch|animation)=illustration, aspect: enum(1:1|4:3|3:4|16:9)=1:1}
+  ios: Image Playground（ImageCreator）
+  android: クラウド（Gemini）
+
+proc.translate:
+  tier: ext
+  desc: 翻訳（端末内、対応外はクラウド）
+  p: [7]
+  in: {text: text}
+  out: {text: text}
+  cfg: {to: str=ja, cloud_fallback: bool=false}
+  ios: Translation（TranslationSession）
+  android: ML Kit Translation
+
+proc.capture_quality:
+  tier: ext
+  desc: 撮影品質（暗い・ぶれ・傾き・小さすぎ・距離）。04 light_check を統合
+  p: [4, 7, 9]
+  in: {frame: frame, person: pose}
+  out: {ok: bool, hints: any, bad: event, good: event}
+  cfg: {checks: 'list<enum(dark|blur|tilt|small|distance|low_confidence)>=[dark, blur]', hold: dur=2s}
+  ios: 露出値・ラプラシアン分散（Metal）・重力
+  android: CameraX の露出・RenderScript 代替
+
+proc.joint_angle:
+  tier: ext
+  desc: 関節角度（3 点・線と鉛直・x のずれの比）
+  p: [4]
+  in: {person: pose, side: text}
+  out: {angles: any, primary: number}
+  cfg: {angles: obj!, use_3d: bool=false}
+  ios: 土台共通
+  android: 土台共通
+
+proc.rep_counter:
+  tier: ext
+  desc: 往復を数える（ヒステリシス・最短最長・浅い回・小モデルへの差し替え）
+  p: [4]
+  in: {value: number}
+  out: {count: number, rep: event, partial: event, phase: number}
+  cfg: {top: num, bottom: num, direction: enum(down_first|up_first)=down_first, partial_band: list<num>, min_rep: dur=500ms, max_rep: dur=8s, spec: obj, calib: ref, model: str}
+  ios: 土台共通
+  android: 土台共通
+
+proc.subject_lock:
+  tier: ext
+  desc: 主役 1 人を固定（複数人の中から）
+  p: [4]
+  in: {people: pose}
+  out: {person: pose, lost: event, found: event}
+  cfg: {pick: enum(largest_center|largest|leftmost|rightmost)=largest_center, relock_on: refs, lost_after: dur=700ms}
+  ios: 土台共通
+  android: 土台共通
+
+proc.in_frame_check:
+  tier: ext
+  desc: 必要な関節が画面内か（欠けた関節と方向）
+  p: [4]
+  in: {person: pose}
+  out: {ok: event, lost: event, missing: any}
+  cfg: {required_joints: obj!, min_confidence: num=0.3, edge_margin: num=0.05, debounce: dur=1s}
+  ios: 土台共通
+  android: 土台共通
+
+proc.view_estimate:
+  tier: ext
+  desc: 体の向き（横・正面・斜め・寝）
+  p: [4]
+  in: {person: pose}
+  out: {value: text}
+  cfg: {}
+  ios: 土台共通
+  android: 土台共通
+
+proc.hold_timer:
+  tier: ext
+  desc: 姿勢の保持時間（プランクなど）
+  p: [4]
+  in: {angles: any}
+  out: {elapsed: number, broken: event, reached: event}
+  cfg: {condition: expr!, grace: dur=1s, target: dur}
+  ios: 土台共通
+  android: 土台共通
+
+proc.form_rules:
+  tier: ext
+  desc: フォーム規則（条件式→違反・点数・関節の色）
+  p: [4]
+  in: {angles: any, rep: event, view: text}
+  out: {violations: any, score: number, joint_status: any}
+  cfg: {rules: obj!, evaluate_at: enum(rep_end|continuous)=rep_end}
+  ios: 土台共通（式の評価器）
+  android: 土台共通
+
+proc.cue_scheduler:
+  tier: ext
+  desc: 声の指示の順番係（優先度・間隔・1 回 1 つ）
+  p: [4]
+  in: {cues: any}
+  out: {current: text, say: event}
+  cfg: {priority: list<str>!, min_interval: dur=4s, max_per_rep: int=1, after_count_voice: bool=true}
+  ios: 土台共通
+  android: 土台共通
+
+proc.gesture_trigger:
+  tier: ext
+  desc: 身ぶりの合図（手を頭の上に）
+  p: [4]
+  in: {person: pose}
+  out: {fired: event}
+  cfg: {pose: enum(hand_above_head|both_hands_up|t_pose)=hand_above_head, hold: dur=1s}
+  ios: 土台共通
+  android: 土台共通
+
+proc.calibration:
+  tier: ext
+  desc: 較正（立った姿勢・いちばん深い姿勢を測って表に書く）
+  p: [4]
+  in: {angles: any, person: pose}
+  out: {done: event, values: any}
+  cfg: {steps: obj!, table: table!}
+  ios: 土台共通
+  android: 土台共通
+
+proc.image_pipeline:
+  tier: ext
+  desc: 非破壊の画像編集（手順の列から描画。プレビューと原寸）
+  p: [5]
+  in: {image: image, steps: rows}
+  out: {preview: image, full: image}
+  cfg: {ops: list<str>, color_space: enum(display_p3|srgb)=display_p3, proxy_long_edge: int=2048}
+  ios: Core Image + 土台の Metal カーネル
+  android: AGSL / RenderEffect / Vulkan
+
+proc.script:
+  tier: core
+  desc: 逃げ道（スクリプト）。入出力が決まった箱の中の小さな JS。ネット不可・時間とメモリに上限
+  p: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+  in: {value: any}
+  out: {value: any}
+  cfg: {code: str!, out: list<str>, max_ms: int=5, memory_mb: int=16}
+  ios: JavaScriptCore
+  android: QuickJS（土台に同梱）
+
+# 後回しの処理（スキーマに入れない）
+proc.altitude_fusion: {tier: later, desc: 気圧と GPS の標高の融合, p: [3], ios: 土台共通, android: 土台共通}
+proc.best_effort: {tier: later, desc: 最速区間の探索（尺取り法）, p: [3], ios: 土台共通, android: 土台共通}
+proc.segment_match: {tier: later, desc: 経路の区間照合, p: [3], ios: 土台共通, android: 土台共通}
+proc.spawn_grid: {tier: later, desc: マス目と時間枠での出現, p: [1], ios: 土台共通, android: 土台共通}
+proc.throw_gesture: {tier: later, desc: 投げる操作の物理, p: [1], ios: 土台共通, android: 土台共通}
+proc.oscillator: {tier: later, desc: 0〜1 の周期値（アニメ・リズム）, p: [1], ios: 土台共通, android: 土台共通}
+proc.cooldown_loot: {tier: later, desc: 待ち時間つきの抽選, p: [1], ios: 土台共通, android: 土台共通}
+proc.poi_biome: {tier: later, desc: 周りの POI からすみかを決める, p: [1], ios: MKLocalPointsOfInterestRequest, android: Places Nearby}
+proc.melody_match: {tier: later, desc: 鼻歌の照合（DTW）, p: [8], ios: Accelerate, android: 土台共通}
+proc.sound_enroll: {tier: later, desc: 自作の音の簡易登録（重心・しきい値）, p: [8], ios: 土台共通, android: 土台共通}
+proc.portion_volume: {tier: later, desc: 深度から量（体積・g）, p: [9], ios: ARKit 深度, android: ARCore Depth}
+proc.candidate_fusion: {tier: later, desc: 複数の認識候補の統合, p: [9], ios: 土台共通, android: 土台共通}
+proc.nutrient_calc: {tier: later, desc: 栄養計算, p: [9], ios: 土台共通, android: 土台共通}
+proc.label_parse: {tier: later, desc: 栄養成分表示の解析, p: [9], ios: 土台共通, android: 土台共通}
+proc.product_lookup: {tier: later, desc: コード→外部 DB（JAN・ISBN）, p: [9], ios: URLSession, android: OkHttp}
+proc.goal_calc: {tier: later, desc: 目標カロリー等の計算, p: [9], ios: 土台共通, android: 土台共通}
+proc.image_inpaint: {tier: later, desc: 不要物の消去（補完）, p: [5], ios: Metal + Core ML, android: LiteRT}
+proc.image_edit_ai: {tier: later, desc: 範囲つきの AI 画像編集, p: [5], ios: クラウド, android: クラウド}
+proc.edit_planner: {tier: later, desc: 言葉→編集手順の計画, p: [5], ios: Foundation Models, android: Gemini Nano}
+proc.data_detect: {tier: later, desc: 電話・URL・住所・日時の検出, p: [7], ios: NSDataDetector, android: ML Kit Entity Extraction}
+proc.code_parse: {tier: later, desc: QR の中身の解析（Wi-Fi・URL）, p: [7], ios: 土台共通, android: 土台共通}
+proc.route_pick: {tier: later, desc: 機器への経路の選択（BLE・LAN・クラウド）, p: [10], ios: 土台共通, android: 土台共通}
+proc.explain_run: {tier: later, desc: 自動実行の理由の説明, p: [10], ios: 土台共通, android: 土台共通}
+proc.remote_map: {tier: later, desc: リモコンのボタンと命令の照合, p: [10], ios: 土台共通, android: 土台共通}
+proc.visit_builder: {tier: later, desc: 訪問・移動区間の組み立て, p: [2], ios: CLVisit, android: 自前}
+proc.eta_blend: {tier: later, desc: 到着予想の合成, p: [2], ios: 土台共通, android: 土台共通}
+proc.parking_detect: {tier: later, desc: 駐車位置の検出, p: [2], ios: CMMotionActivity, android: Activity Recognition}
+proc.pedometer_backfill: {tier: later, desc: 閉じていた間の距離の補い, p: [1], ios: CMPedometer, android: Recording API}
+
+# ------------------------------------------------------------------ 出力
+output.speak:
+  tier: core
+  desc: 読み上げ（他の音を下げる・通話中は保留・録音済みの数字を先に使う）
+  p: [2, 3, 4, 7, 8, 10]
+  in: {text: text}
+  out: {done: event}
+  cfg: {voice: str=ja-JP, rate: num=0.5, duck: enum(never|speaking|always)=speaking, phrases: str, numbers: str, enabled: expr}
+  ios: AVSpeechSynthesizer
+  android: TextToSpeech
+
+output.sound:
+  tier: core
+  desc: 効果音（共有ライブラリの音だけ）
+  p: [1, 3, 4, 8, 9, 10]
+  in: {play: event}
+  cfg: {clips: obj, respect_silent: bool=true}
+  ios: AVAudioPlayer
+  android: SoundPool
+
+output.haptic:
+  tier: core
+  desc: 振動（型は名前で選ぶ）
+  p: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+  in: {play: event}
+  cfg: {pattern: enum(light|medium|heavy|success|warning|error|selection|tick)=light, enabled: expr}
+  ios: UIFeedbackGenerator / sensoryFeedback / Core Haptics
+  android: VibrationEffect / HapticFeedbackConstants
+
+output.notify:
+  tier: core
+  desc: 通知（すぐ・予約。中身を隠す・ボタン・時間指定の割り込み）。予約は土台が 64 件を全小アプリで配分
+  p: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+  in: {send: event}
+  cfg: {text: str, content: enum(full|generic)=full, interruption: enum(passive|active|time_sensitive)=active, actions: list<str>, thread: str}
+  ios: UNUserNotificationCenter
+  android: NotificationManager
+
+output.pc:
+  tier: core
+  desc: PC に送る（出来事・デスクトップ通知・作業の依頼）。表とファイルの控えは data.sync が受け持つ
+  p: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+  in: {send: event}
+  cfg: {kind: enum(event|desktop_notify|job)=event, job: str, wifi_only: bool=false}
+  ios: 土台の PC 常駐への HTTP（LAN / Tailscale）
+  android: 同左
+
+output.live_activity:
+  tier: core
+  desc: ロック画面・Dynamic Island の継続表示（雛形は土台。小アプリは値だけ）
+  p: [1, 2, 3, 8]
+  in: {update: any}
+  cfg: {template: enum(metrics|progress|status)=metrics, fields: list<str>!, min_interval: dur=5s, end_after: dur=8h}
+  ios: ActivityKit（土台の Widget Extension）
+  android: 進捗型通知（Notification.ProgressStyle）/ 前景サービス通知
+
+output.export:
+  tier: core
+  desc: ファイルに書き出す（Markdown・JSON+ZIP・PDF・CSV・GPX・画像）
+  p: [2, 3, 5, 6, 7]
+  in: {rows: rows}
+  out: {file: any}
+  cfg: {source: str, formats: list<enum(markdown|json|json_zip|pdf|csv|gpx|heic|jpeg|png)>!, include_files: bool=true, pdf_renderer: ref, then: enum(share|save|pc|none)=share}
+  ios: FileManager / PDFKit / UIActivityViewController
+  android: Storage Access Framework / PdfDocument
+
+output.share:
+  tier: ext
+  desc: 共有シート
+  p: [2, 7, 8]
+  in: {item: any}
+  cfg: {}
+  ios: ShareLink
+  android: Intent.ACTION_SEND
+
+output.open:
+  tier: core
+  desc: 外を開く（URL・他の地図アプリ・OS の設定）。URL は確認を挟む
+  p: [2, 6, 7, 8]
+  in: {target: text}
+  cfg: {kind: enum(url|maps|settings|app)=url, confirm: bool=true}
+  ios: UIApplication.open / MKMapItem.openMaps
+  android: Intent.ACTION_VIEW
+
+output.light:
+  tier: core
+  desc: ライト（背面のトーチ、または画面の縁を白く・明るさ最大）
+  p: [2, 4, 7, 9]
+  in: {on: bool}
+  cfg: {target: enum(torch|screen)=torch, level: num=1.0}
+  ios: AVCaptureDevice.torchMode / UIScreen.brightness
+  android: CameraManager.setTorchMode / WindowManager の明るさ
+
+output.keep_awake:
+  tier: ext
+  desc: 画面を点けたまま
+  p: [3, 4]
+  in: {on: bool}
+  cfg: {when: expr}
+  ios: isIdleTimerDisabled
+  android: FLAG_KEEP_SCREEN_ON
+
+output.health_write:
+  tier: ext
+  desc: ヘルスケアに書く（ワークアウト・経路・栄養・体重）
+  p: [3, 4, 9]
+  in: {write: any}
+  cfg: {kind: enum(workout|nutrition|body_mass)!, activity: str, kcal: expr, route: bool=false, enabled: expr}
+  ios: HealthKit（HKWorkoutBuilder / HKCorrelation）
+  android: Health Connect
+
+output.device_control:
+  tier: ext
+  desc: 家電操作（SwitchBot・HomeKit・PC。経路の選択と再送は中で）
+  p: [8, 10]
+  in: {command: any}
+  out: {result: any, failed: event}
+  cfg: {drivers: list<enum(switchbot_cloud|switchbot_ble|homekit|pc_agent)>!, timeout: dur=8s, confirm_for: list<str>}
+  ios: URLSession / Core Bluetooth / HomeKit
+  android: OkHttp / BluetoothGatt / Matter
+
+output.clipboard: {tier: later, desc: クリップボード, p: [7], ios: UIPasteboard, android: ClipboardManager}
+output.add_contact: {tier: later, desc: 連絡先に追加（標準画面のみ）, p: [7], ios: CNContactViewController, android: ContactsContract Intent}
+output.wifi_join: {tier: later, desc: Wi-Fi 接続, p: [7], ios: NEHotspotConfiguration, android: WifiNetworkSuggestion}
+output.wake_on_lan: {tier: later, desc: PC を起こす, p: [10], ios: UDP（マルチキャストの entitlement が要る）, android: DatagramSocket}
+
+# ------------------------------------------------------------------ データ
+data.query:
+  tier: core
+  desc: 表を読む（条件・並び・全文検索・変化の購読）。画面の source もこれに展開される
+  p: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+  in: {q: text}
+  out: {rows: rows, row: row, count: number}
+  cfg: {source: str!, search: str, q: expr, limit: int=50, live: bool=true, debounce: dur=150ms}
+  ios: SQLite（GRDB 相当）+ FTS5（trigram）
+  android: SQLite（Room なし、土台の薄い層）
+
+data.write:
+  tier: core
+  desc: 表に書く（追加・更新・削除・まとめ書き・取引）。01 transaction と 03 buffer を統合
+  p: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+  in: {value: any}
+  out: {done: event, failed: event}
+  cfg: {table: table!, op: enum(insert|update|upsert|delete|soft_delete)=insert, values: obj, batch_every: dur=0s, revision: bool=false}
+  ios: SQLite
+  android: SQLite
+
+data.files:
+  tier: core
+  desc: 大きなファイル（写真・音声・骨格・録画）の置き場。PC へ控え、容量超えで端末から外し、PC から取り戻す（06 fetch_from_pc を統合）
+  p: [1, 3, 4, 5, 6, 7, 8, 9]
+  in: {file: any}
+  out: {path: text, restored: event}
+  cfg: {kind: str!, keep_local: dur, offload: bool=true, protection: enum(until_first_unlock|complete)=until_first_unlock}
+  ios: FileManager（データ保護クラス）
+  android: Context.filesDir
+
+data.sample_collect:
+  tier: ext
+  desc: 学習サンプルを集める（切り抜き＋確定ラベル→PC で学習）
+  p: [7, 8, 9]
+  in: {sample: any}
+  cfg: {table: table!, crop_side: int=384, priority_if_corrected: bool=true}
+  ios: ImageIO / AVAudioFile
+  android: 同等
+
+# ------------------------------------------------------------------ 制御
+ctrl.state_machine:
+  tier: core
+  desc: 状態の切り替え（入る時の動作・時間での遷移）
+  p: [1, 2, 3, 4, 5, 7, 8, 9, 10]
+  out: {state: text, changed: event}
+  cfg: {initial: str!, states: obj!}
+  ios: 土台共通
+  android: 土台共通
+
+ctrl.background:
+  tier: core
+  desc: 裏で動き続ける枠（位置・音・ワークアウト）。落ちても戻る・電池の段・同時に 1 つだけ
+  p: [1, 2, 3, 8]
+  cfg: {kind: enum(location|audio|workout)!, while: expr!, parts: refs, journal: table, relaunch_on_kill: bool=false, max: dur=8h}
+  ios: CLBackgroundActivitySession / UIBackgroundModes / HKWorkoutSession（iOS 26）
+  android: 前景サービス（foregroundServiceType）
+
+ctrl.job_queue:
+  tier: core
+  desc: 後で処理する待ち行列（オフライン・失敗の再試行・裏の仕事）
+  p: [2, 6, 8, 9]
+  in: {job: any}
+  out: {done: event, gave_up: event}
+  cfg: {kinds: list<str>!, retry: 'list<str>=[1min, 10min, 1h]', run_on: 'list<enum(network_back|app_open|charging|background_refresh)>=[network_back, app_open]'}
+  ios: BGTaskScheduler（BGProcessingTask / BGContinuedProcessingTask）
+  android: WorkManager
+
+ctrl.confirm:
+  tier: core
+  desc: 関所（確認・クラウド送信の同意・本人確認）。送る中身の事前表示
+  p: [5, 6, 7, 9, 10]
+  in: {request: any}
+  out: {ok: event, denied: event}
+  cfg: {kind: enum(confirm|consent|biometric)=confirm, scope: str, show_payload: bool=true, remember: dur=0s}
+  ios: LocalAuthentication / 土台の同意シート
+  android: BiometricPrompt / 土台の同意シート
+
+ctrl.budget:
+  tier: core
+  desc: 回数・費用の上限（クラウド AI・外部 API）
+  p: [5, 7, 9, 10]
+  in: {request: any}
+  out: {allowed: event, denied: event, remaining: number}
+  cfg: {per_month: int, per_day: int, yen_per_month: int, scope: str!}
+  ios: 土台の共通表 base.usage
+  android: 同左
+
+ctrl.device_guard:
+  tier: core
+  desc: 端末の見張り（電池・熱・メモリ・端末が動いた）と電池の段
+  p: [1, 3, 4, 5, 8]
+  in: {state: any, motion: any}
+  out: {warn: event, stop: event, reduce: event, moved: event}
+  cfg: {battery_warn: num=0.15, battery_stop: num=0.05, thermal_reduce: enum(fair|serious)=serious, thermal_stop: enum(serious|critical)=critical, moved_deg: num=20}
+  ios: 土台共通
+  android: 土台共通
+
+ctrl.debounce:
+  tier: ext
+  desc: 連打をまとめる（最後の値を 1 回）
+  p: [2, 6, 10]
+  in: {value: any}
+  out: {value: any}
+  cfg: {wait: dur=600ms, max_wait: dur=2s}
+  ios: 土台共通
+  android: 土台共通
+
+# ------------------------------------------------------------------ 画面
+ui.list:
+  tier: core
+  desc: 一覧（まとまり・払う操作・並べ替え・ページ送り）
+  p: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+  cfg: {source: str!, style: enum(plain|cards|grid|compact)=plain, group_by: str, row: obj, tap: obj, swipe: list<enum(star|trash|restore|delete|archive|edit)>, long_press: list<str>, reorder: bool=false, editable: bool=false, empty: str, page: int=50}
+  ios: SwiftUI List / LazyVGrid
+  android: LazyColumn / LazyVerticalGrid
+
+ui.card:
+  tier: core
+  desc: カード（見出し・本文・値の並び・AI の出力）
+  p: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+  cfg: {text: str, fields: list<str>, source: str, kind: enum(plain|chip|ai|header|numbers)=plain, tap: obj, long_press: list<str>}
+  ios: SwiftUI（土台の共有 UI）
+  android: Compose Card
+
+ui.button:
+  tier: core
+  desc: ボタン
+  p: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+  cfg: {label: str!, icon: str, tap: obj!, role: enum(primary|secondary|destructive)=secondary, prominence: enum(normal|large|half_screen)=normal}
+  ios: SwiftUI Button
+  android: Compose Button
+
+ui.button_row:
+  tier: core
+  desc: ボタンの横並び
+  p: [2, 4, 8, 9]
+  cfg: {items: list<obj>!}
+  ios: SwiftUI HStack
+  android: Compose Row
+
+ui.form:
+  tier: core
+  desc: 入力フォーム（数値・選択・日付・タグ・写真 など。項目の型は列挙）
+  p: [2, 3, 4, 6, 7, 8, 9, 10]
+  cfg: {fields: list<obj>!, bind: str, submit: obj}
+  ios: SwiftUI Form
+  android: Compose（土台の Form）
+
+ui.search:
+  tier: core
+  desc: 検索欄（声で検索も）
+  p: [1, 2, 3, 5, 6, 7, 8, 9, 10]
+  cfg: {target: ref!, voice: bool=false, placeholder: str}
+  ios: .searchable
+  android: SearchBar
+
+ui.choice:
+  tier: core
+  desc: 選択（セグメント・チップ・メニュー）。02/06/09 の chips と 04/08 の segmented を統合
+  p: [2, 3, 4, 6, 8, 9]
+  cfg: {items: list<str>!, mode: enum(segmented|chips|menu)=segmented, multi: bool=false, bind: str}
+  ios: Picker（segmented）/ 土台のチップ
+  android: SegmentedButton / FilterChip
+
+ui.map:
+  tier: core
+  desc: 地図（ピン・円・線・クラスタ・追従）。地図にピン（出力）もここ
+  p: [1, 2, 3, 6, 7, 8, 10]
+  cfg: {source: str, pins: obj, track: str, circles: obj, cluster: bool=false, follow: enum(none|user|heading)=none, on_region: obj}
+  ios: MapKit（クラスタは MKMapView 包み）
+  android: Maps Compose / MapLibre
+
+ui.camera_view:
+  tier: core
+  desc: カメラ映像と認識結果の重ね描き（重ね描きの種類は列挙）
+  p: [1, 2, 4, 7, 9, 10]
+  cfg: {source: ref!, mirror: bool=false, overlays: list<obj>}
+  ios: AVCaptureVideoPreviewLayer + SwiftUI Canvas
+  android: PreviewView + Compose Canvas
+
+ui.chart:
+  tier: core
+  desc: グラフ（線・棒・面・点・積み上げ。範囲選択）
+  p: [1, 2, 3, 4, 6, 8, 9, 10]
+  cfg: {kind: enum(line|bar|area|point|stacked_bar)=line, source: str!, x: str!, y: list<str>!, ranges: list<enum(day|week|month|3month|year)>, select: enum(none|point|range)=none}
+  ios: Swift Charts
+  android: Vico（Compose）
+
+ui.photo_grid:
+  tier: core
+  desc: 写真の格子（追加・並べ替え・PC から取り戻し）
+  p: [1, 2, 5, 6, 7, 9]
+  cfg: {source: str!, add: list<enum(pick|camera)>, reorder: bool=false, tap: obj}
+  ios: LazyVGrid
+  android: LazyVerticalGrid
+
+ui.calendar:
+  tier: core
+  desc: カレンダー表示（日ごとの飾り・年表示）
+  p: [2, 4, 6, 9]
+  cfg: {source: str!, mode: enum(month|week|year)=month, value: str, decoration: enum(dot|count|photo|heat)=dot, tap_day: obj}
+  ios: 土台の共有 UI（UICalendarView）
+  android: 土台の共有 UI
+
+ui.text:
+  tier: core
+  desc: 文の表示（Markdown 可・一時的な字幕）
+  p: [1, 4, 6, 8, 10]
+  cfg: {text: str!, format: enum(plain|markdown)=plain, transient: dur=0s}
+  ios: Text / AttributedString
+  android: Text / Markdown 描画
+
+ui.share:
+  tier: core
+  desc: 共有（OS の共有シート。送る物の下見・送り先の列・コピー）
+  p: [2, 6]
+  cfg: {text: str!, title: str, send: obj, copy: obj}
+  ios: ShareLink / UIActivityViewController
+  android: Sharesheet（Intent.createChooser）
+
+ui.banner:
+  tier: core
+  desc: 帯（注意・案内・追加データの依頼）
+  p: [1, 2, 3, 6, 9]
+  cfg: {text: str!, tone: enum(info|positive|warning|critical)=info, tap: obj, max_per_day: int=0}
+  ios: 土台の共有 UI
+  android: 同左
+
+ui.metric:
+  tier: core
+  desc: 大きな数字（1 つまたは格子）。走行中・運動中の値
+  p: [3, 4, 6, 10]
+  cfg: {value: str, items: list<obj>, label: str, format: enum(int|num1|hms|ms|pace|km|kcal|percent)=int, prominence: enum(normal|hero)=normal, dim_when: expr}
+  ios: 土台の共有 UI（数字は等幅）
+  android: 同左
+
+ui.gauge:
+  tier: core
+  desc: 進み具合（輪・棒・深さのバー・音量計）
+  p: [1, 3, 4, 8, 9]
+  cfg: {kind: enum(ring|bar|depth|level)=ring, value: str!, min: num=0, max: num=1, target: str, label: str}
+  ios: Gauge / Swift Charts SectorMark
+  android: 土台の共有 UI
+
+ui.timer:
+  tier: ext
+  desc: 休憩・保持・カウントダウンの時計
+  p: [3, 4]
+  cfg: {seconds: str!, mode: enum(countdown|stopwatch)=countdown, announce_from: dur=10s, extend_by: dur=30s, next: str}
+  ios: 土台の共有 UI
+  android: 同左
+
+ui.text_editor:
+  tier: ext
+  desc: 文章エディタ（Markdown。他部品から挿入できる）
+  p: [6]
+  cfg: {bind: str!, toolbar: 'list<enum(heading|bold|list|check|link)>=[heading, bold, list, check]', autosave: dur=2s}
+  ios: TextEditor（AttributedString）
+  android: BasicTextField + 土台の Markdown
+
+ui.audio:
+  tier: ext
+  desc: 録音ボタン・再生（区間の文字をタップで頭出し）・波形
+  p: [6, 8]
+  cfg: {mode: enum(recorder|player|waveform)!, input: ref, live_text: ref, insert_into: str, source: str, segments: str, seek: str}
+  ios: AVAudioPlayer + 土台の共有 UI
+  android: MediaPlayer + 同左
+
+ui.image_view:
+  tier: ext
+  desc: 静止画の表示（文字選択・範囲選択・重ね描き）
+  p: [5, 7, 9]
+  cfg: {src: str, source: str, height: int, fit: enum(cover|contain)=cover, caption: str, text_selection: bool=false, region_select: enum(none|rect|lasso)=none, overlays: list<obj>}
+  ios: ImageAnalysisInteraction / 土台の共有 UI
+  android: 土台の共有 UI
+
+ui.ar_view:
+  tier: ext
+  desc: AR 表示（物を置く・矢印）
+  p: [1, 2]
+  cfg: {source: ref!, place: str, plane: enum(horizontal|vertical|any)=horizontal, fallback: enum(none|flat)=flat}
+  ios: RealityKit / ARKit
+  android: ARCore + SceneView
+
+ui.steps:
+  tier: ext
+  desc: 手順の進み（教える手順・置き方の案内）
+  p: [4, 8, 10]
+  cfg: {steps: list<obj>!, current: str, live_check: refs}
+  ios: 土台の共有 UI
+  android: 同左
+
+ui.device_card:
+  tier: ext
+  desc: 機器カード（能力表から操作部品を自動で並べる）
+  p: [10]
+  cfg: {source: str!, controls: enum(auto|none)=auto, freshness: bool=true}
+  ios: 土台の共有 UI
+  android: 同左
+
+ui.image_editor:
+  tier: ext
+  desc: 写真の上で編集する画面（拡大・比較・範囲・切り抜き・パラメータの目盛り）
+  p: [5]
+  cfg: {source: ref!, tools: list<enum(crop|adjust|filter|mask|erase|text|subject)>!, compare_on_long_press: bool=true}
+  ios: MTKView + CIRenderDestination
+  android: AndroidExternalSurface + GL
+
+ui.free_screen:
+  tier: core
+  desc: 逃げ道（自由画面）。WebView の中で自由に描く。土台の CSS 変数だけ使え、ネット不可
+  p: [1, 2, 3, 4, 5, 6, 7, 8, 9]
+  cfg: {html: str!, input: obj, output: list<str>, network: enum(none)=none}
+  ios: WKWebView
+  android: WebView
+
+ui.canvas: {tier: later, desc: お絵描きキャンバス, p: [], ios: PencilKit, android: Compose Canvas}
+ui.pitch_plot: {tier: later, desc: 音高の点の描画, p: [8], ios: Swift Charts, android: Canvas}
+ui.remote_pad: {tier: later, desc: リモコンの格子, p: [10], ios: 共有 UI, android: 共有 UI}
+ui.rule_builder: {tier: later, desc: 規則の組み立て, p: [10], ios: 共有 UI, android: 共有 UI}
+ui.curve_editor: {tier: later, desc: トーンカーブ, p: [5], ios: SwiftUI Canvas, android: Compose Canvas}
+ui.skeleton_replay: {tier: later, desc: 骨格の再生, p: [4], ios: SwiftUI Canvas, android: Compose Canvas}
+ui.spin_disc: {tier: later, desc: 回す円盤（ゲーム）, p: [1], ios: 共有 UI, android: 共有 UI}
+ui.item_burst: {tier: later, desc: 報酬の演出, p: [1], ios: 共有 UI, android: 共有 UI}
+
+# ------------------------------------------------------------------ レシピ（頻出の組み合わせを 1 つの上位部品に）
+recipe.set_progress:
+  tier: ext
+  desc: セット進行（準備→カウントダウン→実施→一時停止→セット終了→休憩→次）。04 の状態機械 40 行を置き換える
+  p: [3, 4]
+  out: {state: text, active: bool, ex: row, set: row, target: number, rest_left: number, next_label: text, set_start: event, set_done: event, rest_start: event, rest_end: event, session_done: event}
+  cfg: {menus: table!, items: table!, exercises: table!, target: expr!, progress: expr!, start_on: refs!, pause_on: refs, resume_on: refs, next_on: refs, extend_on: refs, finish_on: refs, end_on: refs, countdown: dur=5s, rest: dur=60s, rest_notify: bool=true, pause_timeout: dur=30s, sessions: table!, sets: table!}
+  ios: 土台共通（状態機械に展開）
+  android: 土台共通
+
+recipe.crud_list:
+  tier: ext
+  desc: 一覧＋詳細＋編集＋ゴミ箱。画面 （部品id）.list / （部品id）.detail / （部品id）.edit / （部品id）.trash を作る
+  p: [2, 4, 5, 6, 9, 10]
+  out: {selected: row, saved: event}
+  cfg: {table: table!, title: str, subtitle: str, thumb: str, row_action: obj, group_by: str, order: str, children: table, fields: list<obj>, empty: str, editor: ref, trash: dur=30d, revisions: int=0}
+  ios: 土台共通（list/form/data.* に展開）
+  android: 土台共通
+
+recipe.search:
+  tier: ext
+  desc: 検索画面（検索欄・絞り込みチップ・最近の検索・結果）。画面 （部品id） を作る
+  p: [2, 6, 7, 8, 9]
+  out: {results: rows}
+  cfg: {index: str!, filters: list<str>, voice: bool=false, row: obj, tap: obj, history: int=10}
+  ios: 土台共通
+  android: 土台共通
+
+recipe.history:
+  tier: ext
+  desc: 振り返り画面（カレンダー・週や月のグラフ・一覧）。画面 （部品id） を作る
+  p: [3, 4, 6, 8, 9]
+  cfg: {table: table!, date: str!, value: str!, chart: enum(bar|line)=bar, period: enum(week|month)=week, tap: obj}
+  ios: 土台共通
+  android: 土台共通
+
+recipe.capture_ask:
+  tier: ext
+  desc: 撮る→送る前の加工→同意→AI→結果カード→直す
+  p: [5, 7, 9, 10]
+  out: {result: any}
+  cfg: {source: ref!, ask: ref!, save_to: table, retake_hints: bool=true}
+  ios: 土台共通
+  android: 土台共通
+
+recipe.session_recorder:
+  tier: ext
+  desc: 記録の開始・一時停止・終了（裏での継続・落ちた時の復帰・止め忘れ）
+  p: [1, 3, 8]
+  out: {state: text, started: event, stopped: event}
+  cfg: {table: table!, background: enum(location|audio|workout)!, parts: refs!, auto_pause: expr, stale_after: dur=3h}
+  ios: 土台共通
+  android: 土台共通
+
+recipe.teach:
+  tier: ext
+  desc: 録画で教える流れ（録画→喋ってラベル→PC で作る→録画で試験→試しに配置）
+  p: [4, 7, 8, 9, 10]
+  out: {deployed: event}
+  cfg: {produces: table!, topics: list<str>!, labels: obj, pass: obj!, trial: bool=true}
+  ios: 土台の録画モード（MCAP）
+  android: 同左
+
+recipe.voice_note:
+  tier: ext
+  desc: 声で書く（録音＋逐次の文字起こしを入力欄へ。録音ファイルも残す）
+  p: [3, 6, 9, 10]
+  out: {text: text, file: any}
+  cfg: {insert_into: str!, keep_audio: bool=true, vocabulary: str}
+  ios: 土台共通
+  android: 土台共通

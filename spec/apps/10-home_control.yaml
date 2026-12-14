@@ -1,0 +1,115 @@
+# 10 家電操作（dodai/1）。personas/10-home-control.md の 4 章の下書きを、土台の部品と型 T06 に寄せて短くした形。
+#   - 機器・場面・自動実行・昨夜からの履歴の初期の行は共有パック（shared/home/house_v1）へ
+#   - 押した時の 1 動作・危険な操作・送信中・失敗して戻る・応答なしは output.device_control と型 T06 が持つ
+#   - 場面・自動・履歴・リモコンを撮る画面は output.device_control が作る（レシピの画面と同じ扱い）
+#   - 声の操作は家の画面の右上から（話した文 → 意図 → 確かめて送る。画面は ui の拡張が持つ）
+spec: dodai/1
+meta:
+  id: home_control
+  name: 家電操作
+  version: 1
+  icon: lightbulb
+  accent: yellow
+  orientation: portrait
+  permissions:
+    - {kind: local_network, reason: 家の中の機器（照明・PC）を直接操作します}
+    - {kind: homekit, optional: true, reason: ホームに登録した機器を操作します}
+    - {kind: bluetooth, optional: true, reason: カーテンと鍵を近くから操作します}
+    - {kind: location_always, optional: true, reason: 家に近づいた時の自動実行に使います。位置は端末の外に出しません}
+    - {kind: notifications, optional: true, reason: 自動実行が動いた時と、失敗した時に知らせます}
+    - {kind: camera, optional: true, reason: 家電のリモコンを撮って操作画面を作ります}
+    - {kind: microphone, optional: true, reason: 話した言葉で家電を操作します。声は端末の中で文字にします}
+  entry: main
+
+settings:
+  confirm_away: {type: bool, default: true, label: 外出先からの操作は確認する}
+  show_estimated: {type: bool, default: true, label: 赤外線の機器の画面に「最後に送った設定」の注記を出す}
+  notify_auto: {type: bool, default: false, label: 自動実行が動いたら通知する}
+
+data:
+  packs: {house: shared/home/house_v1}
+  seed: {devices: "pack:house", scenes: "pack:house", automations: "pack:house", commands: "pack:house", automation_runs: "pack:house"}
+  tables:
+    devices:
+      pos: int
+      slug: text unique
+      name: text
+      room: text
+      kind: enum(light|aircon|curtain|tv|audio|heater|lock|pc|sensor)
+      driver: enum(switchbot_cloud|switchbot_ble|homekit|pc_agent)
+      tile: enum(s|w|l) =s
+      reach: enum(ok|unreachable) =ok
+      state: json
+      spec: json?
+    scenes:
+      pos: int
+      slug: text unique
+      name: text
+      icon: text
+      actions: json
+    automations:
+      pos: int
+      name: text
+      trigger: json
+      action: json
+      enabled: bool =true
+      last_run: ts?
+    commands:
+      dev: text
+      name: text
+      what: text
+      status: enum(sending|ok|failed|skipped)
+      source: enum(tap|detail|scene|auto|undo|retry|voice)
+      via: text?
+      reason: text?
+      scene: text?
+      auto: text?
+      why: text?
+      ms: int?
+    automation_runs:
+      name: text
+      why: text
+      result: text
+
+nodes:
+  sense:
+    type: input.device_event
+    devices: devices
+  home:
+    type: output.device_control
+    from: sense
+    drivers: [switchbot_cloud, switchbot_ble, homekit, pc_agent]
+    confirm_for: [unlock, heater_on, shutdown]
+
+screens:
+  main:
+    type: tabs
+    tabs:
+      - {screen: home, label: 家, icon: house}
+      - {screen: scenes, label: 場面, icon: play.circle}
+      - {screen: autos, label: 自動, icon: clock}
+      - {screen: log, label: 履歴, icon: list.bullet}
+      - {screen: settings, label: 設定, icon: gearshape}
+  home:
+    title: 家
+    toolbar:
+      - {label: 声で操作, icon: mic, tap: "emit:p10_voice"}
+      - {label: リモコンを撮る, icon: camera, tap: "go:remote_scan"}
+    body:
+      - {type: ui.choice, id: room, items: [すべて, リビング, 寝室, 書斎, 玄関]}
+      - {type: ui.card, id: scenes, kind: chip, source: scenes order by pos, tap: "call:home.scene"}
+      - {type: ui.device_card, id: devices, source: devices order by pos}
+
+tests:
+  - id: T-AUTO-01
+    recording: rec://home_control/bedroom_cooling
+    expect: ["home.auto_runs == 1"]
+  - id: T-TAP-01
+    recording: rec://home_control/taps
+    expect: ["home.sent == 4", "home.ignored == 1", "home.failed == 1", "home.unreachable_taps == 1", "home.lit == 0"]
+  - id: T-UNDO-01
+    recording: rec://home_control/scene_undo
+    expect: ["home.undone == 1", "home.lit == 1"]
+  - id: T-VOICE-01
+    recording: rec://home_control/voice
+    expect: ["home.voice_sent == 2", "home.voice_unclear == 1", "home.voice_asked == 1", "home.voice_refused == 1"]

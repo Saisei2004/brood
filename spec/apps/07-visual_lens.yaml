@@ -1,0 +1,114 @@
+# 07 なにこれ（正式形式 dodai/1）。ペルソナ 07「カメラ認識」
+# - 調べる・文字・翻訳の 3 モードを 1 つのカメラ画面（T03）で切り替える。流れは recipe.capture_ask が持つ
+# - 物の名前・文字・商品コードは端末内で推定。画像について質問するときだけクラウド（顔はぼかして送る）
+# - 劣化の明記: ウェブの画像逆検索はしない。人物の特定と、食べられるかの判定は断る
+# - 固定カメラで「これは〇〇」と教える流れは recipe.teach（PC の Claude が足りない向きを頼む）
+spec: dodai/1
+meta:
+  id: visual_lens
+  name: なにこれ
+  version: 1
+  icon: viewfinder
+  accent: cyan
+  permissions:
+    - {kind: camera, reason: 映した物の名前や文字を端末の中で調べます。映像は保存しません}
+    - {kind: microphone, optional: true, reason: 物を教えるときに名前を声で言います}
+    - {kind: speech, optional: true, reason: 写した物について声で質問できるようにします}
+  entry: lens
+
+settings:
+  mode: enum(look|text|translate)=look
+  keep_history: bool=true
+
+data:
+  tables:
+    captures:
+      mode: enum(look|text|translate)
+      title: text
+      detail: text?
+      conf: real
+      scene: text
+      region: json?
+      obj: text?
+      pinned: bool =false
+      verdict: enum(right|wrong)?
+      fix: text?
+    models:
+      name: text
+      base: text
+      accuracy: real
+      samples: int
+      status: enum(active|trial|retired) =trial
+  seed:
+    captures:
+      - {mode: look, title: ポトス, detail: 観葉植物, conf: 0.91, scene: desk, obj: pothos, pinned: true, created_at: "2026-12-12T18:42:00+09:00"}
+      - {mode: translate, title: 出口, detail: 英語から日本語・5か所, conf: 1, scene: sign, created_at: "2026-12-12T08:15:00+09:00"}
+      - {mode: text, title: 4.2  How Leaves Make Food, detail: 10行の文字, conf: 1, scene: book, created_at: "2026-12-10T21:03:00+09:00"}
+      - {mode: look, title: オーツクランチ グラノーラ 400 g, detail: JAN 4901234567894, conf: 0.99, scene: package, obj: jan, created_at: "2026-12-09T17:30:00+09:00"}
+
+nodes:
+  cam: {type: input.camera}
+  det: {type: input.image_classify, from: cam, every_n_frames: 3}
+  mine: {type: input.image_classify, from: cam, model: own, every_n_frames: 3}
+  ocr: {type: input.text, from: cam, every_n_frames: 5}
+  codes: {type: input.barcode, from: cam, symbologies: [ean13, qr]}
+  tr: {type: proc.translate, from: ocr.lines, enabled: "${lens.mode == 'translate'}"}
+  ask:
+    type: proc.ask_ai
+    engine: cloud
+    provider: claude
+    prompt: 写真の中の物について、見えることだけを根拠に短く答える。人物の特定と、食べられるかの判定はしない
+    input: {image: lens.region, question: ev.q}
+    output: {answer: text}
+    on_refused: show
+    redact: blur
+  blur: {type: proc.redact}
+  lens: {type: recipe.capture_ask, source: cam, ask: ask, save_to: captures}
+  voice: {type: input.speech, enabled: "${perm.microphone}"}
+  teach:
+    type: recipe.teach
+    from: voice.heard
+    produces: models
+    topics: [camera, speech]
+    labels: {name: "これは(.+)", done: おわり|終わり, deploy: 使ってみる}
+    pass: {accuracy_min: 0.9, angles_min: 9}
+  haptic: {type: output.haptic}
+
+screens:
+  lens:
+    type: camera
+    body:
+      - type: ui.camera_view
+        source: cam
+        overlays:
+          - {kind: boxes, from: det.objects, when: "lens.mode == 'look'"}
+          - {kind: codes, from: codes.codes, when: "lens.mode == 'look'"}
+          - {kind: text_boxes, from: ocr.lines, when: "lens.mode == 'text'"}
+          - {kind: translation, from: tr.blocks, when: "lens.mode == 'translate'"}
+      - {type: ui.choice, id: mode, items: [調べる, 文字, 翻訳], bind: lens.mode}
+  history:
+    title: 履歴
+    body:
+      - {type: ui.search, id: q, target: captures, placeholder: 履歴を検索}
+      - type: ui.list
+        source: captures order by created_at desc
+        style: compact
+        group_by: created_at
+        row: {title: "${title}", subtitle: "${detail}", thumb: "${scene}"}
+        tap: "go:detail"
+      - {type: ui.button, label: 物を教える, icon: video.badge.plus, tap: "go:teach"}
+  detail:
+    body:
+      - {type: ui.image_view, source: "${row.scene}", region_select: lasso, text_selection: true}
+      - {type: ui.card, kind: header, source: "captures where id = ${row.id}", fields: [title, detail, conf]}
+      - {type: ui.button, label: 削除, role: destructive, tap: [back, "delete:captures"]}
+
+rules:
+  - {when: lens.result, do: "haptic:selection"}
+  - {when: teach.request, do: "haptic:warning"}
+  - {when: teach.deployed, do: ["toast:${teach.label}を覚えました", "go:lens"]}
+
+tests:
+  - {id: T-DET-01, recording: "rec://visual_lens/desk_live", replay: [cam], expect: ["p95(det.found - det.changed) <= 500ms", "count(captures) >= 6"]}
+  - {id: T-TRN-01, recording: "rec://visual_lens/sign_translate", replay: [cam, touch], expect: ["tr.lines >= 4", "tr.overflow == 0", "p95(tr.done - lens.frozen) <= 1000ms"]}
+  - {id: T-TEACH-01, recording: "rec://visual_lens/mug_teach", replay: [cam], fake: [speech], expect: ["teach.requests >= 1", "teach.accuracy >= 0.9", "count(models) == 1", "mine.top == 'うちのマグカップ'"]}

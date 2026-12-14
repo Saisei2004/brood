@@ -1,0 +1,150 @@
+# 06 ジャーナル「ひび帳」（正式形式 dodai/1）。spec/examples/06-journal.yaml を育てた物。
+# 設計: personas/06-journal.md、DESIGN-SYSTEM §10 P06・§3.12 T12・§12.2 R-JRN-01（Day One の型だけを取り入れる）。
+#   記録（T12: 月/週のカレンダー＋時刻順の並び＋1 年前の今日）・写真・地図（T02）・探す（T01）・設定（T09）の 5 タブ。
+#   書く画面は T07 の変種「長文」: 日付・場所・天気が上、写真・場所・気分・声・問いの道具が下、手を止めて 1 秒で自動保存。
+#   見本の記録（約 30 日分）は共有パックから入れ、画面に「見本」と出す（§11 AI-14）。
+# 模擬で割り切った所（mock/README.md の p06 の節）: 土台の共通表（場所・同期・仕事の待ち行列）は無いので、場所と天気は記録の json 列に持つ。
+#   全文検索は sql.js に FTS5 が無いため、正規化した列への LIKE（起動時に FTS5 を試して、あれば使う）。
+spec: dodai/1
+meta:
+  id: journal
+  name: ひび帳
+  version: 3
+  icon: book.closed.fill
+  accent: indigo
+  description: 文章・写真・声・場所・天気・気分つきで毎日を記録し、日付・写真・地図・言葉で振り返る
+  permissions:
+    - {kind: microphone, reason: 声で書くためです}
+    - {kind: speech, reason: 声を端末の中で文字にするためです}
+    - {kind: location_when_in_use, reason: 記録に場所と天気を残すためです}
+    - {kind: notifications, reason: 書く時刻と1年前の今日を知らせるためです, optional: true}
+    - {kind: device_auth, reason: 日記を開くときに本人か確かめるためです}
+  entry: home
+  entry_points:
+    quick_voice: {do: ["go:editor", "start:voice"], intent: true, phrase: 声で日記}
+    new_entry: {do: "go:editor"}
+    on_this_day: {screen: on_this_day}
+  privacy: {lock: true, relock_after: 60s, shield: true, notification_content: generic, cloud_ai: never, recording_deny: [camera, imu, location]}
+
+settings:
+  remind: {type: bool, default: false, label: 毎日、書く時刻に通知}
+  remind_at: {type: time, default: "21:00", label: 通知の時刻}
+  on_this_day_notify: {type: bool, default: false, label: 1年前の今日を朝に通知}
+  attach_place: {type: bool, default: true, label: 場所を残す}
+  attach_weather: {type: bool, default: true, label: 天気を残す}
+  ai_on_device: {type: bool, default: true, label: 端末内のAIで問いとまとめ}
+
+data:
+  packs: {templates: shared/journal/templates_ja_v1, samples: shared/journal/samples_ja_v1}
+  seed: {templates: "pack:templates", entries: "pack:samples", attachments: "pack:samples"}
+  tables:
+    entries:
+      status: enum(draft|saved) =draft
+      title: text?
+      body: text
+      occurred_at: ts
+      tz: text
+      local_date: date
+      month_day: int
+      place: json?
+      weather: json?
+      mood: int?
+      tags: json?
+      links: json?
+      starred: bool =0
+      sample: bool =0
+    attachments:
+      entry_id: id fk(entries) cascade
+      kind: enum(photo|audio)
+      sort: int
+      file: file
+      taken_at: ts?
+      duration_ms: int?
+      transcript: json?
+    templates:
+      name: text
+      body: text
+      default_tags: json?
+  indexes:
+    - entries(local_date desc) where deleted_at is null
+    - entries(month_day) where status = 'saved'
+  search:
+    entries_fts: {table: entries, columns: {title: 2, body: 1, tags: 3, place: 1.5, transcript: 0.8}, where: "status = 'saved'"}
+  files:
+    photo: {offload: true}
+    audio: {offload: true}
+
+nodes:
+  entries: {type: recipe.crud_list, table: entries}
+  voice: {type: recipe.voice_note, insert_into: body_editor}
+  search: {type: recipe.search, index: entries_fts, voice: true, filters: [has_photo, has_audio, starred, period, tags], tap: "go:entry"}
+  gps: {type: input.location, mode: once, accuracy_m: 100, reduced_ok: true, enabled: "${settings.attach_place}"}
+  place: {type: proc.geocode, from: gps.fix}
+  weather: {type: input.weather, from: gps.fix, historical: true, enabled: "${settings.attach_weather}"}
+  photos: {type: input.photo_pick, multiple: true, max: 20}
+  export: {type: output.export, formats: [pdf, markdown, json_zip]}
+  on_this_day: {type: data.query, source: "entries where month_day = ${month(today) * 100 + day(today)} and local_date < ${date(today)} and status = 'saved' order by local_date desc"}
+  streak: {type: proc.aggregate, source: "entries where status = 'saved'", op: consecutive_days, field: local_date}
+  places: {type: proc.aggregate, source: "entries where status = 'saved' order by occurred_at desc", op: group, field: place}
+  prompt_ai: {type: proc.ask_ai, enabled: "${settings.ai_on_device}", prompt: 書き手が続きを書きやすくなる問いを1つ。60字以内。助言・診断・評価はしない。, input: {body: "${entry.body}"}, output: {question: string(60)}}
+  digest_ai: {type: proc.ask_ai, enabled: "${settings.ai_on_device}", cache: true, prompt: この日記を事実だけで2文に。推測しない。, input: {body: "${row.body}"}, output: {digest: string(120)}}
+  weekly_ai: {type: proc.ask_ai, enabled: "${settings.ai_on_device}", split_on_overflow: true, prompt: 1週間の要約を5〜8行。各行に根拠の記録IDを付ける。誤りと指摘された内容は繰り返さない。助言しない。, output: {lines: "array({text: string(80), source_ids: array(id)}, 8)"}, validate: {source_ids: exists_in(entries.id)}}
+
+screens:
+  home:
+    type: tabs
+    tabs:
+      - {screen: timeline, label: 記録, icon: book}
+      - {screen: photos, label: 写真, icon: photo.on.rectangle}
+      - {screen: map, label: 地図, icon: map}
+      - {screen: search, label: 検索, icon: magnifyingglass}
+      - {screen: settings, label: 設定, icon: gearshape}
+  timeline:
+    body:
+      - {type: ui.calendar, id: cal, source: "entries where status = 'saved'", mode: week}
+      - {type: ui.card, kind: header, title: 1年前の今日, tap: "go:on_this_day", when: "on_this_day.count > 0"}
+      - {type: ui.card, kind: header, title: 今週のまとめ, tap: "go:weekly", when: "settings.ai_on_device"}
+      - {type: ui.card, kind: header, title: 記録の数字, tap: "go:stats"}
+      - {type: ui.list, source: "entries order by status = 'draft' desc, occurred_at desc", group_by: local_date, tap: "go:entry", long_press: [star, delete], empty: 最初の記録を書く}
+      - {type: ui.button, label: 書く, icon: square.and.pencil, role: primary, tap: "go:editor"}
+  editor:
+    toolbar: [{label: 完了, role: primary, tap: ["emit:entry_done", "back"]}]
+    body:
+      - {type: ui.text_editor, id: body_editor, bind: entry.body, autosave: 1s}
+      - {type: ui.card, kind: ai, title: 問いかけ, text: "${prompt_ai.result.question}"}
+  entry:
+    toolbar: [{label: 編集, tap: "go:editor"}]
+    body:
+      - {type: ui.card, kind: header, source: "entries where id = ${row.id}"}
+      - {type: ui.photo_grid, source: "attachments where entry_id = ${row.id} and kind = 'photo' order by sort"}
+      - {type: ui.audio, mode: player, source: "attachments where entry_id = ${row.id} and kind = 'audio' order by sort", segments: transcript}
+      - {type: ui.card, kind: ai, title: 要約, text: "${digest_ai.result.digest}"}
+  photos:
+    body: [{type: ui.photo_grid, source: "attachments where kind = 'photo' order by taken_at desc", tap: "go:entry"}]
+  map:
+    type: map
+    body:
+      - {type: ui.map, id: map, cluster: true, pins: {source: "${places.rows}", title: "${row.name}", selected: "${row.id == places.selected}", tap: "call:places.select", deselect: "call:places.clear"}}
+      - {type: ui.list, when: "places.selected == null", title: "場所つきの記録 ${places.total}件", source: "${places.rows}", row: {title: "${row.name}", subtitle: "${row.count}件", thumb: mappin}, tap: "call:places.select"}
+      - {type: ui.list, when: "places.selected != null", title: "${places.selected}", source: "${places.entries}", row: {title: "${row.label}", subtitle: "${row.sub}"}, tap: "go:entry"}
+  on_this_day:
+    title: 1年前の今日
+    body:
+      - {type: ui.list, style: cards, source: "entries where month_day = ${month(today) * 100 + day(today)} and local_date < ${date(today)} and status = 'saved' order by local_date desc", group_by: year(local_date), tap: "go:entry"}
+      - {type: ui.button, label: 続けて今日書く, role: primary, tap: "go:editor"}
+  weekly:
+    title: 今週のまとめ
+    on_open: "run:weekly_ai"
+    body: [{type: ui.card, kind: ai, title: この7日間, text: "${weekly_ai.result.lines}", tap: "go:entry", long_press: [wrong, hide]}]
+  stats:
+    title: 記録の数字
+    body: [{type: ui.card, kind: numbers, source: "entries where status = 'saved'"}]
+  settings:
+    type: settings
+
+rules:
+  - {id: saved, when: ev.entry_done, do: "haptic:success"}
+
+tests:
+  - {id: T-SEARCH-01, recording: "rec://journal/search_queries", replay: [search], expect: ["search.queries == 15", "search.recall_at_10 >= 0.95", "search.latency_p95_ms <= 150"]}
+  - {id: T-VOICE-01, recording: "rec://journal/voice_evening", replay: [voice], expect: ["voice.saved_audio == 1", "voice.segments == 4", "voice.inserted == voice.heard", "voice.state_at(label.duration) == 'idle'"]}

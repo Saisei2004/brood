@@ -1,0 +1,180 @@
+# 02 地図「道帳」（正式形式 dodai/1。personas/02-maps.md の 4 章を書き直した物）
+# 画面は型 T02（地図＋下シート）が置き場所を決める。シートの中身は when で切り替わる:
+#   探す（検索欄・よく使う場所・分類チップ・最近）→ 検索の結果 → 場所の詳細 → 経路（手段・候補 3 本・出発）
+# 案内中は navigation（T02 の案内の形: 上に次の曲がり角、下に到着の目安）。保存した場所は saved（T01）。
+# 保存先（リスト・メモ）は save_to、送る文は share（どちらも下から出るシート）。
+spec: dodai/1
+meta:
+  id: maps
+  name: 道帳
+  version: 1
+  icon: map.fill
+  accent: blue
+  description: 近所の店や駅を探し、徒歩・電車・車の候補を比べて、曲がり角を声で案内する
+  permissions:
+    - {kind: location_when_in_use, reason: 現在地から探し、曲がり角で案内するため}
+    - {kind: location_always, reason: 画面を消しても案内を続けるため, optional: true}
+  entry: explore
+  entry_points:
+    go_home: {label: 家に帰る, do: ["call:route.home", "call:guide.start", "start:loc", "go:navigation"], intent: true, phrase: 家に帰る}
+    saved: {screen: saved, label: 保存した場所}
+
+settings:
+  voice_guide: bool=true
+  avoid_major: bool=false
+
+data:
+  tables:
+    places:
+      name: text
+      kind: enum(home|work|want|fav)
+      list: text
+      category: text?
+      address: text?
+      ref: text?
+      x: real
+      y: real
+      note: text?
+    history:
+      ref: text
+      name: text
+      category: text?
+      x: real
+      y: real
+      seen_at: ts
+    trips:
+      dest_name: text
+      dest_ref: text?
+      mode: enum(walk|transit|car)
+      started_at: ts
+      ended_at: ts?
+      result: enum(arrived|cancelled)?
+      distance_m: int?
+      offroutes: int =0
+  seed:
+    places:
+      - {name: 自宅, kind: home, list: よく使う場所, address: 野中4丁目18-2, x: -297, y: 1181}
+      - {name: 職場, kind: work, list: よく使う場所, address: 弥生町2丁目6-11, x: -640, y: -700}
+      - {name: 青葉神社, kind: fav, list: お気に入り, category: 神社, address: 青葉町1丁目4-9, ref: pl10, x: 145.2, y: 1264.3}
+      - {name: 喫茶 こもれび, kind: fav, list: お気に入り, category: カフェ, address: 野中4丁目3-7, ref: pl26, x: -152.2, y: 873.4}
+      - {name: カフェ ゆずりは, kind: want, list: 行きたい, category: カフェ, address: 青葉町2丁目11-5, ref: pl27, x: 892.5, y: 1187.4, note: 窓ぎわの席が静か}
+    history:
+      - {ref: pl22, name: 青果 まるた, category: 買い物, x: 53.6, y: 866.5, seen_at: 1765500000000}
+      - {ref: pl13, name: 市民体育館, category: 運動, x: 377.3, y: 821.4, seen_at: 1765580000000}
+
+nodes:
+  loc: {type: input.location, activity: navigation, accuracy_m: 5}
+  find:
+    type: proc.place_search
+    from: {q: ui.q.value, cat: ui.cat.value, near: loc.location}
+    categories: [食事, カフェ, コンビニ, 駅]
+    max_results: 12
+  route: {type: proc.route, from: {origin: loc.location, to: find.selected}}  # 車で大通りを避けるかの既定は settings.avoid_major
+  guide:
+    type: proc.route_tracker
+    from: {route: route.active, loc: loc.location}
+    off_route_m: 30
+    announce_at_m: [50, 10]
+    arrive_m: 25
+  voice: {type: output.speak, enabled: "${settings.voice_guide}"}
+  buzz: {type: output.haptic}
+  bg: {type: ctrl.background, kind: location, while: "${guide.navigating}", parts: [loc, guide]}
+  live: {type: output.live_activity, enabled: "${guide.navigating}", template: status, fields: ["${guide.next_text}", "${guide.next_dist_text}", "${guide.eta_hm}着"]}
+
+screens:
+  explore:
+    type: map
+    body:
+      - type: ui.map
+        id: map
+        pins: {source: "${route.planning ? route.dest_pins : find.pins}", title: "${row.name}", selected: "${row.selected}", tap: "call:find.select", deselect: "call:find.deselect"}
+        track: "${route.tracks}"
+      # 探す
+      - {type: ui.search, id: q, target: find, voice: true, placeholder: 場所や住所で検索, when: "${!route.planning && find.mode != 'detail'}"}
+      - {type: ui.list, id: favs, when: "${find.mode == 'idle' && !route.planning}", style: grid, source: "${find.favorites}", row: {title: "${row.name}", subtitle: "${row.subtitle}", thumb: "${row.icon}"}, tap: "call:route.to_row"}
+      - {type: ui.choice, id: cat, title: 近くを探す, mode: chips, items: [食事, カフェ, コンビニ, 駅], when: "${find.mode == 'idle' && !route.planning}"}
+      - {type: ui.list, id: recents, title: 最近, when: "${find.mode == 'idle' && !route.planning}", source: history order by seen_at desc limit 5, row: {title: "${row.name}", subtitle: "${row.category}", thumb: mappin}, tap: "call:find.select"}
+      - {type: ui.button, label: 保存した場所, icon: bookmark, when: "${find.mode == 'idle' && !route.planning}", tap: "go:saved"}
+      - {type: ui.button, label: 最近の履歴を消す, when: "${find.mode == 'idle' && !route.planning && find.history_n > 0}", tap: "call:find.clear_history"}
+      # 検索の結果
+      - {type: ui.list, id: results, title: "${find.title}", when: "${find.mode == 'list' && !route.planning}", source: "${find.results}", row: {title: "${row.name}", subtitle: "${row.subtitle}", thumb: "${row.icon}"}, tap: "call:find.select"}
+      - {type: ui.text, when: "${find.mode == 'empty' && !route.planning}", title: "${find.empty_title}", text: "${find.empty_text}"}
+      - {type: ui.button, label: 広い範囲で探す, when: "${find.mode == 'empty' && !route.planning && find.can_widen}", tap: "call:find.widen"}
+      # 場所の詳細
+      # 場所の詳細と経路は同じ見出し・同じ × を使う（× は 1 画面に 1 つ。経路の時は経路を閉じて詳細へ戻る）
+      - {type: ui.card, id: place, kind: header, when: "${find.mode == 'detail' || route.planning}", title: "${route.planning ? route.title : find.selected.name}", text: "${route.planning ? route.from_text : find.selected.line}"}
+      - {type: ui.button, label: 閉じる, icon: xmark, when: "${find.mode == 'detail' || route.planning}", tap: "call:find.close"}
+      - type: ui.button_row
+        when: "${find.mode == 'detail' && !route.planning}"
+        items:
+          - {label: 経路, icon: arrow.triangle.turn.up.right.diamond, role: primary, tap: "call:route.plan"}
+          - {label: "${find.selected.saved ? '保存済み' : '保存'}", icon: bookmark, tap: "call:find.save"}
+          - {label: 共有, icon: square.and.arrow.up, tap: "call:find.share"}
+          - {label: 電話, icon: phone, tap: "toast:電話をかけます（模擬）"}
+      - {type: ui.photo_grid, when: "${find.mode == 'detail' && !route.planning}", source: "${find.selected.photos}"}
+      - {type: ui.list, id: info, when: "${find.mode == 'detail' && !route.planning}", source: "${find.selected.info}", style: compact, row: {title: "${row.label}", subtitle: "${row.value}", thumb: "${row.icon}"}}
+      # 経路
+      - {type: ui.choice, id: mode, items: [徒歩, 電車, 車], bind: "${route.mode_label}", when: "${route.planning}"}
+      - {type: ui.choice, id: avoid, mode: chips, items: [大通りを避ける], bind: "${route.avoid_label}", when: "${route.planning && route.mode == 'car'}"}
+      - {type: ui.list, id: options, when: "${route.planning && route.has_options}", style: cards, source: "${route.options}", row: {title: "${row.title}", subtitle: "${row.subtitle}", trailing: "${row.note}", badges: ["${row.chain}"]}, tap: "call:route.pick"}
+      - {type: ui.text, when: "${route.planning && !route.has_options}", text: "${route.empty_text}"}
+      - {type: ui.button, label: 出発, icon: location.fill, role: primary, when: "${route.can_start}", tap: ["call:guide.start", "start:loc", "go:navigation"]}
+      - {type: ui.button, label: 別のアプリで開く, icon: map, when: "${route.planning && route.mode == 'transit' && route.has_options}", tap: "open:maps"}
+  navigation:
+    type: map
+    body:
+      - {type: ui.map, id: navmap, pins: "${route.dest_pins}", track: "${guide.points}", follow: user}
+      - {type: ui.metric, prominence: hero, title: "${guide.next_icon}", value: "${guide.next_dist_text}", label: "${guide.next_text}", when: "${guide.navigating}"}
+      - {type: ui.banner, tone: warning, text: 道から外れました。新しい道を案内します, when: "${guide.off_route}"}
+      - {type: ui.metric, when: "${guide.navigating}", items: [{value: "${guide.eta_hm}", label: 到着}, {value: "${guide.minutes_left}", label: 分}, {value: "${guide.remaining_text}", label: 残り}]}
+      - {type: ui.button, label: 案内を終える, when: "${guide.navigating}", tap: ["call:guide.stop", "back"]}
+      - {type: ui.button, label: 到着予定を送る, icon: square.and.arrow.up, when: "${guide.navigating}", tap: "call:guide.share_eta"}
+      - {type: ui.card, kind: header, when: "${guide.arrived}", title: "${guide.dest_name}に到着", text: "${guide.arrived_text}"}
+      - {type: ui.button, label: 案内を終える, role: primary, when: "${guide.arrived}", tap: ["call:guide.stop", "call:route.clear", "back"]}
+  saved:
+    title: 保存した場所
+    toolbar: [{label: 地図で見る, icon: map, tap: "go:saved_map"}]
+    body:
+      - {type: ui.list, title: よく使う場所, source: places where list = 'よく使う場所' order by kind, row: {title: "${row.name}", subtitle: "${row.address}"}, tap: ["call:find.select", "go:explore"]}
+      - {type: ui.list, title: お気に入り, source: places where list = 'お気に入り' order by name, row: {title: "${row.name}", subtitle: "${row.note ? row.note : row.category + '・' + row.address}"}, tap: ["call:find.select", "go:explore"]}
+      - {type: ui.list, title: 行きたい, source: places where list = '行きたい' order by created_at desc, row: {title: "${row.name}", subtitle: "${row.note ? row.note : row.category + '・' + row.address}"}, tap: ["call:find.select", "go:explore"], swipe: [delete]}
+  saved_map:
+    type: map
+    title: 保存した場所
+    body:
+      - {type: ui.map, pins: {source: places order by name, title: "${row.name}", tap: ["call:find.select", "go:explore"]}}
+  save_to:
+    type: sheet
+    title: 保存
+    body:
+      - {type: ui.form, bind: places, submit: "call:find.save_to", fields: [{bind: list, label: リスト, options: [行きたい, お気に入り]}, {bind: note, label: メモ, kind: text, optional: true}]}
+  share:
+    type: sheet
+    title: 共有
+    body:
+      - {type: ui.share, text: "${find.share.text}", send: "call:find.message", copy: "call:find.copy"}
+
+rules:
+  - {when: guide.started, do: "speak:${ev.text}"}
+  - {when: guide.announce, do: ["speak:${ev.text}", "haptic:light"]}
+  - {when: guide.left_route, do: "haptic:warning"}
+  - {when: guide.rerouted, do: "speak:${ev.text}"}
+  - {when: guide.arrive, do: ["speak:${ev.text}", "haptic:success"]}
+  - {when: ui.mode.change, do: "call:route.mode"}
+  - {when: ui.avoid.change, do: "call:route.avoid"}
+
+tests:
+  - id: T-ARRIVE-01
+    recording: "rec://maps/walk_home"
+    replay: [loc]
+    fake: [voice]
+    expect: ["len(guide.left_route) == 0", "len(guide.arrive) == 1", "abs(mean(guide.arrive) - mean(label.arrive)) <= 8s", "count(trips) == 1"]
+  - id: T-OFFROUTE-01
+    recording: "rec://maps/wrong_turn"
+    replay: [loc]
+    fake: [voice]
+    expect: ["len(guide.left_route) >= 1", "len(guide.left_route - label.wrong_turn) == 1", "p95(guide.left_route - label.wrong_turn) <= 20s", "len(guide.arrive) == 1"]
+  - id: T-NOISE-01
+    recording: "rec://maps/noisy_wait"
+    replay: [loc]
+    expect: ["len(guide.left_route) == 0", "len(guide.arrive) == 0"]

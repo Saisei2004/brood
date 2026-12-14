@@ -1,3 +1,7 @@
 node_modules/
-out/
-tmp/
+mock/out/
+mock/tmp/
+pc/logs/
+pc/secret.local
+*.tmp
+store/

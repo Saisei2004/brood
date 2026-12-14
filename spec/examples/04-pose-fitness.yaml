@@ -1,0 +1,219 @@
+# 04 姿勢フィットネス（短くした正式形式 dodai/1）
+# 元の定義（personas/04 の 4 章、約 17KB）から:
+#   - セットと休憩の状態機械 40 行 → recipe.set_progress 1 つ
+#   - メニュー・種目の一覧と編集 → recipe.crud_list、記録の画面 → recipe.history、教える流れ → recipe.teach
+#   - 種目ごとのしきい値・フォーム規則・置き方・文言は表（exercises.spec）と共有パックへ。定義には書かない
+#   - 既定値と同じ設定は書かない
+spec: dodai/1
+meta:
+  id: pose_fitness
+  name: 姿勢トレ
+  version: 2
+  icon: figure.strengthtraining.traditional
+  accent: teal
+  orientation: any
+  permissions:
+    - {kind: camera, reason: 体の動きから回数とフォームを判定します。映像は保存しません}
+    - {kind: microphone, optional: true, reason: 「スタート」「休憩」など声で操作します}
+    - {kind: speech, optional: true, reason: 「スタート」「休憩」などの声を聞き分けます}
+    - {kind: health_write, optional: true, reason: 運動した時間と回数をヘルスケアに残します}
+    - {kind: notifications, optional: true, reason: 決めた時刻に今日のメニューを知らせます}
+  entry: home
+  entry_points:
+    start_menu: {do: "start:sets", intent: true, phrase: メニューを始める}
+
+settings:
+  show_angles: bool=false
+  haptics: bool=true
+  health_write: bool=false
+
+data:
+  packs: {fitness: shared/fitness/bodyweight_v1, phrases: shared/fitness/phrases_ja_v1}
+  seed: {exercises: "pack:fitness", menus: "pack:fitness", menu_items: "pack:fitness"}
+  tables:
+    exercises:
+      slug: text unique
+      name: text
+      kind: enum(reps|hold)
+      spec: json
+      status: enum(active|trial|retired) =active
+    menus:
+      name: text
+      last_used_at: ts?
+    menu_items:
+      menu_id: id fk(menus) cascade
+      exercise_id: id fk(exercises)
+      pos: int
+      sets: int
+      reps: int?
+      hold_s: int?
+      rest_s: int?
+    sessions:
+      menu_id: id? fk(menus)
+      started_at: ts
+      ended_at: ts?
+      kcal: real?
+      sample: bool =0
+    sets:
+      session_id: id fk(sessions) cascade
+      exercise_id: id fk(exercises)
+      started_at: ts
+      reps: int
+      partial: int
+      hold_ms: int?
+      avg_score: real?
+      reps_corrected: int?
+    reps:
+      set_id: id fk(sets) cascade
+      idx: int
+      min_angle: real
+      ecc_ms: int
+      con_ms: int
+      score: real
+    form_events:
+      set_id: id fk(sets) cascade
+      rep_idx: int?
+      rule: text
+      value: real
+    calibrations:
+      exercise_id: id fk(exercises)
+      top: real
+      bottom: real
+  files:
+    pose_tracks: {keep_local: 30d}
+    recordings: {keep_local: 7d}
+
+nodes:
+  # 入力
+  cam: {type: input.camera, facing: front, fps: "${sets.active ? 30 : 5}"}
+  pose: {type: input.pose, from: cam, max_people: 4}
+  motion: {type: input.motion}
+  device: {type: input.device_state}
+  voice:
+    type: input.speech
+    mode: commands
+    enabled: "${perm.microphone}"
+    words: {start: [スタート, 始め], stop: [ストップ, 止めて], rest: [休憩], next: [次], extend: [延長], again: [もう一回], finish: [終わり, 終了]}
+  # 処理（種目ごとの値は ${sets.ex.spec.*} から入る）
+  subject: {type: proc.subject_lock, from: pose.people, relock_on: [sets.set_start, sets.rest_end]}
+  smooth: {type: proc.smooth, from: subject.person, method: one_euro}
+  frame: {type: proc.in_frame_check, from: smooth, required_joints: "${sets.ex.spec.required_joints}"}
+  view: {type: proc.view_estimate, from: smooth}
+  quality: {type: proc.capture_quality, from: [cam, smooth], checks: [dark, low_confidence]}
+  side: {type: proc.script, from: [smooth, view], code: pick_side, out: [side]}
+  angles: {type: proc.joint_angle, from: [smooth, side.side], angles: "${sets.ex.spec.angles}"}
+  counter: {type: proc.rep_counter, from: angles.primary, enabled: "${sets.ex.kind == 'reps' && sets.active}", spec: "${sets.ex.spec.count}", calib: calib}
+  holder: {type: proc.hold_timer, from: angles, enabled: "${sets.ex.kind == 'hold' && sets.active}", condition: "${sets.ex.spec.hold.condition}"}
+  form: {type: proc.form_rules, from: [angles, counter.rep, view], rules: "${sets.ex.spec.form_rules}"}
+  cue: {type: proc.cue_scheduler, from: [form.violations, holder.broken], priority: [safety, depth, posture, tempo, praise]}
+  gesture: {type: proc.gesture_trigger, from: smooth, enabled: "${!perm.microphone}"}
+  calib: {type: proc.calibration, from: [angles, smooth], steps: "${sets.ex.spec.calibration_steps}", table: calibrations}
+  guard: {type: ctrl.device_guard, from: [device, motion]}
+  # セット進行（レシピ）
+  sets:
+    type: recipe.set_progress
+    menus: menus
+    items: menu_items
+    exercises: exercises
+    sessions: sessions
+    sets: sets
+    target: "${item.reps ?? item.hold_s}"
+    progress: "${sets.ex.kind == 'hold' ? holder.elapsed : counter.count}"
+    start_on: [voice.start, gesture.fired, ui.start_button.tap]
+    pause_on: [voice.stop, frame.lost, subject.lost, quality.bad, guard.moved]
+    resume_on: [voice.start, frame.ok, subject.found, quality.good]
+    next_on: [voice.next, ev.next]
+    extend_on: [voice.extend, ev.extend]
+    finish_on: [voice.finish, voice.rest]
+    end_on: [guard.stop]
+  # 出力
+  speak: {type: output.speak, phrases: phrases, numbers: shared/audio/numbers_ja_v1}
+  sfx: {type: output.sound, clips: {rep: tick_soft, start: buzzer_start, done: chime_done, warn: blip_low}}
+  haptic: {type: output.haptic, enabled: "${settings.haptics}"}
+  screen_light: {type: output.light, target: screen}
+  health: {type: output.health_write, kind: workout, activity: traditional_strength_training, kcal: "${sets.session.kcal}", enabled: "${settings.health_write}"}
+  save_rep: {type: data.write, from: counter.rep, table: reps}
+  save_form: {type: data.write, from: form.violations, table: form_events}
+  # 一覧・振り返り・教える（レシピ）
+  menus_ui: {type: recipe.crud_list, table: menus, title: "${name}", children: menu_items, order: last_used_at desc}
+  exercises_ui: {type: recipe.crud_list, table: exercises, title: "${name}", order: name}
+  history: {type: recipe.history, table: sets, date: started_at, value: reps, tap: "go:set_detail"}
+  teach:
+    type: recipe.teach
+    produces: exercises
+    topics: [camera, pose, audio, speech, imu, ui]
+    labels: {rep_end: numbers_ja, last_rep_bad: "今のは(.+)"}
+    pass: {count_abs_error_max: 1, count_exact_rate_min: 0.75, bad_form_recall_min: 0.5}
+
+screens:
+  home:
+    type: tabs
+    tabs:
+      - {screen: start, label: 始める, icon: play.circle}
+      - {screen: exercises_ui.list, label: 種目, icon: figure.cross.training}
+      - {screen: history, label: 履歴, icon: chart.bar}
+      - {screen: settings, label: 設定, icon: gearshape}
+  start:
+    toolbar:
+      - {label: 編集, tap: "go:menus_ui.list"}
+      - {label: 追加, icon: plus, tap: "go:menus_ui.edit"}
+    body:
+      - {type: ui.list, source: menus order by last_used_at desc, style: cards, tap: "start:sets"}
+      - {type: ui.button, label: 自由モード, icon: figure.walk, tap: "go:exercises_ui.list"}
+      - {type: ui.button, label: 種目を教える, icon: video.badge.plus, tap: "go:teach"}
+  session:
+    type: camera
+    orientation: any
+    body:
+      - type: ui.camera_view
+        source: cam
+        mirror: true
+        overlays:
+          - {kind: skeleton, from: smooth, status_from: form.joint_status, others: thin}
+          - {kind: angle_arc, from: angles.primary, when: settings.show_angles}
+          - {kind: missing_joints, from: frame.missing}
+      - {type: ui.metric, value: "${counter.count} / ${sets.target}", prominence: hero, dim_when: "${!sets.active}", when: "sets.ex.kind == 'reps'"}
+      - {type: ui.gauge, kind: depth, value: "${angles.primary}", min: "${counter.bottom}", max: "${counter.top}", when: "sets.ex.kind == 'reps'"}
+      - {type: ui.timer, mode: stopwatch, seconds: "${holder.elapsed}", when: "sets.ex.kind == 'hold'"}
+      - {type: ui.text, text: "${cue.current}", transient: 3s}
+      - {type: ui.banner, text: 暗くて体が見えにくいです, tone: warning, tap: "light:screen", when: quality.bad}
+      - {type: ui.button, id: start_button, label: すぐ始める, tap: "emit:start", when: "sets.state == 'ready'"}
+  rest:
+    body:
+      - {type: ui.timer, seconds: "${sets.rest_left}", next: "${sets.next_label}"}
+      - {type: ui.button_row, items: [{label: +30秒, tap: "emit:extend"}, {label: 次へ, role: primary, tap: "emit:next"}]}
+  set_summary:
+    body:
+      - {type: ui.card, kind: numbers, fields: [reps, partial], source: "sets where id = ${sets.set.id}"}
+      - {type: ui.chart, source: "reps where set_id = ${sets.set.id}", x: idx, y: [min_angle]}
+      - {type: ui.button, label: 次のセット, role: primary, tap: "emit:next", when: "sets.sets_left > 0"}
+      - {type: ui.button, label: ここで終了, tap: "stop:sets", when: "sets.sets_left > 0"}
+      - {type: ui.button, label: 終了, role: primary, tap: "stop:sets", when: "sets.sets_left == 0"}
+      - {type: ui.button, label: もう1セット, tap: "emit:again", when: "sets.sets_left == 0"}
+  set_detail:
+    body:
+      - {type: ui.chart, source: "reps where set_id = ${row.id}", x: idx, y: [min_angle, ecc_ms, con_ms]}
+      - {type: ui.list, source: "form_events where set_id = ${row.id}", row: {title: "${rule}", subtitle: "${rep_idx}回目"}}
+  fix_count:
+    type: sheet
+    body:
+      - {type: ui.form, bind: sets, fields: [{bind: reps_corrected, kind: number}], submit: "write:sets"}
+
+rules:
+  - {when: counter.rep, do: ["speak:${counter.count}", "sound:rep", "haptic"]}
+  - {when: cue.say, do: "speak:${cue.current}"}
+  - {when: sets.go, if: "perm.microphone && sets.set_no == 1 && sets.item_no == 1", do: "speak:「ストップ」と言うと止まります"}
+  - {when: sets.set_start, do: ["go:session", "sound:start"]}
+  - {when: sets.rest_start, do: "go:rest"}
+  - {when: sets.set_done, do: ["sound:done", "speak:set_summary", "go:set_summary"]}
+  - {when: sets.session_done, do: ["run:health", "speak:今日のメニューは終わりです", "go:history_done"]}
+  - {when: quality.bad, if: sets.active, do: "speak:too_dark"}
+
+scripts:
+  pick_side: "function run(i){var p=i.smooth,s=function(k){return p[k+'_hip'].c+p[k+'_knee'].c+p[k+'_ankle'].c};return {side:s('l')>=s('r')?'left':'right'}}"
+
+tests:
+  - {id: T-COUNT-01, recording: "rec://pose_fitness/squat_side_30", replay: [cam], fake: [speak], expect: ["abs(count(reps) - label.count) <= 1", "exact_rate(sets) >= 0.75"]}
+  - {id: T-FORM-01, recording: "rec://pose_fitness/squat_bad_form", replay: [cam], expect: "recall(form_events, label.bad_form) >= 0.5"}
+  - {id: T-FRAME-01, recording: "rec://pose_fitness/walk_out", replay: [cam], expect: "sets.state_at(label.out + 1.5s) == 'paused'"}
+  - {id: T-LAT-01, recording: "rec://pose_fitness/squat_side_30", replay: [cam], expect: "p95(speak.start - counter.rep) <= 300ms"}

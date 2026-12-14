@@ -1,0 +1,199 @@
+# ペルソナ 08「音の認識」— おとしるべ（personas/08-sound-recognizer.md の 4 章を dodai/1 に直した初版＋自作の音）
+# 曲を当てる（T10 の 1 ボタン待受 → 結果）・周りの音を聞き分けて知らせる（感度を数秒続けて超えたら確定、60 秒は再通知しない）
+# 見守りは手助け（聞き逃しあり）と画面に常に出す。数字・内部の言葉（しきい値・窓）は画面に出さない
+# ・自作の音を教える・履歴（地図）。曲名・歌手は模擬の目録（架空）。
+spec: dodai/1
+meta:
+  id: sound_id
+  name: おとしるべ
+  version: 1
+  icon: waveform
+  accent: pink
+  description: 流れている曲を当て、周りの音を聞き分けて知らせる。履歴は場所つき
+  permissions:
+    - {kind: microphone, reason: 流れている曲や周りの音を端末の中で聞き分けるためです。録音は残しません, ask: onboarding}
+    - {kind: location_when_in_use, reason: どこで聞いた曲かを残すためです。使っている間だけ使います, optional: true}
+    - {kind: notifications, reason: 赤ちゃんの泣き声やドアチャイムを知らせるためです, optional: true}
+  entry: home
+  entry_points:
+    watch: {screen: ambient, do: start:watch, label: 見守りを始める, intent: true, phrase: 見守りを始めて}
+    listen: {screen: listen, do: run:song, label: 曲を当てる, intent: true, phrase: この曲なに}
+  privacy: {cloud_ai: never}
+
+settings:
+  auto_listen: {type: bool, default: true, label: 開いたらすぐ聞く}
+  keep_no_match: {type: bool, default: false, label: 見つからなかった記録も残す}
+  sensitivity: {type: "enum(控えめ|標準|敏感)", default: 標準, label: 知らせる感度}
+  quiet_hours: {type: str, default: "22:00-07:00", label: 夜は音なし（振動だけ）}
+  history_map: {type: bool, default: false, label: 履歴を地図で見る}
+
+data:
+  tables:
+    places:
+      name: text
+      lat: real
+      lon: real
+      radius_m: real =80
+      mask: bool =true
+    song_matches:
+      catalog_id: text
+      title: text?
+      artist: text?
+      album: text?
+      art: int?
+      status: enum(matched|pending|no_match) =matched
+      matched_at: ts
+      offset_s: real?
+      repeat: int =1
+      lat: real?
+      lon: real?
+      acc_m: real?
+      place: text?
+      precision: enum(full|coarse|masked|none) =full
+      mode: enum(tap|auto) =tap
+    sound_events:
+      label: text
+      name: text
+      status: enum(candidate|confirmed|rejected)
+      conf: real
+      started_at: ts
+      notified: bool =false
+      feedback: enum(correct|false_positive)?
+    alert_rules:
+      label: text unique
+      name: text
+      enabled: bool =true
+      source: enum(builtin|custom) =builtin
+    custom_sounds:
+      name: text
+      kind: enum(alert|log_only) =alert
+      status: enum(collecting|quick_ready|training|model_ready) =collecting
+      shots: int =0
+      miss: text?
+      fp_per_h: real?
+    custom_samples:
+      sound_id: id fk(custom_sounds) cascade
+      kind: enum(positive|negative|background|rejected)
+      start_s: real
+      end_s: real
+  seed:
+    places:
+      - {name: 自宅, lat: 34.998739, lon: 134.999561}
+    alert_rules:
+      - {label: baby_crying, name: 赤ちゃんの泣き声}
+      - {label: door_bell, name: ドアチャイム}
+      - {label: smoke_alarm, name: 火災報知器}
+      - {label: dog_bark, name: 犬の声, enabled: false}
+      - {label: knock, name: ノック, enabled: false}
+    song_matches:
+      - {catalog_id: c-1520, title: 夜明けの改札, artist: 灯台モノクローム, album: 港の方角, art: 1520, matched_at: "2026-12-12T21:14:00+09:00", place: 自宅, precision: masked, repeat: 2}
+      - {catalog_id: c-1250, title: Paper Moon Signal, artist: Lowtide Atlas, album: Night Ferry, art: 1250, matched_at: "2026-12-12T13:05:00+09:00", lat: 34.992121, lon: 135.001977, acc_m: 12, place: 甘味処 わかば付近}
+      - {catalog_id: c-1088, title: ミルクティー・ドライブ, artist: さざなみ電気, album: 週末の発電所, art: 1088, matched_at: "2026-12-10T18:42:00+09:00", lat: 34.992793, lon: 134.998348, acc_m: 15, place: 喫茶 こもれび付近}
+      - {catalog_id: c-1391, title: 遠回りのワルツ, artist: 霧島セクステット, album: 六人の午後, art: 1391, matched_at: "2026-12-08T11:20:00+09:00", lat: 35.004502, lon: 134.994376, acc_m: 20, place: 茶房 あおい付近}
+  retention: {sound_events: 365d}
+  sync: {when: [wifi]}
+
+nodes:
+  mic: {type: input.mic, ring_buffer: 10s, background: true}
+  loc: {type: input.location, mode: once, reduced_ok: true}
+  place: {type: proc.geocode, from: loc}
+  song: {type: input.song_recognize, from: mic, max: 15s}
+  save: {type: data.write, from: song.match, table: song_matches}
+  ambient: {type: input.sound_classify, from: mic, model: builtin.v1, label_map: sound_labels_ja}
+  confirm: {type: proc.threshold, from: [ambient.scores, data.alert_rules], above: "${settings.sensitivity == '敏感' ? 0.6 : settings.sensitivity == '控えめ' ? 0.8 : 0.7}", hold: 1.5s, hysteresis: 0.15}
+  log: {type: data.write, from: confirm.event, table: sound_events}
+  alert: {type: proc.filter, from: confirm.confirmed, when: ev.enabled, dedupe: 60s}
+  notify: {type: output.notify, from: alert.fired, interruption: time_sensitive, actions: [確認した, 違う], thread: sounds}
+  pc: {type: output.pc, from: alert.fired, kind: desktop_notify}
+  watch: {type: ctrl.background, kind: audio, while: perm.microphone, parts: [mic, ambient, confirm, alert], journal: sound_events, max: 12h}
+  live: {type: output.live_activity, from: watch, template: status, fields: [watch.status, alert.last]}
+  teach: {type: recipe.teach, produces: custom_sound, topics: [mic], labels: [positive, negative, background], pass: {miss: 0, fp_per_h: 0.2}}
+
+screens:
+  home:
+    type: tabs
+    tabs:
+      - {screen: listen, label: 聞く, icon: waveform}
+      - {screen: history, label: 履歴, icon: clock}
+      - {screen: ambient, label: 周りの音, icon: ear}
+      - {screen: settings, label: 設定, icon: gearshape}
+  listen:
+    body:
+      - {type: ui.button, id: listen, label: 押して聞く, icon: mic, role: primary, prominence: half_screen, tap: run:song}
+      - {type: ui.button, label: 周りの音を見る, icon: ear, when: "song.state == 'none'", tap: [go:ambient, call:watch.peek]}
+      - {type: ui.list, title: 最近見つけた曲, source: song_matches where status != 'no_match' order by matched_at desc limit 1, row: {title: "${row.title ?? '照合待ちの曲'}", subtitle: "${row.artist ?? 'つながったら照合します'}", thumb: "${row.art}"}, tap: {go: song}}
+  song:
+    title: 曲
+    body:
+      - {type: ui.card, kind: header, source: row, title: "${row.title}", text: "${row.artist}"}
+      - {type: ui.card, fields: [album, place, matched_at, repeat]}
+      - {type: ui.map, source: row, when: row.lat != null}
+      - {type: ui.button, label: 音楽アプリで開く, role: primary, tap: "open:music://search?term=${row.title}"}
+      - {type: ui.button, label: 共有, icon: square.and.arrow.up, tap: share:row}
+      - {type: ui.button, label: 削除, role: destructive, tap: [delete:song_matches, back]}
+  history:
+    title: 履歴
+    toolbar:
+      - {label: 地図, icon: map, tap: toggle:history_map}
+    body:
+      - {type: ui.choice, id: kind, items: [曲, 周りの音], bind: ui.kind}
+      - {type: ui.search, target: song_matches, placeholder: 曲名・歌手・場所}
+      - {type: ui.map, when: settings.history_map, source: song_matches, cluster: true}
+      - {type: ui.list, source: song_matches order by matched_at desc, group_by: day, row: {title: "${row.title}", subtitle: "${row.artist}", thumb: "${row.art}", trailing: "${row.place}"}, tap: {go: song}, swipe: [delete], empty: 見つけた曲がここに並びます}
+      - {type: ui.chart, kind: stacked_bar, source: sound_events where status = 'confirmed', x: started_at, y: [label]}
+      - {type: ui.list, source: sound_events order by started_at desc, group_by: day, row: {title: "${row.name}"}, swipe: [delete], empty: 聞き分けた音がここに並びます}
+  ambient:
+    title: 周りの音
+    body:
+      - {type: ui.button, label: 見守りを始める, icon: ear, role: primary, when: "!watch.on", tap: start:watch}
+      - {type: ui.list, title: いま聞こえる音, source: ambient.top, row: {title: "${row.name}"}}
+      - {type: ui.chart, title: 音のタイムライン, kind: point, source: ambient.timeline, x: t, y: [label]}
+      - {type: ui.list, title: 知らせる音, source: alert_rules, row: {title: "${row.name}"}, swipe: [edit]}
+      - {type: ui.list, title: 記録, source: sound_events order by started_at desc limit 30, row: {title: "${row.name}", subtitle: "${row.started_at}"}, long_press: [この音を覚えさせる, 違う音だった], empty: 聞き分けた音がここに並びます}
+      - {type: ui.button, label: 新しい音を教える, icon: plus, tap: go:teach}
+      - {type: ui.button, label: 見守りを止める, role: destructive, when: watch.on, tap: stop:watch}
+
+rules:
+  - {when: app.open, if: settings.auto_listen, do: run:song}
+  - {when: song.start, do: haptic:start}
+  - {when: song.match, do: [haptic:success, sound:found]}
+  - {when: alert.fired, do: haptic:alert}
+
+tests:
+  - id: T-DEMO
+    recording: rec://sound_id/demo_day
+    expect:
+      - len(song.match) == 1
+      - song.latency <= 5s
+      - alert.counts.baby_crying == 1
+      - coalesce(alert.counts.door_bell, 0) == 0
+      - confirm.near.door_bell >= 1
+  - id: T-AMB-MISS
+    recording: rec://sound_id/night_monitor
+    expect:
+      - alert.counts.baby_crying == 3
+      - alert.counts.smoke_alarm == 1
+      - len(alert.fired) == 4
+      - p95(alert.delay_ms) <= 3s
+      - coalesce(alert.counts.door_bell, 0) == 0
+  - id: T-CARE
+    recording: rec://sound_id/night_monitor
+    expect:
+      - len(watch.paused) == 1
+      - len(watch.resumed) == 1
+      - len(watch.saving) == 1
+      - watch.summary.reason == 'battery'
+      - alert.counts.baby_crying == 3
+  - id: T-OFFLINE
+    recording: rec://sound_id/subway
+    expect:
+      - len(song.pending) == 1
+      - len(song.resolved) == 1
+      - len(song.match) == 0
+      - count(song_matches) == 5
+  - id: T-AMB-FP
+    recording: rec://sound_id/daytime_noise
+    expect:
+      - len(alert.fired) == 0
+      - coalesce(alert.counts.baby_crying, 0) == 0
+      - confirm.near_total >= 3

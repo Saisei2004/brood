@@ -1,0 +1,56 @@
+# 05 写真の編集（正式形式 dodai/1）
+# 設計書 personas/05-photo-editor.md の 6 章の案から:
+#   - 手順（レシピ）・取り消し 50 段・1 つずつ外す・言葉の編集の計画・書き出しは proc.image_pipeline 1 つ
+#   - 写真の上の操作（調整・フィルター・切り抜き・人物・消去・範囲）は ui.image_editor 1 つ。置き場所は型 T05 が決める
+#   - 写真を選ぶのは OS の選び（模擬はシート）。元の写真は変えない
+spec: dodai/1
+meta:
+  id: photo_editor
+  name: 写真なおし
+  version: 1
+  icon: camera.filters
+  accent: purple
+  permissions:
+    - {kind: photos_add, reason: 編集した写真を写真の一覧に保存します。元の写真はそのまま残します}
+    - {kind: microphone, optional: true, reason: 「空を青く」のように声で直したい所を伝えます}
+    - {kind: speech, optional: true, reason: 「もう少し明るく」など話した言葉で調整します}
+  entry: editor
+
+data:
+  tables:
+    projects:
+      photo: text
+      title: text?
+      recipe: json
+      active: int =0
+      edited_at: ts
+    exports:
+      project: id fk(projects) cascade
+      format: enum(jpeg|heic|png)
+      size: enum(full|l|s)
+      keep_original: bool
+      strip_location: bool
+      steps: int
+
+nodes:
+  voice: {type: input.speech}
+  photo: {type: proc.image_pipeline, from: voice.text, ops: [auto, adjust, curve, filter, geom, subject, erase, local, text]}
+  haptic: {type: output.haptic}
+
+screens:
+  editor:
+    title: 写真なおし
+    body:
+      - {type: ui.image_editor, id: editor, source: photo, tools: [adjust, filter, crop, subject, erase, mask, text]}
+
+rules:
+  - {when: voice.heard, do: "call:photo.instruct"}
+  - {when: photo.exported, do: "haptic:success"}
+
+tests:
+  - {id: T-SKY-01, recording: "rec://photo_editor/sky_blue", replay: [edit], fake: [speech], expect: ["photo.last_region == 'sky'", "photo.active_count == 1", "photo.plan_state == 'none'"]}
+  - {id: T-UNDO-01, recording: "rec://photo_editor/undo_toggle", replay: [edit], expect: ["photo.step_count == 2", "photo.active_count == 1", "photo.can_redo == false", "photo.last_kind == 'adjust'"]}
+  - {id: T-NOSKY-01, recording: "rec://photo_editor/night_no_sky", replay: [edit], fake: [speech], expect: ["photo.plan_reason == 'no_sky'", "photo.step_count == 0"]}
+  - {id: T-EXPORT-01, recording: "rec://photo_editor/export_keep", replay: [edit], expect: ["count(exports) == 1", "photo.export_count == 1"]}
+  - {id: T-REEDIT-01, recording: "rec://photo_editor/reedit_step", replay: [edit], expect: ["photo.exposure == 40", "photo.step_count == 2", "photo.last_kind == 'filter'"]}
+  - {id: T-TEXT-01, recording: "rec://photo_editor/text_curve", replay: [edit], expect: ["photo.text_count == 1", "photo.curve == 'on'", "count(exports) == 1"]}

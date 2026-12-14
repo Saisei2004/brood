@@ -1,0 +1,175 @@
+# 01 位置ゲーム「ノラリさんぽ」（dodai/1）。設計書 personas/01-location-game.md の 4 章を正式形式に直した初版。
+# 元の定義（約 20KB）から:
+#   - 出現（マス目×15 分の枠×端末の種）と捕まえる確率は逃げ道のスクリプト（spawn・catch_roll）。後回しの部品 spawn_grid の代わり
+#   - 投げる操作・輪・床の検出・2D への切り替えは ui.ar_view（place: creature）が持つ
+#   - 出会いの流れは状態機械 1 つ。状態に入った時の値を data.write で表に書く（出会い・投げ・捕まえた）
+#   - 種類（24 種の名前・すみか・説明）は種類パック。絵は土台の素体から描く（Image Playground は使わない）
+#   - みちしるべ（回すと道具）・まゆ（歩いてかえる）・育成と進化・おともは画面部品（ui.card の id: spin / mine / hatch）が持つ
+#   - 捕まえた時の かけら +3・ほしつぶ +100 は data.write の update（鍵は表の unique の列）
+#   - まゆは歩いた距離で進む（開いている間は walk、閉じていた間は歩数計 pedo の履歴）。かえるのは地図に戻った時（hatch 画面）
+#   - 育成・進化の決まりは mock の src/blocks/ext/p01/game.js（かけらは進化の前後で共通）
+#   - さんぽ記録（画面を消して歩く）は次の版（README の未実装）
+spec: dodai/1
+meta:
+  id: location_game
+  name: ノラリさんぽ
+  version: 1
+  icon: pawprint
+  accent: green
+  description: 街にいる架空の生き物「ノラリ」を、歩いて探し、近づいてカメラで捕まえ、ノラリ帳を埋める
+  permissions:
+    - {kind: location_when_in_use, ask: onboarding, reason: 地図に自分とノラリを出し、近づいたかを知るためです}
+    - {kind: motion, reason: 歩いた距離と、乗り物に乗っているかを知るためです}
+    - {kind: camera, optional: true, reason: 床にノラリを出して捕まえるためです。映像は保存しません}
+  entry: adventure
+
+settings:
+  ar: bool=true
+  haptics: bool=true
+
+data:
+  packs: {norari: shared/norari/species_v1}
+  seed: {species: "pack:norari", items: "pack:norari", cocoons: "pack:norari"}
+  tables:
+    species:
+      "no": int unique
+      name: text
+      biome: enum(water|green|town|night)
+      rarity: int
+      evolves_to: int?
+      evolve_cost: int?
+      text: text
+      power_max: int
+      shards: int?
+    items:
+      key: text unique
+      name: text
+      count: int
+      pos: int
+    encounters:
+      species_no: int
+      spawn: text
+      mode: enum(ar|flat)
+    throws:
+      encounter_id: id fk(encounters) cascade
+      ring: real
+      quality: real
+      hit: bool
+    creatures:
+      species_no: int
+      name: text
+      power: int
+      place: text?
+      x: real?
+      y: real?
+      encounter_id: id? fk(encounters)
+      buddy: bool?
+    cocoons:
+      goal_m: int
+      progress_m: real
+      hatched_no: int?
+    spins:
+      stop: text
+      got: text?
+  retention: {throws: 90d, spins: 1d}
+
+nodes:
+  # 位置（屋内の弱い GPS・飛び・乗り物を除いてから使う）
+  gps: {type: input.location, activity: fitness}
+  heading: {type: input.heading}
+  pos: {type: proc.gps_clean, from: gps.location, max_accuracy_m: 50, max_speed_mps: 9}
+  walk: {type: proc.distance_speed, from: pos.location, count_when: "pos.ok"}
+  near: {type: proc.place_search, from: pos.location, kind: nearby, categories: [park, water, station, store], max_results: 12}
+  # みちしるべ = 近くの公園・駅・店（本物は MapKit の POI）
+  stops: {type: proc.place_search, from: pos.location, kind: nearby, categories: [park, station, store], max_results: 6}
+  # 閉じていた間に歩いた距離（歩数計の履歴。まゆを進める）
+  pedo: {type: input.pedometer, history_days: 7}
+  # 出現（端末の中だけで決まる。同じ場所・同じ 15 分なら同じ顔ぶれ）
+  world: {type: proc.script, from: [pos.location, near.results], code: spawn, out: [visible, biome]}
+  # 投げた 1 回ごとの判定（輪の小ささ・投げの良さ・レア度・おやつ）
+  roll: {type: proc.script, from: ui.stage.value, code: catch_roll, out: [throw, caught, wobbles, flee]}
+  encounter:
+    type: ctrl.state_machine
+    initial: idle
+    states:
+      idle: {"on": {ui.stage.appear: met}}
+      met: {"on": {ui.stage.throw: flying, ui.stage.left: idle}}
+      aiming: {"on": {ui.stage.throw: flying, ui.stage.left: idle}}
+      flying: {"on": {ui.stage.missed: aiming, ui.stage.escaped: aiming, ui.stage.caught: caught, ui.stage.fled: fled}}
+      caught: {enter: ["haptic:success", "sound:success", "back", "go:caught"], after: {1s: idle}}
+      fled: {enter: ["haptic:warning", "sound:flee"], "on": {ui.stage.left: idle}}
+  save_seen: {type: data.write, from: encounter.met, table: encounters}
+  save_throw: {type: data.write, from: encounter.flying, table: throws}
+  save_catch: {type: data.write, from: encounter.caught, table: creatures}
+  add_shards: {type: data.write, from: encounter.caught, table: species, op: update, values: {"no": "${ev.species_no}", shards: "${(row.shards ?? 0) + 3}"}}
+  add_dust: {type: data.write, from: encounter.caught, table: items, op: update, values: {key: stardust, count: "${row.count + 100}"}}
+  sfx: {type: output.sound, clips: {success: chime_catch, flee: whoosh_soft, throw: swish_short}}
+  haptic: {type: output.haptic, enabled: "${settings.haptics}"}
+
+screens:
+  adventure:
+    type: map
+    body:
+      - {type: ui.map, id: map, follow: heading, pins: {from: world.visible, reach_m: 40, tap: "go:capture", stops: {from: stops.results, tap: "sheet:stop"}}, circles: [{radius_m: 40}]}
+    toolbar:
+      - {label: ノラリ帳, icon: book.closed, tap: "go:dex"}
+      - {label: 持ち物, icon: bag, tap: "sheet:menu", role: primary}
+      - {label: 近く, icon: binoculars, tap: "sheet:nearby"}
+  capture:
+    type: camera
+    body:
+      - {type: ui.ar_view, id: stage, source: encounter, place: creature}
+  caught:
+    title: 捕まえた
+    body:
+      - {type: ui.card, id: result, kind: numbers, source: "creatures order by id desc limit 1", fields: [power, place, created_at]}
+      - {type: ui.button, label: 完了, role: primary, tap: "go:adventure"}
+      - {type: ui.button, label: ノラリ帳で見る, tap: "go:dex"}
+  dex:
+    title: ノラリ帳
+    body:
+      - {type: ui.photo_grid, id: dex, source: "species order by no", tap: "go:species"}
+  creature:
+    title: "${row.name}"
+    body:
+      - {type: ui.card, id: mine, kind: header, source: "creatures where id = ${row.id}"}
+  stop:
+    type: sheet
+    title: "${row.name}"
+    body:
+      - {type: ui.card, id: spin, kind: numbers, source: "spins where stop = ${row.name} order by created_at desc limit 1"}
+  hatch:
+    title: まゆがかえった
+    body:
+      - {type: ui.card, id: hatch, kind: numbers, source: "cocoons where id = ${row.id}"}
+      - {type: ui.button, label: 完了, role: primary, tap: "go:adventure"}
+  species:
+    title: "${row.name}"
+    body:
+      - {type: ui.card, kind: header, source: "species where no = ${row.no}"}
+      - {type: ui.list, title: 捕まえたノラリ, source: "creatures where species_no = ${row.no} order by power desc", row: {title: "つよさ ${power}", subtitle: "${place}"}, tap: "go:creature", empty: まだ捕まえていません}
+  menu:
+    type: sheet
+    title: 持ち物
+    body:
+      - {type: ui.list, source: "items order by pos", row: {title: "${name}", trailing: "${count}"}}
+      - {type: ui.list, title: まゆ, source: "cocoons where hatched_no is null order by goal_m", row: {title: "${goal_m}mのまゆ"}, empty: まゆはみちしるべで見つかります}
+  nearby:
+    type: sheet
+    title: 近くのノラリ
+    body:
+      - {type: ui.list, id: nearby_list, source: world.visible, row: {title: "${name}", subtitle: "${dir} ${d}m"}, tap: "go:capture", empty: 近くにノラリはいません}
+
+rules:
+  - {when: ui.stage.left, do: back}
+
+scripts:
+  spawn: "function run(i){var p=i.pos,A=i.near||[];if(!p||p.x==null||p.stale)return{visible:[],biome:null};var C=55,R=200,W=Math.floor(p.t_wall/9e5),S=20261213,o=[];function h(a,b,c,k){var x=(Math.imul(a|0,374761393)+Math.imul(b|0,668265263)+Math.imul(c|0,1274126177)+Math.imul(k|0,2654435761)+S)|0;x=Math.imul(x^(x>>>13),1274126177);x^=x>>>16;x=Math.imul(x^(x>>>15),2246822519);x^=x>>>13;return(x>>>0)/4294967296}function bm(x,y){var b='town',bd=90;for(var k=0;k<A.length;k++){var q=A[k],d=Math.hypot(q.x-x,q.y-y)-q.r;if(d<bd){bd=d;b=q.biome}}return b}var P={water:[[1,3,6],[2,5],[4]],green:[[7,9,11],[8,12],[10]],town:[[13,15,16],[14,18],[17]],night:[[19,22],[20,21],[23,24]]},N=p.hour>=18||p.hour<5;for(var cx=Math.floor((p.x-R)/C);cx<=Math.floor((p.x+R)/C);cx++)for(var cy=Math.floor((p.y-R)/C);cy<=Math.floor((p.y+R)/C);cy++){if(h(cx,cy,W,1)>0.17)continue;var x=(cx+0.15+0.7*h(cx,cy,W,2))*C,y=(cy+0.15+0.7*h(cx,cy,W,3))*C,d=Math.hypot(x-p.x,y-p.y);if(d>R)continue;var b=N&&h(cx,cy,W,4)<0.6?'night':bm(x,y),r=h(cx,cy,W,5),k=r<0.04?2:r<0.28?1:0,L=P[b][k],no=L[Math.floor(h(cx,cy,W,6)*L.length)];o.push({key:cx+'_'+cy+'_'+W,no:no,x:Math.round(x*10)/10,y:Math.round(y*10)/10,d:Math.round(d),rarity:k+1,biome:b,power:Math.round([600,900,1400][k]*(0.15+0.25*h(cx,cy,W,7)))})}o.sort(function(a,b){return a.d-b.d});return{visible:o.slice(0,12),biome:bm(p.x,p.y)}}"
+  catch_roll: "function run(i){var v=i.ui;if(!v||!v.id||!v.rarity)return null;var s=v.seed|0;function r(){s=(s+0x6D2B79F5)|0;var t=Math.imul(s^(s>>>15),1|s);t=(t+Math.imul(t^(t>>>7),61|t))^t;return((t^(t>>>14))>>>0)/4294967296}if(!v.hit)return{throw:v.id,caught:false,wobbles:0,flee:false};var p=Math.min(0.95,[0,0.45,0.22,0.1][v.rarity]*(1+(1-v.ring)/0.7)*(1+0.3*v.quality)*(v.snack?1.5:1)),q=Math.pow(p,1/3),w=0;while(w<3&&r()<q)w++;return{throw:v.id,caught:w===3,wobbles:w,flee:w<3&&r()<[0,0.05,0.12,0.25][v.rarity]}}"
+
+tests:
+  - {id: T-JUMP-01, recording: "rec://location_game/walk_gps_jump", replay: [gps], expect: ["pos.rejected >= 1", "walk.distance_m <= 800"]}
+  - {id: T-BUS-01, recording: "rec://location_game/bus_ride", replay: [gps], expect: ["walk.vehicle_s >= 60", "walk.distance_m <= 300"]}
+  - {id: T-STOP-01, recording: "rec://location_game/walk_evening", replay: [gps], expect: ["stops.results.length >= 3", "stops.results[0].name != null"]}
+  - {id: T-COCOON-01, recording: "rec://location_game/walk_evening", replay: [gps, pedo], expect: ["pedo.since_close_m >= 1000", "pedo.ready >= 1", "pedo.today_m >= 1400"]}
+  - {id: T-SPAWN-01, recording: "rec://location_game/walk_morning", replay: [gps], expect: ["world.visible.length >= 3", "world.biome != null"]}
