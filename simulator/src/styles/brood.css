@@ -1,0 +1,140 @@
+/* Brood: 土台（ホーム画面）の見た目。蜂の巣。
+   小アプリの中の画面は design-system（tokens.css）のまま。ここで変えるのはランチャー・作る・作成中・アイコンの形だけ。
+   色: 蜜（honey）と蜜蝋（wax）。墨は焦げ茶（comb ink）で、真っ黒は使わない。 */
+
+.phone {
+  --honey-300: #F6CF7E;
+  --honey-400: #F0B64F;
+  --honey-500: #E59A1E;
+  --honey-600: #C47A0C;
+  --honey-700: #8F560A;
+  --wax-50: #FCF8EF;
+  --wax-100: #F6EEDC;
+  --wax-200: #ECDDBC;
+  --wax-300: #DCC594;
+  --comb-ink: #2B2013;
+  --comb-ink-2: #6E5B40;
+  --lattice: rgba(170, 120, 40, 0.10);
+}
+.phone[data-theme="dark"] {
+  --wax-50: #15110A;
+  --wax-100: #1E1810;
+  --wax-200: #2B2216;
+  --wax-300: #3D3020;
+  --comb-ink: #F7ECD6;
+  --comb-ink-2: #B9A584;
+  --lattice: rgba(240, 182, 79, 0.07);
+}
+
+/* 角を丸めた六角形（尖りが上）。アイコンの形に使う */
+.app-icon {
+  border-radius: 0 !important;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 110'%3E%3Cpath d='M43 3.5a14 14 0 0 1 14 0l33.6 19.4a14 14 0 0 1 7 12.1v40a14 14 0 0 1-7 12.1L57 106.5a14 14 0 0 1-14 0L9.4 87.1a14 14 0 0 1-7-12.1v-40a14 14 0 0 1 7-12.1z'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+          mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 110'%3E%3Cpath d='M43 3.5a14 14 0 0 1 14 0l33.6 19.4a14 14 0 0 1 7 12.1v40a14 14 0 0 1-7 12.1L57 106.5a14 14 0 0 1-14 0L9.4 87.1a14 14 0 0 1-7-12.1v-40a14 14 0 0 1 7-12.1z'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+  background:
+    radial-gradient(120% 70% at 50% 0%, rgba(255, 255, 255, 0.22), transparent 60%),
+    linear-gradient(180deg, color-mix(in oklab, var(--ai-l) 88%, white) 0%, var(--ai-l) 100%);
+  box-shadow: none;
+}
+.app-icon .icon { width: 50%; height: 50%; }
+.phone[data-theme="dark"] .app-icon {
+  background:
+    radial-gradient(120% 70% at 50% 0%, rgba(255, 255, 255, 0.06), transparent 60%),
+    linear-gradient(180deg, #2a2318 0%, #1f1a12 100%);
+}
+/* 作成中: 蓋をした巣房（蜜蝋の地に細い斜線） */
+.app-icon.building,
+.phone[data-theme="dark"] .app-icon.building {
+  background:
+    repeating-linear-gradient(135deg, transparent 0 5px, color-mix(in srgb, var(--honey-600) 14%, transparent) 5px 6px),
+    linear-gradient(180deg, var(--wax-100), var(--wax-200));
+  color: var(--honey-700);
+}
+.phone[data-theme="dark"] .app-icon.building { color: var(--honey-400); }
+
+/* ---- ランチャー ---- */
+/* 地は蜜蝋。六角の格子をうっすら敷き、上の段（文字の後ろ）では消す */
+.launcher { background: var(--wax-50); isolation: isolate; }
+.launcher::after {
+  content: ""; position: absolute; inset: 0; z-index: -2; pointer-events: none;
+  background: var(--lattice);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='97' viewBox='0 0 56 97'%3E%3Cpath d='M28 0 56 16.2v32.3L28 64.7 0 48.5V16.2zM28 64.7v32.3M0 97V80.8M56 97V80.8' fill='none' stroke='%23000' stroke-width='1.2'/%3E%3C/svg%3E") 0 0 / 34px 59px repeat;
+          mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='97' viewBox='0 0 56 97'%3E%3Cpath d='M28 0 56 16.2v32.3L28 64.7 0 48.5V16.2zM28 64.7v32.3M0 97V80.8M56 97V80.8' fill='none' stroke='%23000' stroke-width='1.2'/%3E%3C/svg%3E") 0 0 / 34px 59px repeat;
+}
+.launcher::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background: linear-gradient(180deg, var(--wax-50) 0%, transparent 34%, transparent 70%, color-mix(in srgb, var(--wax-50) 70%, transparent) 100%);
+}
+
+.b-head { display: flex; align-items: center; gap: var(--space-3); padding: 6px var(--gutter) 10px; }
+.b-brand { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; }
+.b-mark { width: 26px; height: 28px; flex: none; }
+.b-word { font-family: "Nunito", "Inter", system-ui, sans-serif; font-weight: 700; font-size: 25px; letter-spacing: -0.01em; color: var(--comb-ink); }
+/* 空いた巣房 */
+.b-empty .l-icon-wrap { opacity: 0.9; }
+.b-empty:not(.b-empty-make) { pointer-events: none; }
+.b-empty-make .l-name { color: var(--honey-700); font-weight: 600; }
+.phone[data-theme="dark"] .b-empty-make .l-name { color: var(--honey-400); }
+.phone[data-theme="dark"] .b-empty-make path { stroke: var(--honey-400); }
+.b-count { font-size: 12px; color: var(--comb-ink-2); margin-left: 2px; font-variant-numeric: tabular-nums; align-self: flex-end; padding-bottom: 4px; }
+
+.launcher .l-top { padding: 0 var(--gutter); }
+.launcher .l-top .search { background: color-mix(in srgb, var(--wax-200) 70%, transparent); }
+.launcher .l-top .search input::placeholder { color: var(--comb-ink-2); }
+.launcher .l-top .search .icon { color: var(--comb-ink-2); }
+.launcher .l-bell { background: color-mix(in srgb, var(--wax-200) 70%, transparent); color: var(--comb-ink); }
+.launcher .l-badge { background: var(--honey-600); box-shadow: 0 0 0 2px var(--wax-50); }
+
+.l-make {
+  background: linear-gradient(180deg, var(--honey-400), var(--honey-500));
+  color: #2B1A04;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.45) inset, 0 6px 16px -6px rgba(196, 122, 12, 0.55);
+}
+.phone[data-theme="dark"] .l-make { color: #1F1404; }
+
+/* 巣の並び: 8 本の半列に、4 個と 3 個の段を交互に置く（段は半分ずれる） */
+.l-grid {
+  grid-template-columns: repeat(8, 1fr);
+  column-gap: 0;
+  row-gap: 4px;
+  padding: 22px 10px 0;
+}
+.l-grid > .l-app { grid-column: span 2; }
+.l-grid > .l-app.b-shift { grid-column: var(--b-col) / span 2; }
+.l-grid > :not(.l-app) { grid-column: 1 / -1; }
+.l-icon-wrap { width: 64px; height: 70px; }
+.l-name { color: var(--comb-ink); font-weight: 500; }
+.l-name .l-sub { color: var(--comb-ink-2); }
+.l-name .l-sub.asking { color: var(--honey-600); }
+.phone[data-theme="dark"] .l-name .l-sub.asking { color: var(--honey-400); }
+.l-new { background: var(--honey-500); box-shadow: 0 0 0 2px var(--wax-50); right: 0; top: 2px; }
+.l-app.lifted .app-icon { box-shadow: none; filter: drop-shadow(0 10px 18px rgba(60, 40, 10, 0.3)); }
+
+/* 作成中の縁（六角形を 4 つに区切る） */
+.l-ring.b-hex { left: -5px; top: -5px; }
+.b-hex path { transition: stroke 0.4s ease; }
+
+/* できた瞬間: 蓋が割れて孵る */
+@keyframes b-hatch {
+  0% { transform: scale(0.72); filter: saturate(0.2) brightness(1.15); }
+  55% { transform: scale(1.1); filter: none; }
+  75% { transform: scale(0.97); }
+  100% { transform: scale(1); }
+}
+@keyframes b-burst {
+  0% { opacity: 0.9; transform: scale(0.6); }
+  100% { opacity: 0; transform: scale(1.5); }
+}
+.l-app.b-hatch .app-icon { animation: b-hatch 0.9s cubic-bezier(.2, .9, .25, 1.2) both; }
+.l-app.b-hatch .l-icon-wrap::after {
+  content: ""; position: absolute; inset: -8px; pointer-events: none;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 110'%3E%3Cpath d='M50 3 93 28v54L50 107 7 82V28z' fill='none' stroke='%23E59A1E' stroke-width='3'/%3E%3C/svg%3E") center / contain no-repeat;
+  animation: b-burst 0.9s ease-out both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .l-app.b-hatch .app-icon, .l-app.b-hatch .l-icon-wrap::after { animation: none; }
+}
+
+/* 土台のシート（作る・作成中）は蜜の色 */
+.sheet[data-accent="graphite"], .sheet[data-accent="honey"] { --accent: var(--honey-600); --on-accent: #fff; }
+.phone[data-theme="dark"] .sheet[data-accent="graphite"], .phone[data-theme="dark"] .sheet[data-accent="honey"] { --accent: var(--honey-400); --on-accent: #1F1404; }

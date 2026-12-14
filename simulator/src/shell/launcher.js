@@ -1,4 +1,5 @@
-// ランチャー（§6.1〜6.4）: 4 列の格子、検索、「作る」、長押しメニュー、作成中の表示、新しい印。
+// ランチャー（§6.1〜6.4）: 巣の並び（4 個と 3 個の段を半分ずらす）、検索、「作る」、長押しメニュー、作成中の表示、新しい印。
+// 見た目は src/styles/brood.css（蜂の巣）。小アプリは六角の巣房、作成中は蓋をした巣房、できたら孵る。
 import { h, icon, pressable, svg } from '../ui/dom.js';
 import { searchField, button, chips, stepsList } from '../ui/kit.js';
 import { openMenu, openSheet, openDialog } from '../ui/overlays.js';
@@ -25,7 +26,8 @@ export function createLauncher(host, overlay, o) {
   const badge = h('span', { class: 'l-badge', 'aria-hidden': 'true' });
   const bell = o.onBell ? h('button', { class: 'l-bell', 'aria-label': '通知' }, icon('bell'), badge) : null;
   if (bell) pressable(bell, () => o.onBell());
-  el.append(h('div', { class: 'l-top' }, search, bell, make), grid);
+  const head = h('div', { class: 'b-head' }, h('div', { class: 'b-brand' }, broodMark(), h('span', { class: 'b-word' }, 'Brood')), bell, make);
+  el.append(head, h('div', { class: 'l-top' }, search), grid);
   host.append(el);
 
   function draw() {
@@ -33,23 +35,44 @@ export function createLauncher(host, overlay, o) {
     const q = query.trim();
     const list = o.apps.filter((a) => !q || a.name.includes(q) || (a.about || '').includes(q));
     if (q && o.onAsk) grid.append(...(o.searchExtras?.(q) || []));
-    for (const a of list) grid.append(tile(a));
+    // 巣の並び: 7 個で 1 組（上の段に 4 個、下の段に 3 個を半分ずらして）。8 本の半列の何本目から置くか
+    list.forEach((a, i) => {
+      const t = tile(a), k = i % 7;
+      t.classList.add('b-shift');
+      t.style.setProperty('--b-col', String(k < 4 ? 1 + 2 * k : 2 + 2 * (k - 4)));
+      grid.append(t);
+    });
+    // 空いた巣房: 並びの続きを点線の六角で埋める。最初の 1 つは「作る」の入口
+    if (!q) {
+      const n = list.length, rest = (7 - (n % 7)) % 7;
+      const empties = rest + (rest < 3 ? 4 : 0);
+      for (let j = 0; j < empties; j++) {
+        const k = (n + j) % 7, first = j === 0 && !!o.onMake;
+        const cell = h(first ? 'button' : 'div', { class: `l-app b-shift b-empty ${first ? 'b-empty-make' : ''}`, 'aria-label': first ? '新しい小アプリを作る' : null, 'aria-hidden': first ? null : 'true' },
+          h('div', { class: 'l-icon-wrap' }, emptyCell(first)), h('span', { class: 'l-name' }, first ? '作る' : ''));
+        cell.style.setProperty('--b-col', String(k < 4 ? 1 + 2 * k : 2 + 2 * (k - 4)));
+        if (first) pressable(cell, () => o.onMake?.());
+        grid.append(cell);
+      }
+    }
     if (!q) checkNeighbors(list, o.onWarn);
     if (!list.length && !o.onAsk) grid.append(h('div', { class: 'l-empty' }, `「${q}」に合う小アプリはありません`));
   }
 
   function tile(a) {
+    let hatch = false;
     const building = a.status === 'building', failed = a.status === 'failed';
-    const ic = appIcon(a, { building });
+    const ic = appIcon(a, { building, size: 62 });
     const wrap = h('div', { class: 'l-icon-wrap' }, ic);
     if (building) wrap.append(stageRing(a.stage ?? 0));
+    if (a.new && !building && !a._hatched) { a._hatched = true; hatch = true; }
     if (a.new && !building) wrap.append(h('i', { class: 'l-new', 'aria-label': '新しい' }));
     if (failed) wrap.append(h('i', { class: 'l-fail' }, '!'));
     // 作成中も名前は出す。その下に小さく「作成中」（§6.4）
     // AI が答えを待っている間は「質問があります」（押すとシートで答えられる）
     const label = building ? h('span', { class: 'l-name' }, a.name, h('small', { class: `l-sub ${a.asking ? 'asking' : ''}` }, a.asking ? '質問あり' : '作成中'))
       : failed ? h('span', { class: 'l-name' }, a.name, h('small', { class: 'l-sub failed' }, '作れませんでした')) : h('span', { class: 'l-name' }, a.name);
-    const t = h('button', { class: `l-app ${building ? 'building' : ''}`, role: 'listitem', 'aria-label': building ? `${a.name}、作成中、${STAGES[a.stage ?? 0]}の段階` : a.name, dataset: { app: a.id } }, wrap, label);
+    const t = h('button', { class: `l-app ${building ? 'building' : ''} ${hatch ? 'b-hatch' : ''}`, role: 'listitem', 'aria-label': building ? `${a.name}、作成中、${STAGES[a.stage ?? 0]}の段階` : a.name, dataset: { app: a.id } }, wrap, label);
     pressable(t, () => {
       if (building) return buildingSheet(a);
       if (failed && a.onRetry) return failedSheet(a);
@@ -145,16 +168,41 @@ const PERM = { camera: 'カメラ', microphone: 'マイク', speech: '音声認�
 /** アイコン（§6.2）: アクセント色の地（縦に明度 8% だけ違う）＋白い記号（56%）。ダークは地 #1C1C1E＋記号がアクセント */
 export function appIcon(a, { building = false, size = 60 } = {}) {
   const acc = ACCENTS[a.accent] || ACCENTS.gray;
-  const el = h('span', { class: `app-icon ${building ? 'building' : ''}`, style: { '--ai-l': acc[0], '--ai-d': acc[1], width: `${size}px`, height: `${size}px` }, 'aria-hidden': 'true' }, icon(a.icon, { stroke: 2.1 }));
+  // 巣房（尖りが上の六角）。縦は横の 1.1 倍
+  const el = h('span', { class: `app-icon ${building ? 'building' : ''}`, style: { '--ai-l': acc[0], '--ai-d': acc[1], width: `${size}px`, height: `${Math.round(size * 1.1)}px` }, 'aria-hidden': 'true' }, icon(a.icon, { stroke: 2.1 }));
   return el;
 }
 
-/** 作成中の輪: 4 段の区切り（割合ではない） */
+/** 作成中の縁: 巣房の六角を 4 段に区切る（割合ではない）。理解・組み立て・検査・配置 */
 function stageRing(stage) {
-  const s = svg('svg', { class: 'l-ring', viewBox: '0 0 72 72', width: 72, height: 72 });
-  const r = 33, c = 2 * Math.PI * r, gap = 6, seg = c / 4 - gap;
+  const W = 74, H = 80, cx = W / 2, cy = H / 2, R = 37;
+  const pts = [-90, -30, 30, 90, 150, 210].map((d) => [cx + R * Math.cos((d * Math.PI) / 180) * 0.94, cy + R * Math.sin((d * Math.PI) / 180)]);
+  const d = `M${pts.map((p) => p.map((v) => v.toFixed(1)).join(' ')).join(' L')} Z`;
+  const s = svg('svg', { class: 'l-ring b-hex', viewBox: `0 0 ${W} ${H}`, width: W, height: H });
+  const len = 6 * R, gap = 7, seg = len / 4 - gap;
   for (let i = 0; i < 4; i++) {
-    s.append(svg('circle', { cx: 36, cy: 36, r, fill: 'none', 'stroke-width': 3.5, 'stroke-linecap': 'round', stroke: i <= stage ? 'var(--l-ring-on)' : 'var(--l-ring-off)', 'stroke-dasharray': `${seg} ${c - seg}`, 'stroke-dashoffset': -(i * (c / 4) + gap / 2), transform: 'rotate(-90 36 36)' }));
+    s.append(svg('path', { d, fill: 'none', 'stroke-width': 3.5, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', pathLength: len, stroke: i <= stage ? 'var(--honey-500)' : 'var(--wax-300)', 'stroke-dasharray': `${seg} ${len - seg}`, 'stroke-dashoffset': -(i * (len / 4) + gap / 2) }));
   }
+  return s;
+}
+
+/** 空いた巣房（点線の六角）。first は「作る」の入口で、真ん中に ＋ */
+function emptyCell(first) {
+  const hexPts = [-90, -30, 30, 90, 150, 210].map((d) => `${(31 + 29 * Math.cos((d * Math.PI) / 180)).toFixed(1)},${(34 + 32 * Math.sin((d * Math.PI) / 180)).toFixed(1)}`).join(' ');
+  const s = svg('svg', { class: 'b-empty-hex', viewBox: '0 0 62 68', width: 62, height: 68, 'aria-hidden': 'true' });
+  s.append(svg('polygon', { points: hexPts, fill: first ? 'color-mix(in srgb, var(--honey-400) 12%, transparent)' : 'none', stroke: first ? 'var(--honey-500)' : 'var(--wax-300)', 'stroke-width': 1.6, 'stroke-dasharray': first ? '5 4' : '3 4', 'stroke-linejoin': 'round' }));
+  if (first) {
+    s.append(svg('path', { d: 'M31 26v16M23 34h16', stroke: 'var(--honey-600)', 'stroke-width': 2.4, 'stroke-linecap': 'round' }));
+  }
+  return s;
+}
+
+/** Brood の印: 巣房 3 つ（1 つに蜜が入っている） */
+export function broodMark() {
+  const s = svg('svg', { class: 'b-mark', viewBox: '0 0 52 56', 'aria-hidden': 'true' });
+  const hex = (x, y, r) => [-90, -30, 30, 90, 150, 210].map((d) => `${(x + r * Math.cos((d * Math.PI) / 180)).toFixed(1)},${(y + r * Math.sin((d * Math.PI) / 180)).toFixed(1)}`).join(' ');
+  s.append(svg('polygon', { points: hex(15, 16, 13.5), fill: 'var(--honey-500)' }));
+  s.append(svg('polygon', { points: hex(38, 16, 13.5), fill: 'none', stroke: 'var(--comb-ink)', 'stroke-width': 3, 'stroke-linejoin': 'round' }));
+  s.append(svg('polygon', { points: hex(26.5, 36, 13.5), fill: 'none', stroke: 'var(--comb-ink)', 'stroke-width': 3, 'stroke-linejoin': 'round' }));
   return s;
 }
