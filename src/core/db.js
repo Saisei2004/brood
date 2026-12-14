@@ -89,7 +89,7 @@ export class AppDB {
     if (!t) return row;
     for (const [c, s] of Object.entries(t.schema)) {
       if (!(c in row) || row[c] == null) continue;
-      if (s.type === 'json') { try { row[c] = JSON.parse(row[c]); } catch { /* 文字のまま */ } }
+      if (s.type === 'json' || (s.type === 'file' && typeof row[c] === 'string' && row[c][0] === '{')) { try { row[c] = JSON.parse(row[c]); } catch { /* 文字のまま */ } }
       else if (s.type === 'bool') row[c] = !!row[c];
     }
     return row;

@@ -144,6 +144,11 @@ export const BUILTINS = {
   mmss: (sec) => { sec = Math.max(0, Math.round(sec)); return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`; },
   contains: (a, b) => (Array.isArray(a) ? a.includes(b) : String(a ?? '').includes(b)),
   coalesce: (...xs) => xs.find((x) => x != null) ?? null,
+  // 月末・残り日数（「月末の夜に知らせる」など）
+  days_in_month: (d) => { const x = new Date(d); return new Date(x.getFullYear(), x.getMonth() + 1, 0).getDate(); },
+  is_month_end: (d) => { const x = new Date(d); return x.getDate() === new Date(x.getFullYear(), x.getMonth() + 1, 0).getDate(); },
+  days_until: (d, from) => { const a = new Date(from ?? Date.now()); a.setHours(0, 0, 0, 0); const b = new Date(d); b.setHours(0, 0, 0, 0); return Math.round((b - a) / 86400000); },
+  weekday: (d) => new Date(d).getDay(),
 };
 
 function getProp(o, key) {

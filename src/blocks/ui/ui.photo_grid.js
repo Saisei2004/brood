@@ -9,7 +9,15 @@ registerBlock('ui.photo_grid', {
   render(item, c) {
     const rows = item.source ? runQuery(c, item.source) || [] : [];
     if (!rows.length) return emptyState({ iconName: 'photo', title: '写真はまだありません' });
+    // 行の写真（撮った絵 {kind: image} の列）があれば、模擬の写真の素材を見せる（同じ行は同じ写真）
+    const photoOf = (r) => Object.values(r).find((v) => v && typeof v === 'object' && v.kind === 'image');
+    const POOL = ['park', 'river0', 'river1', 'sky0', 'sky1', 'leaves0', 'leaves1', 'snow', 'cafe1', 'desk', 'book', 'night'];
     const items = rows.slice(0, 30).map((r, i) => {
+      const ph = photoOf(r);
+      if (ph || item.photos) {
+        const k = POOL[(Number(String(r.id ?? i).replace(/\D/g, '').slice(-6)) || i) % POOL.length];
+        return { el: h('img', { src: `/fixtures/img/p06/${k}.jpg`, alt: '', loading: 'lazy', style: 'width:100%;height:100%;object-fit:cover' }), label: r.name || r.title || r.note || '', row: r };
+      }
       const cv = h('canvas', { width: 240, height: 240 });
       const ctx = cv.getContext('2d');
       ctx.scale(240 / 402, 240 / 402);

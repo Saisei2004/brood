@@ -45,14 +45,18 @@ export async function tryApp(page, { port, def, name, out, theme = 'light' }) {
   const onResp = (r) => { if (r.status() >= 400) errors.push(`${r.status()} ${r.url()}`); };
   page.on('console', onCons); page.on('pageerror', onErr); page.on('response', onResp);
   const shots = [];
-  const shot = async (tag) => { await page.waitForTimeout(350); const f = join(out, `${name}-${theme}-${tag}.png`); await page.locator('.device').screenshot({ path: f }); shots.push(f); };
+  const shot = async (tag) => { await page.waitForTimeout(350); const f = join(out, `${name}-${theme}-${tag}.png`); await page.locator('.device').screenshot({ path: f }); shots.push(f);
+    // 画面に壊れた値（NaN・undefined・[object Object]・Infinity）が出ていたら失敗にする（検査では見つからない）
+    const txt = await page.locator('.app-window').innerText().catch(() => '');
+    const bad = /NaN|undefined|\[object Object\]|Infinity/.exec(txt);
+    if (bad && !errors.some((e) => e.startsWith('画面に'))) errors.push(`画面に「${bad[0]}」が出ています（${tag}）: ${txt.slice(Math.max(0, bad.index - 30), bad.index + 30).replace(/\s+/g, ' ')}`); };
   const result = { name, def, opened: false, acted: false, saved: false, rowsBefore: 0, rowsAfter: 0, warnings: [], errors, steps: [] };
   try {
     await page.goto(`http://127.0.0.1:${port}/?def=${encodeURIComponent(def)}&panel=0&theme=${theme}&clock=12:30`);
     await page.waitForFunction(() => window.__ready && window.__stage?.view, null, { timeout: 15000 });
     result.opened = true;
     const count = () => page.evaluate(() => { const rt = window.__stage.view.rt; let n = 0; for (const t of Object.keys(rt.def.data?.tables || {})) if (rt.db.has(t)) n += rt.db.all(`SELECT COUNT(*) AS n FROM "${t}"`)[0].n; return n; });
-    const states = () => page.evaluate(() => JSON.stringify([...window.__stage.view.rt.nodes.values()].map((n) => n.out.state ?? n.out.running ?? null)));
+    const states = () => page.evaluate(() => JSON.stringify([...window.__stage.view.rt.nodes.values()].map((n) => n.out.state ?? n.out.running ?? n.out.tracking ?? null)));
     result.rowsBefore = await count();
     const s0 = await states();
     await shot('home');

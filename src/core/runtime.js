@@ -259,6 +259,9 @@ export class Runtime extends Emitter {
       case 'ui': return this.ui;
       case 'net': return this.net;
       case 'today': return startOfDay(this.now());
+      case 'month_start': { const d = new Date(this.now()); return new Date(d.getFullYear(), d.getMonth(), 1).getTime(); }
+      case 'year_start': { const d = new Date(this.now()); return new Date(d.getFullYear(), 0, 1).getTime(); }
+      case 'week_start': { const d = new Date(startOfDay(this.now())); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d.getTime(); }
       case 'now': return this.now();
       case 'app': return { t: this.t, name: this.def.meta?.name };
       default: return undefined;

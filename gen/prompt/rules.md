@@ -27,7 +27,7 @@ meta:
 settings:                 # 利用者が変えられる値（設定の画面は土台が自動で作る。タブに screen: settings を置ける）
   goal: {type: int, default: 1500, min: 100, max: 5000, label: 1日の目標（ml）}
 data:
-  tables:                 # 列の型: text|int|real|bool|ts|date|json|enum(a|b)。? で空を許す。=値 で既定値。
+  tables:                 # 列の型: text|int|real|bool|ts|date|json|file|enum(a|b)（file は撮った写真、json は通った道 path など）。? で空を許す。=値 で既定値。
     cups:                 # id・created_at・updated_at は自動で付く（書かない）
       amount_ml: int
       kind: enum(water|tea)
@@ -65,7 +65,9 @@ screens:
    - 精算の画面: `{type: ui.metric, label: 一人あたり（円）, value: "${settle.per_person}", prominence: hero}`、`{type: ui.list, title: 精算, source: settle.transfers, row: {title: "${row.text}"}, empty: 立替を記録すると、誰が誰にいくら払うかがここに並びます}`、`{type: ui.text, text: "${settle.remainder}", when: "settle.remainder != null"}`
    - 立替の入力: 払った人は参加者から選ぶ `{bind: payer, label: 払った人, options: "${settings.members}"}`。settle.count は人数（件数ではない）
 21. 頼みの核心（「前の晩に知らせて」「飲み忘れないように」「水やりを忘れないように」）は既定でオンにし、ホームの先頭に出す。知らせる設定は `default: true`、ホームの最初の部品は「次にすること」（例 ui.metric の label: 明日のゴミ、value: 燃えるゴミ／ui.text「次の水やりは 12月15日（火）」）。警告は時刻が来る前に出さない（夜の薬は夜の時刻を過ぎてから）。
-12. 部品目録に無いこと（外のサービスとの連携、地図、ほかのアプリの操作、ネットからの取得）を頼まれたら、できる範囲（手で入れる・記録する）で作り、description に書かない。
+12. 位置（GPS の距離・地図）・天気・写真を残す・書き出し（CSV を PC へ）は部品目録の物で作れる。部品目録に無いこと（外のサービスとの連携、ほかのアプリの操作、ネットからの取得）を頼まれたら、できる範囲（手で入れる・記録する）で作り、description に書かない。
+22. 通知の規則の if には、知らせる理由になるデータの条件を書く（「期限が 2 日後の物が 1 つ以上」「夜ごはんの記録が 0」「降水確率 50% 以上」「月末」）。毎日決まって知らせる物（ゴミの日・薬）だけが settings の条件のみでよい。
+23. 頼みごとに書かれた機能は一つずつ確かめ、部品目録で作れる物はすべて入れる。
 
 # 足りない情報
 

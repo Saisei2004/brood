@@ -29,8 +29,8 @@ let SQL = null;
 /** 画面部品の共通の実装（ブラウザだけで読むので、ファイルから名前を拾う） */
 const UI_IMPL = new Set(readdirSync(join(mockRoot, 'src', 'blocks', 'ui')).filter((f) => f.endsWith('.js'))
   .flatMap((f) => [...readFileSync(join(mockRoot, 'src', 'blocks', 'ui', f), 'utf8').matchAll(/registerBlock\('([a-z_.]+)'/g)].map((m) => m[1])));
-const ROOTS = new Set(['settings', 'perm', 'ui', 'today', 'now', 'app', 'net', 'row', 'ev', 'item', 'values', 'entry', 'data', 'base', 'true', 'false', 'null']);
-const RESERVED = new Set(['settings', 'perm', 'ui', 'today', 'now', 'app', 'net', 'row', 'ev', 'item', 'values', 'data', 'label']);
+const ROOTS = new Set(['settings', 'perm', 'ui', 'today', 'month_start', 'year_start', 'week_start', 'now', 'app', 'net', 'row', 'ev', 'item', 'values', 'entry', 'data', 'base', 'true', 'false', 'null']);
+const RESERVED = new Set(['settings', 'perm', 'ui', 'today', 'month_start', 'year_start', 'week_start', 'now', 'app', 'net', 'row', 'ev', 'item', 'values', 'data', 'label']);
 const EMOJI = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{1F000}-\u{1F2FF}]/u;
 
 /** 定義の中の ${…} と、規則の if・画面の when の式を集める */
