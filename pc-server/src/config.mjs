@@ -23,10 +23,20 @@ export function loadConfig(env = process.env) {
     secretFile: env.BROOD_SECRET_FILE || path.join(PC_DIR, 'secret.local'),
     keyFromEnv: env.BROOD_PC_KEY || '',
     logDir: env.BROOD_LOG_DIR || path.join(PC_DIR, 'logs'),
+    sharePort: Number(env.BROOD_SHARE_PORT || 8791),  // 同じネットワークへの共有の口
+    pgUrl: env.BROOD_PG_URL || readLocal(path.join(PC_DIR, 'pg.local')),   // npm run pg が書く
+    slackBotToken: env.SLACK_BOT_TOKEN || '',
+    slackAppToken: env.SLACK_APP_TOKEN || '',
+    slackApi: env.BROOD_SLACK_API || 'https://slack.com/api',
+    gcloud: env.BROOD_GCLOUD || 'gcloud',
+    gcpProject: env.BROOD_GCP_PROJECT || '',
+    gcpRegion: env.BROOD_GCP_REGION || 'asia-northeast1',
     chunkMax: 16 * 1024 * 1024,                      // 1 回の PUT の上限
     jsonMax: 8 * 1024 * 1024,                        // JSON 本文の上限
   };
 }
+
+function readLocal(p) { try { return readFileSync(p, 'utf8').trim(); } catch { return ''; } }
 
 // 共有の鍵: 環境変数 BROOD_PC_KEY → secret.local → 無ければ作って secret.local に書く。
 export function loadKey(cfg, { create = true } = {}) {

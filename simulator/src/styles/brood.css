@@ -138,3 +138,61 @@
 /* 土台のシート（作る・作成中）は蜜の色 */
 .sheet[data-accent="graphite"], .sheet[data-accent="honey"] { --accent: var(--honey-600); --on-accent: #fff; }
 .phone[data-theme="dark"] .sheet[data-accent="graphite"], .phone[data-theme="dark"] .sheet[data-accent="honey"] { --accent: var(--honey-400); --on-accent: #1F1404; }
+
+/* ---- コード小アプリの窓（src/bundle/view.js） ---- */
+.bundle-window { background: var(--bg-base); }
+.bundle-wrap { position: absolute; inset: 0; }
+.bundle-frame { display: block; width: 100%; height: 100%; border: 0; background: transparent; color-scheme: normal; }
+
+/* ---- 近くの人と共有（src/bundle/share-sheet.js） ---- */
+.share { padding: 0 var(--gutter) var(--space-6); display: flex; flex-direction: column; align-items: center; }
+.share-wait { padding: 80px 0; }
+.share-lead { font-size: var(--type-subhead); line-height: var(--lh-subhead); color: var(--label-secondary); margin: 0 0 var(--space-6); text-align: center; }
+.share-qr { width: 200px; height: 200px; padding: 16px; border-radius: 28px; background: #fff; box-shadow: 0 0 0 1px var(--wax-200, #ECDDBC), 0 12px 30px -12px rgba(120, 80, 10, 0.35); }
+.share-qr svg { display: block; width: 100%; height: 100%; }
+.share-qr svg path[fill="#000000"], .share-qr svg path[stroke="#000000"] { stroke: #2B2013; }
+.share-url { margin-top: var(--space-5); font: 500 13px/1.3 ui-monospace, "SF Mono", Menlo, monospace; color: var(--honey-700, #8F560A); background: color-mix(in srgb, var(--honey-400, #F0B64F) 14%, transparent); padding: 8px 12px; border-radius: 10px; max-width: 100%; overflow-wrap: anywhere; }
+.phone[data-theme="dark"] .share-url { color: var(--honey-300, #F6CF7E); }
+.share-notes { list-style: none; margin: var(--space-6) 0 0; padding: 0; width: 100%; display: flex; flex-direction: column; gap: 8px; }
+.share-notes li { font-size: var(--type-footnote); line-height: var(--lh-footnote); color: var(--label-secondary); padding-left: 18px; position: relative; }
+.share-notes li::before { content: ""; position: absolute; left: 2px; top: 6px; width: 8px; height: 9px; background: var(--honey-500, #E59A1E); clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); }
+.share-foot { width: 100%; margin-top: var(--space-6); }
+.share-none { color: var(--label-secondary); text-align: center; padding: 40px 0; }
+
+/* ---- NFC のシート（iOS の「スキャンの準備ができました」に寄せる） ---- */
+.nfc { display: flex; flex-direction: column; align-items: center; padding: 4px var(--gutter) var(--space-6); }
+.nfc-title { font-size: 22px; font-weight: 600; color: var(--label-secondary); margin-bottom: 18px; }
+.nfc-ring { position: relative; width: 96px; height: 96px; margin-bottom: 14px; }
+.nfc-ring i { position: absolute; inset: 0; border-radius: 50%; border: 2px solid #3B82F6; opacity: 0; animation: nfc-wave 2.1s ease-out infinite; }
+.nfc-ring i:nth-child(2) { animation-delay: .7s; } .nfc-ring i:nth-child(3) { animation-delay: 1.4s; }
+.nfc-ring::after { content: ""; position: absolute; inset: 30px; border-radius: 10px; background: #3B82F6; -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round'%3E%3Crect x='6' y='2' width='12' height='20' rx='3'/%3E%3Cpath d='M11 18h2'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round'%3E%3Crect x='6' y='2' width='12' height='20' rx='3'/%3E%3Cpath d='M11 18h2'/%3E%3C/svg%3E") center / contain no-repeat; }
+@keyframes nfc-wave { 0% { transform: scale(.4); opacity: .9; } 100% { transform: scale(1.15); opacity: 0; } }
+.nfc-msg { font-size: var(--type-body); color: var(--label-primary); margin: 0 0 18px; text-align: center; }
+.nfc-opts { width: 100%; display: flex; flex-direction: column; gap: 8px; }
+
+/* ---- 共有シート（AirDrop など） ---- */
+.ss { padding: 0 var(--gutter) var(--space-6); }
+.ss-what { font-size: var(--type-subhead); color: var(--label-secondary); text-align: center; margin-bottom: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ss-row { display: flex; gap: 18px; justify-content: center; padding: 6px 0 16px; border-bottom: 0.5px solid var(--separator); }
+.ss-target { display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 12px; color: var(--label-primary); }
+.ss-av { width: 58px; height: 58px; border-radius: 50%; display: grid; place-items: center; font-size: 13px; font-weight: 600; color: #fff; background: linear-gradient(180deg, #8E9AAF, #5B6577); }
+.ss-acts { display: flex; flex-direction: column; margin-top: 14px; border-radius: 14px; overflow: hidden; background: var(--fill-quiet); }
+.ss-act { text-align: left; padding: 14px 16px; font-size: var(--type-body); color: var(--label-primary); border-top: 0.5px solid var(--separator); }
+.ss-act:first-child { border-top: 0; }
+
+/* ---- どの小アプリからでもホームへ: 左の端の帯（土台の層。小アプリの枠より上） ---- */
+.edge-back { position: absolute; left: 0; top: 60px; bottom: 40px; width: 14px; z-index: 30; touch-action: none; cursor: e-resize; }
+
+/* ---- カメラ（模擬）: 小アプリの後ろに映像。実機は WebView の後ろにプレビューの層 ---- */
+.sim-camera { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 0; }
+.bundle-window.cam-on { background: #000; }
+.bundle-window .bundle-wrap { z-index: 1; }
+
+/* ---- 相棒の返事 ---- */
+.as-bubble { margin: var(--space-4) var(--gutter) 0; padding: 14px 16px; border-radius: 18px 18px 18px 6px; background: color-mix(in srgb, #E59A1E 14%, var(--bg-elevated, #fff)); }
+.as-bubble p { margin: 0; font-size: var(--type-body); line-height: 1.5; color: var(--label-primary); }
+.as-cands { margin: var(--space-4) var(--gutter) 0; display: flex; flex-direction: column; gap: 8px; }
+.as-cand { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-radius: 14px; background: var(--fill-quiet); }
+.as-name { flex: 1; min-width: 0; font-weight: 600; font-size: var(--type-body); }
+.as-name span { display: block; font-weight: 400; font-size: var(--type-footnote); color: var(--label-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.as-btns { display: flex; gap: 6px; }

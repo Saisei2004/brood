@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>集合写真</title>
+<link rel="stylesheet" href="s.css">
+</head>
+<body>
+<div class="top"><span class="pill" id="status" role="status" aria-live="polite">カメラを起こしています</span></div>
+<div class="count" id="count" aria-hidden="true"></div>
+<div class="flash" id="flash"></div>
+
+<div class="bottom" id="ctl">
+  <p class="hint" id="hint">スマホを置いて、全員が入るように向けてください</p>
+  <button class="shoot" id="shoot" aria-label="合図して撮る"><span></span></button>
+</div>
+
+<section class="result" id="result" hidden>
+  <div class="frame"><img id="best" alt="選んだ写真"><div id="marks"></div></div>
+  <p class="verdict" id="verdict"></p>
+  <div class="acts">
+    <button class="primary" id="share">共有…</button>
+    <button id="again">撮り直す</button>
+    <button id="done">終わる</button>
+  </div>
+  <p class="note">LINE はトークを選んで送れます。アルバムに入れるのは LINE の中で行います。</p>
+</section>
+<script src="s.js"></script>
+</body>
+</html>

@@ -1,0 +1,16 @@
+{
+  "format": "brood-bundle/1",
+  "id": "kaimono",
+  "name": "家の買い物",
+  "icon": "cart",
+  "accent": "teal",
+  "version": 1,
+  "entry": "index.html",
+  "description": "家族と同じ買い物リストを見る。買い終えた物は PC の Postgres に残し、よく買う物を出す",
+  "permissions": [],
+  "services": [
+    { "use": "postgres", "reason": "買った物の記録を PC に残し、よく買う物を出す" },
+    { "use": "slack", "channels": ["#home"], "reason": "買い終えたら #home に知らせる" }
+  ],
+  "share": { "lan": true }
+}

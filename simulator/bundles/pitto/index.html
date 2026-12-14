@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ピッと</title>
+<link rel="stylesheet" href="pitto.css">
+</head>
+<body>
+<main>
+  <header><h1>ピッと</h1><p class="sub" id="sub">カードやタグを iPhone の上の方にかざします</p></header>
+
+  <section class="card" id="card" aria-live="polite">
+    <div class="face" id="face">
+      <span class="label" id="kind">IC カード</span>
+      <output class="yen" id="yen">—</output>
+      <span class="meta" id="meta">まだ読んでいません</span>
+    </div>
+  </section>
+
+  <button class="tap" id="tap"><span class="waves" aria-hidden="true"><i></i><i></i><i></i></span>かざして読む</button>
+
+  <section class="hist" id="hist" hidden>
+    <h2>最近の履歴</h2>
+    <ol id="rows"></ol>
+  </section>
+
+  <section class="tag" id="tag" hidden>
+    <h2>タグの中身</h2>
+    <ul id="records"></ul>
+  </section>
+
+  <div class="send" id="send" hidden>
+    <button id="share">共有…</button>
+    <button id="near">近くの端末へ</button>
+  </div>
+  <p class="got" id="got" hidden></p>
+</main>
+<script src="pitto.js"></script>
+</body>
+</html>

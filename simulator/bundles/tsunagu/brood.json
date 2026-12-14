@@ -1,0 +1,15 @@
+{
+  "format": "brood-bundle/1",
+  "id": "tsunagu",
+  "name": "つなぐ",
+  "icon": "dot.radiowaves.left.and.right",
+  "accent": "purple",
+  "version": 1,
+  "entry": "index.html",
+  "description": "近くの Bluetooth 機器・同じネットワークの機器・近くの Brood の端末をまとめて見る。AirDrop で届いた物もここに出る",
+  "permissions": [
+    { "kind": "bluetooth", "reason": "心拍ベルトや温湿度計、ライトにつなぐ" },
+    { "kind": "local_network", "reason": "同じネットワークの機器と、近くの Brood の端末を探す" }
+  ],
+  "services": []
+}

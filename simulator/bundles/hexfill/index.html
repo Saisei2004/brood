@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>蜜詰め</title>
+<link rel="stylesheet" href="game.css">
+</head>
+<body>
+<header class="hud">
+  <div class="score"><span class="k">点</span><output id="score">0</output></div>
+  <div class="best"><span class="k">最高</span><output id="best">0</output></div>
+  <button id="restart" class="ghost" aria-label="最初から">↺</button>
+</header>
+<canvas id="board" aria-label="六角の盤"></canvas>
+<div id="tray" class="tray" aria-label="はめる欠片"></div>
+<div id="over" class="over" hidden>
+  <div class="card">
+    <h2>もう置けません</h2>
+    <p id="final"></p>
+    <button id="again">もう一度</button>
+  </div>
+</div>
+<script src="game.js"></script>
+</body>
+</html>

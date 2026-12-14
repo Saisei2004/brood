@@ -92,9 +92,9 @@ export function createLauncher(host, overlay, o) {
       x, y, head: a.status === 'building' ? '作成中' : [a.lastUsed || null, known ? `記録${a.records}件` : null].filter(Boolean).join('・') || null,
       items: [
         { label: '説明', icon: 'info.circle', onTap: () => aboutSheet(a) },
-        { label: '直す', icon: 'wrench', onTap: () => o.onEdit?.(a) },
-        { label: '録画して試す', icon: 'record.circle', onTap: () => o.onRecord?.(a) },
+        ...(a.kind === 'bundle' ? [] : [{ label: '直す', icon: 'wrench', onTap: () => o.onEdit?.(a) }, { label: '録画して試す', icon: 'record.circle', onTap: () => o.onRecord?.(a) }]),
         ...(o.onNotify && a.def ? [{ label: '通知', icon: 'bell', onTap: () => o.onNotify(a) }] : []),
+        ...(o.onShare && a.bundle?.share?.lan ? [{ label: '近くの人と共有', icon: 'wifi', onTap: () => o.onShare(a) }] : []),
         'sep',
         { label: '削除', icon: 'trash', destructive: true, onTap: () => openDialog(overlay, { title: known ? `${a.name}とその記録${a.records}件を削除しますか？` : `${a.name}とその記録を削除しますか？`, message: 'PCに控えがあるので、PCから取り戻せます。', buttons: [{ label: 'キャンセル', role: 'cancel' }, { label: '削除', role: 'destructive', onTap: () => o.onDelete?.(a) }] }) },
       ],
@@ -103,9 +103,9 @@ export function createLauncher(host, overlay, o) {
   }
 
   function aboutSheet(a) {
-    const perms = (a.def?.meta?.permissions || []).map((p) => (typeof p === 'string' ? { kind: p } : p));
+    const perms = (a.def?.meta?.permissions || a.bundle?.permissions || []).map((p) => (typeof p === 'string' ? { kind: p } : p));
     const body = h('div', { class: 'about' },
-      h('div', { class: 'about-head' }, appIcon(a, {}), h('div', {}, h('div', { class: 'about-name' }, a.name), h('div', { class: 'about-sub' }, a.def ? `版${a.def.meta?.version ?? 1}・画面${Object.keys(a.def.screens || {}).length}・部品${Object.keys(a.def.nodes || {}).length}` : '見本（定義は未収録）'))),
+      h('div', { class: 'about-head' }, appIcon(a, {}), h('div', {}, h('div', { class: 'about-name' }, a.name), h('div', { class: 'about-sub' }, a.kind === 'bundle' ? `コード小アプリ・版${a.bundle?.version ?? 1}${(a.bundle?.services || []).length ? `・${a.bundle.services.map((x) => SVC[x.use] || x.use).join('・')}` : ''}` : a.def ? `版${a.def.meta?.version ?? 1}・画面${Object.keys(a.def.screens || {}).length}・部品${Object.keys(a.def.nodes || {}).length}` : '見本（定義は未収録）'))),
       h('p', { class: 'para', style: { padding: '0', marginTop: 'var(--space-4)' } }, a.about || a.def?.meta?.description || ''),
       perms.length ? h('div', { class: 'about-perms' }, h('div', { class: 'section-h', style: { padding: '0 0 var(--space-3)' } }, '使う権限'), ...perms.map((p) => h('div', { class: 'about-perm' }, h('b', {}, PERM[p.kind] || p.kind), p.reason ? h('span', {}, p.reason) : null))) : null);
     openSheet(overlay, { title: '説明', titleCenter: true, content: body, detents: ['mid', 'high'] });
@@ -163,6 +163,7 @@ export function checkNeighbors(list, warn = () => {}) {
   return out;
 }
 
+const SVC = { postgres: 'Postgres', slack: 'Slack', gcp: 'Google Cloud', http: '外のサイト' };
 const PERM = { camera: 'カメラ', microphone: 'マイク', speech: '音声認識', health_write: 'ヘルスケア', notifications: '通知', location: '位置情報', photos: '写真' };
 
 /** アイコン（§6.2）: アクセント色の地（縦に明度 8% だけ違う）＋白い記号（56%）。ダークは地 #1C1C1E＋記号がアクセント */

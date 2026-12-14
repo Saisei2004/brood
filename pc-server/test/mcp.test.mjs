@@ -19,7 +19,7 @@ test('MCP: 道具の一覧と呼び出し（stdio）', async () => {
   try {
     await client.connect(transport);
     const { tools } = await client.listTools();
-    assert.equal(tools.length, 15);
+    assert.equal(tools.length, 31);
     const put = tools.find(t => t.name === 'app_put');
     assert.ok(put.inputSchema.properties.yaml);
     assert.deepEqual(put.inputSchema.required, ['yaml']);

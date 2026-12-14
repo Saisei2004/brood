@@ -1,0 +1,13 @@
+{
+  "format": "brood-bundle/1",
+  "id": "hexfill",
+  "name": "蜜詰め",
+  "icon": "hexagon",
+  "accent": "orange",
+  "version": 1,
+  "entry": "index.html",
+  "description": "六角の盤に欠片をはめ、一列そろえて消すパズル。最高点は端末に残る",
+  "permissions": [],
+  "services": [],
+  "share": { "lan": true }
+}

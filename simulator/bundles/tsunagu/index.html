@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>つなぐ</title>
+<link rel="stylesheet" href="t.css">
+</head>
+<body>
+<main>
+  <h1>つなぐ</h1>
+  <nav class="seg" role="tablist">
+    <button role="tab" aria-selected="true" data-p="ble">Bluetooth</button>
+    <button role="tab" aria-selected="false" data-p="lan">ネットワーク</button>
+    <button role="tab" aria-selected="false" data-p="near">近くの端末</button>
+  </nav>
+
+  <section id="ble" class="p">
+    <div class="head"><h2>近くの機器</h2><button class="scan" id="scan">探す</button></div>
+    <ul class="list" id="devices"><li class="hint">「探す」を押すと、近くの Bluetooth 機器が出ます</li></ul>
+    <div class="live" id="live" hidden></div>
+  </section>
+
+  <section id="lan" class="p" hidden>
+    <div class="head"><h2>同じネットワーク</h2><button class="scan" id="discover">探す</button></div>
+    <p class="note" id="lanstat"></p>
+    <ul class="list" id="services"><li class="hint">Web の画面を持つ機器（プリンター・ルーター・家電）を探します</li></ul>
+  </section>
+
+  <section id="near" class="p" hidden>
+    <div class="head"><h2>近くの Brood</h2><button class="scan" id="hello">見つける</button></div>
+    <ul class="list" id="peers"><li class="hint">同じ Wi-Fi か Bluetooth の届く所にいる、Brood の入った端末です</li></ul>
+    <form class="say" id="say" hidden><input id="msg" placeholder="一言送る" maxlength="80"><button>送る</button></form>
+    <ol class="log" id="log"></ol>
+  </section>
+
+  <section class="inbox" id="inbox" hidden>
+    <h2>届いた物</h2>
+    <ul class="list" id="files"></ul>
+  </section>
+</main>
+<script src="t.js"></script>
+</body>
+</html>

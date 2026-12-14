@@ -1,0 +1,15 @@
+{
+  "format": "brood-bundle/1",
+  "id": "pitto",
+  "name": "ピッと",
+  "icon": "wave.3.right",
+  "accent": "blue",
+  "version": 1,
+  "entry": "index.html",
+  "description": "交通系 IC をかざして残高と最近の履歴を見る。NFC タグの中身も読める。結果は AirDrop や近くの家族の端末に送れる",
+  "permissions": [
+    { "kind": "nfc", "reason": "かざしたカードの残高と履歴を読む" },
+    { "kind": "local_network", "reason": "近くの家族の端末に残高を送る" }
+  ],
+  "services": []
+}

@@ -229,7 +229,8 @@ def build_schema():
             "orientation": {"enum": ["any", "portrait", "landscape"]}},
             "additionalProperties": False},
         "node": {"type": "object", "required": ["type"],
-                 "properties": {"type": {"enum": node_types}},
+                 # ext. で始まる型は、後から足した部品（brood-module/1）。設定はその部品が自分で確かめる
+                 "properties": {"type": {"anyOf": [{"enum": node_types}, {"type": "string", "pattern": r"^ext\.[a-z][a-z0-9_]*$"}]}},
                  "allOf": [{"if": {"properties": {"type": {"const": n}}},
                             "then": {"$ref": f"#/$defs/cfg.{n}"}} for n in node_types]},
         "ui": {"type": "object", "required": ["type"],

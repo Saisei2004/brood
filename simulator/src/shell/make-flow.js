@@ -4,6 +4,7 @@
 // 失敗したら、何が駄目だったかを人の言葉で出し、「言い直す」で頼み直せる。
 // 再生（撮影・動画用）: ?gen=replay、または台本の make: {fixture: 名前}。fixtures/gen/<名前>.json（PC の生成の記録と同じ形）の
 //   出来事を、記録した時刻どおりに流す（make.time_scale で速さを変えられる。質問は答えるまで止まる）。
+import { drawAssist, matchApps } from '../host/assist.js';
 import { h } from '../ui/dom.js';
 import { button } from '../ui/kit.js';
 import { openSheet, showToast } from '../ui/overlays.js';
@@ -55,6 +56,18 @@ export class MakeFlow {
   /** 頼んだ: シートを閉じ、ランチャーに作成中のアイコンを置いて、PC の生成（か記録の再生）を始める */
   submit() {
     const st = this.stage;
+    // 作る前に、もう並んでいる近い物を出す（開く・元に改造・それでも新しく作る）
+    if (!this.noSuggest && this.sheet && !this.replaying) {
+      const near = matchApps(st.apps, this.words);
+      if (near.length && near[0].score >= 4) {
+        const body = this.sheet.el.querySelector('.make');
+        const r = { kind: 'suggest', text: this.words, candidates: near.map((x) => x.app), reply: `もう近い物があります。「${near[0].app.name}」を元に改造することもできます。`, by: 'rule' };
+        drawAssist(st, r, { body, foot: this.foot, close: () => this.sheet?.close() });
+        this.noSuggest = true;   // 「それでも新しく作る」で開き直した時は聞かない
+        return;
+      }
+    }
+    this.noSuggest = false;
     this.sheet?.close();
     this.state = 'building';
     const a = { id: `making_${Date.now().toString(36)}`, name: '作成中', icon: 'hammer', accent: 'blue', status: 'building', stage: 0, new: false, words: this.words };

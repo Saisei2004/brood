@@ -11,6 +11,7 @@ import { describeLink, makeLink } from './link.js';
 import { reminderFrom, whenText } from './remind.js';
 import { refreshScreens } from './screen.js';
 import { SLOTS, SUMMARY_TIMES, hmStr } from './host.js';
+import { drawAssist, routeAi, routeLocal } from './assist.js';
 
 export const ACCENT_WORDS = { blue: '青', indigo: '藍', purple: '紫', pink: 'ピンク', red: '赤', orange: 'オレンジ', yellow: '黄', amber: '黄', green: '緑', mint: 'ミント', teal: '青緑', cyan: '水色', brown: '茶', gray: '灰', graphite: '灰' };
 
@@ -45,7 +46,7 @@ export function openCommand(host, { listen = true, text = '' } = {}) {
   const body = h('div', { class: 'c-body' });
   const content = h('div', { class: 'cmd' }, quote, body);
   const foot = h('div', { class: 'c-foot' });
-  const sheet = openSheet(st.phone.layers.overlay, { title: 'まとめて頼む', titleCenter: true, content, footer: foot, cancel: true, detents: ['high'], detent: 'high', onClose: () => { host.hearFn = null; host.planReady = false; } });
+  const sheet = openSheet(st.phone.layers.overlay, { title: '頼む', titleCenter: true, content, footer: foot, cancel: true, detents: ['high'], detent: 'high', onClose: () => { host.hearFn = null; host.planReady = false; } });
   sheet.el.dataset.accent = 'graphite';
   sheet.el.classList.add('cmd-sheet');
 
@@ -74,6 +75,14 @@ export function openCommand(host, { listen = true, text = '' } = {}) {
     words = t; drawQuote();
     body.replaceChildren(h('div', { class: 'c-wait' }, spinner(20), h('span', {}, '頼んだことを調べています')));
     foot.replaceChildren(button({ label: 'やめる', variant: 'secondary', onTap: () => sheet.close() }));
+    // 相棒: いまやること・開く・作る・近い物の提案。端末の中の決まりで決まれば待ち 0、決まらなければ Flash-Lite
+    const close = () => sheet.close();
+    const local = routeLocal(st.allApps, t);
+    if (local) { drawAssist(st, local, { body, foot, close }); return; }
+    if (/したい|して(ほしい|欲しい)?$|撮|作|欲しい|ほしい|やりたい|始め|手伝/.test(t) && host.commandMode !== 'replay') {
+      const ai = await routeAi(st.allApps, t);
+      if (ai) { drawAssist(st, ai, { body, foot, close }); return; }
+    }
     try {
       const r = await interpret(host, t);
       st.note(`まとめて頼む: ${r.source}`);

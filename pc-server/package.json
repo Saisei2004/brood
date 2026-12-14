@@ -2,16 +2,21 @@
   "name": "brood-pc",
   "version": "0.1.0",
   "private": true,
-  "description": "土台アプリの PC 常駐（受信口 HTTP と MCP サーバー）",
+  "description": "Brood の PC 常駐（受信口 HTTP・MCP サーバー・共有の口・外の機能）",
   "type": "module",
-  "engines": { "node": ">=24" },
+  "engines": {
+    "node": ">=24"
+  },
   "scripts": {
     "start": "node src/server.mjs",
     "mcp": "node src/mcp.mjs",
-    "test": "node --test \"test/*.test.mjs\""
+    "test": "node --test \"test/*.test.mjs\"",
+    "pg": "node scripts/pg.mjs"
   },
   "dependencies": {
+    "@electric-sql/pglite": "^0.6.3",
     "@modelcontextprotocol/sdk": "^1.32.2",
+    "pg": "^8.23.1",
     "yaml": "^2.9.1",
     "zod": "^4.6.7"
   }

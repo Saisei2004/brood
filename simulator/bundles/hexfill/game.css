@@ -1,0 +1,25 @@
+:root { --bg: #FCF8EF; --ink: #2B2013; --ink-2: #8A7656; --cell: #EFE3C8; --cell-line: #E2D2AE; --honey: #E59A1E; color-scheme: light; }
+:root[data-theme="dark"] { --bg: #15110A; --ink: #F7ECD6; --ink-2: #A8936F; --cell: #261E13; --cell-line: #33291B; --honey: #F0B64F; color-scheme: dark; }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; height: 100%; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; }
+body { background: var(--bg); color: var(--ink); font: 15px/1.4 -apple-system, "Hiragino Sans", "Noto Sans JP", system-ui, sans-serif; display: flex; flex-direction: column; -webkit-tap-highlight-color: transparent; }
+.hud { display: flex; align-items: flex-end; gap: 22px; padding: calc(10px + max(env(safe-area-inset-top, 0px), var(--brood-safe-top, 0px))) 22px 0; }
+.hud .k { display: block; font-size: 11px; letter-spacing: .08em; color: var(--ink-2); }
+.hud output { font-size: 30px; font-weight: 760; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; line-height: 1.1; }
+.best output { font-size: 20px; color: var(--ink-2); }
+.score output.bump { animation: bump .35s ease; }
+@keyframes bump { 40% { transform: scale(1.15); color: var(--honey); } }
+.ghost { margin-left: auto; width: 40px; height: 40px; border-radius: 12px; border: 0; background: color-mix(in srgb, var(--ink) 7%, transparent); color: var(--ink); font-size: 20px; cursor: pointer; }
+#board { flex: 1; width: 100%; min-height: 0; display: block; }
+.tray { height: 150px; display: grid; grid-template-columns: repeat(3, 1fr); padding: 0 12px calc(10px + max(env(safe-area-inset-bottom, 0px), var(--brood-safe-bottom, 0px))); }
+.tray canvas { width: 100%; height: 100%; cursor: grab; transition: opacity .2s, transform .2s; }
+.tray canvas.used { opacity: 0; pointer-events: none; }
+.tray canvas.nofit { opacity: .35; }
+.over { position: fixed; inset: 0; display: grid; place-items: center; background: color-mix(in srgb, var(--bg) 70%, transparent); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); animation: fade .3s ease; }
+.over[hidden] { display: none; }
+@keyframes fade { from { opacity: 0; } }
+.card { text-align: center; padding: 28px 34px; }
+.card h2 { margin: 0 0 6px; font-size: 24px; }
+.card p { margin: 0 0 20px; color: var(--ink-2); }
+.card button { height: 50px; padding: 0 30px; border: 0; border-radius: 16px; background: var(--honey); color: #2B1A04; font: 700 17px/1 inherit; cursor: pointer; }

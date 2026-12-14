@@ -1,0 +1,16 @@
+{
+  "format": "brood-bundle/1",
+  "id": "shuugou",
+  "name": "集合写真",
+  "icon": "camera",
+  "accent": "orange",
+  "version": 1,
+  "entry": "index.html",
+  "moment": true,
+  "description": "スマホを置いて、合図で掛け声をかけて連写し、全員の目と笑顔を確かめて一番いい 1 枚を選ぶ。だめなら言ってから撮り直す",
+  "permissions": [
+    { "kind": "camera", "reason": "集合写真を撮る" },
+    { "kind": "microphone", "reason": "「いいよ」の合図を聞く" }
+  ],
+  "services": []
+}

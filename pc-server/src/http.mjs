@@ -2,11 +2,18 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { createServer } from 'node:http';
 import YAML from 'yaml';
+import { readdirSync, readFileSync } from 'node:fs';
+import path from 'node:path';
 import { Apps } from './apps.mjs';
+import { Bundles } from './bundles.mjs';
+import { Modules, MODULE_TYPE } from './modules.mjs';
+import { createServices } from './services/index.mjs';
+import { TYPES } from './share-core.mjs';
+import { Shares } from './share.mjs';
 import { isTailscale } from './config.mjs';
 import { Recordings } from './recordings.mjs';
 import { Inbox, Sync } from './store.mjs';
-import { UserError, need } from './util.mjs';
+import { UserError, need, readJson as readJsonFile } from './util.mjs';
 
 const h = s => createHash('sha256').update(String(s)).digest();
 const LOCAL_ORIGIN = /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\]|[a-z0-9-]+\.localhost|100\.\d+\.\d+\.\d+|[a-z0-9-]+\.[a-z0-9-]+\.ts\.net)(:\d+)?$/i;
@@ -15,6 +22,7 @@ export function createHandler(cfg, key, log = () => {}) {
   need(key && key.length >= 16, '共有の鍵が短すぎます（16 字以上）');
   const keyHash = h(key);
   const recs = new Recordings(cfg), sync = new Sync(cfg), inbox = new Inbox(cfg), apps = new Apps(cfg);
+  const bundles = new Bundles(cfg), modules = new Modules(cfg), services = createServices(cfg), shares = new Shares(cfg);
 
   const routes = [
     ['GET', /^\/v1\/health$/, async () => ({ ok: true, service: 'brood-pc', time: new Date().toISOString() }), { open: true }],
@@ -39,6 +47,38 @@ export function createHandler(cfg, key, log = () => {}) {
       if (url.searchParams.get('format') === 'yaml') return { raw: YAML.stringify(d.definition, { lineWidth: 0 }), type: 'text/yaml; charset=utf-8' };
       return d;
     }],
+    // ---------- コード小アプリ・足した部品（docs/advanced.md） ----------
+    ['GET', /^\/v1\/bundles$/, async () => ({ bundles: bundles.deployedList() })],
+    ['GET', /^\/v1\/bundles\/([^/]+)$/, async (req, m, url, res) => {
+      const d = bundles.deployed(m[1]);
+      need(d, `コード小アプリ ${m[1]} は配置されていません`, 404);
+      res.setHeader('ETag', `"${d.sha256}"`);
+      if (req.headers['if-none-match'] === `"${d.sha256}"`) return { status: 304 };
+      return d;
+    }],
+    ['GET', /^\/v1\/bundles\/([^/]+)\/files\/(.+)$/, async (req, m) => {
+      const f = bundles.deployedFile(m[1], decodeURIComponent(m[2]));
+      need(f, 'ありません', 404);
+      return { raw: readFileSync(f), type: TYPES[path.extname(f).toLowerCase()] || 'application/octet-stream' };
+    }],
+    ['GET', /^\/v1\/modules$/, async () => ({ modules: modules.list().filter(x => x.deployed) })],
+    ['GET', /^\/v1\/modules\/([^/]+)\.js$/, async (req, m) => {
+      need(MODULE_TYPE.test(m[1]), '部品の名前の形が違います');
+      const code = modules.deployedCode(m[1]);
+      need(code, `部品 ${m[1]} は配置されていません`, 404);
+      return { raw: code, type: 'text/javascript; charset=utf-8' };
+    }],
+    // ---------- 外の機能・許可・共有 ----------
+    ['POST', /^\/v1\/services\/([a-z]+)\/([a-z_]+)$/, async (req, m) => {
+      const b = await readJson(req, 1024 * 1024);
+      return services.call({ app: b.app, use: m[1], op: m[2], args: b.args });
+    }],
+    ['GET', /^\/v1\/grants$/, async () => ({ grants: services.grants.all() })],
+    ['POST', /^\/v1\/grants$/, async (req) => { const b = await readJson(req, 4096); return services.grants.set(b.app, b.use, b.allowed); }],
+    ['GET', /^\/v1\/shares$/, async () => ({ shares: shares.list() })],
+    ['POST', /^\/v1\/shares$/, async (req) => { const b = await readJson(req, 4096); return shares.start(b.app, { minutes: b.minutes ?? 120 }); }],
+    ['POST', /^\/v1\/shares\/stop$/, async (req) => shares.stop(await readJson(req, 4096))],
+    ['GET', /^\/v1\/requests$/, async () => ({ requests: listRequests(cfg) })],
   ];
 
   return async (req, res) => {
@@ -75,6 +115,14 @@ export function createHandler(cfg, key, log = () => {}) {
       log(req.method, url.pathname, status, `${Date.now() - t0}ms`, req.socket.remoteAddress);
     }
   };
+}
+
+/** 作る頼み（Slack などから。store/requests/*.json）の新しい順 */
+export function listRequests(cfg, { status } = {}) {
+  const dir = path.join(cfg.store, 'requests');
+  let names = [];
+  try { names = readdirSync(dir).filter(n => n.endsWith('.json')); } catch {}
+  return names.map(n => readJsonFile(path.join(dir, n))).filter(r => r && (!status || r.status === status)).sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
 }
 
 function send(res, status, obj) {

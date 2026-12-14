@@ -15,12 +15,28 @@ import '../app/tpl/index.js';
 import { EditMode } from '../modes/edit-mode.js';
 import { RecordMode } from '../modes/record-mode.js';
 import { Director } from './director.js';
+import { stripWake, wakeName } from '../host/assist.js';
 import { MakeFlow } from '../shell/make-flow.js';
 import { h } from '../ui/dom.js';
-import { showToast, hideToast } from '../ui/overlays.js';
+import { showToast, hideToast, openDialog } from '../ui/overlays.js';
 import { presetPerms } from '../app/permissions.js';
 import { lintDefinition } from '../core/lint.js';
 import { Host } from '../host/host.js';
+import { BundleView } from '../bundle/view.js';
+import { openShareSheet } from '../bundle/share-sheet.js';
+import { registerBlock } from '../core/registry.js';
+
+/** 足した部品（brood-module/1）を読み込み、組み込みの部品と同じく登録する */
+async function loadModules() {
+  const list = await fetch('/modules/index.json').then((r) => (r.ok ? r.json() : { modules: [] })).catch(() => ({ modules: [] }));
+  for (const m of list.modules || []) {
+    try {
+      const def = (await import(`/modules/${m.type}.js?v=${m.sha256 || m.deployed}`)).default;
+      if (def?.format === 'brood-module/1' && def.type === m.type) registerBlock(def.type, def);
+    } catch (e) { console.warn(`部品 ${m.type} を読めません`, e); }
+  }
+  return list.modules || [];
+}
 
 const q = new URLSearchParams(location.search);
 
@@ -66,12 +82,16 @@ class Stage {
     this.director = new Director(this);
     this.makeFlow = new MakeFlow(this);
 
-    const [schema, index, SQL, generated] = await Promise.all([
+    const [schema, index, SQL, generated, bundleIndex] = await Promise.all([
       fetch('/spec/app-definition.schema.json').then((r) => r.json()),
       fetch('/apps/index.json').then((r) => r.json()),
       loadSql(),
       // 「作る」で作った小アプリ（apps/generated/index.json。PC の生成が書く）。?gen=replay の時は並べない（再生で同じ物を作るため）
       q.get('gen') === 'replay' ? { apps: [] } : fetch('/apps/generated/index.json').then((r) => (r.ok ? r.json() : { apps: [] })).catch(() => ({ apps: [] })),
+      // コード小アプリ（brood-bundle/1。PC の Claude Code が作って配置した物と見本）。?bundles=0 で並べない（台本の再現用）
+      q.get('bundles') === '0' ? { bundles: [] } : fetch('/bundles/index.json').then((r) => (r.ok ? r.json() : { bundles: [] })).catch(() => ({ bundles: [] })),
+      // 足した部品（brood-module/1）を読み込んで登録する
+      loadModules(),
     ]);
     // ?def=/gen/examples/water.yaml: その定義を 1 つだけ並べて開く（見本・生成物の確認用）
     if (q.get('def')) index.apps.push({ id: '_def', definition: q.get('def'), status: 'ready' });
@@ -86,7 +106,14 @@ class Stage {
       const m = res.def?.meta || {};
       return { ...a, text, def: res.def, valid: res.ok, errors: res.errors, name: a.name || m.name, icon: a.icon || m.icon, accent: a.accent || m.accent, about: a.about || m.description || aboutFrom(res.def) };
     }));
+    for (const b of bundleIndex.bundles || []) {
+      if (this.apps.some((a) => a.id === b.id)) continue;
+      this.apps.push({ id: b.id, kind: 'bundle', status: 'ready', name: b.name, icon: b.icon || 'square.grid.2x2', accent: b.accent || 'gray', about: b.description || '', bundle: b, moment: !!b.moment });
+    }
     this.allApps = [...this.apps];   // 隠した物も含む（「作る」の模擬が定義を借りる）
+    // その場で使う物（moment）は、利用者が「アプリとして残す」と言うまでホームに並べない
+    const kept = JSON.parse(localStorage.getItem('brood.kept') || '[]');
+    this.apps = this.apps.filter((a) => !a.moment || kept.includes(a.id));
     this.launcher = createLauncher(this.phone.layers.launcher, this.phone.layers.overlay, {
       apps: this.apps,
       onOpen: (a, iconEl) => this.openApp(a, iconEl),
@@ -99,10 +126,13 @@ class Stage {
       onBell: () => this.host?.openInbox(),
       onAsk: () => this.host?.openCommand({ listen: true }),
       onNotify: (a) => this.host?.openSettings(a.id),
+      onShare: (a) => openShareSheet(this.phone.layers.overlay, a),
       searchExtras: (qq) => this.host?.searchExtras(qq) || [],
     });
     this.renderPanel();
     this.loop();
+    // ホームの横棒を押すとホームへ（実機の上に払う操作の代わり）
+    this.phone.phone.querySelector('.home-indicator')?.addEventListener('click', () => this.goHome());
     this.phone.phone.addEventListener('disabled-reason', (e) => showToast(this.phone.layers.overlay, { text: e.detail, iconName: 'info.circle' }));
 
     if (q.get('def')) { const a = this.apps.find((x) => x.id === '_def'); if (a?.def) { a.id = a.def.meta.id; await this.openApp(a, null, { instant: true }); } }
@@ -131,6 +161,7 @@ class Stage {
 
   // ---------- 小アプリを開く・閉じる ----------
   async openApp(a, iconEl = null, { instant = false } = {}) {
+    if (a.kind === 'bundle') return this.openBundle(a, iconEl, { instant });
     if (!a.def) { this.launcher && showToast(this.phone.layers.overlay, { text: `${a.name}は並びの見本です（定義は未収録）`, iconName: 'info.circle' }); return; }
     this.closeApp(true);
     const def = JSON.parse(JSON.stringify(a.def));
@@ -150,6 +181,7 @@ class Stage {
     await rt.init();
     this.app = a;
     const win = h('div', { class: 'app-window', 'data-accent': def.meta?.accent || 'blue' });
+    this.edgeBack(win);
     this.phone.phone.dataset.accent = def.meta?.accent || 'blue';
     if (iconEl && !instant) {
       const pr = this.phone.phone.getBoundingClientRect(), r = iconEl.getBoundingClientRect(), k = pr.width / 402;
@@ -166,9 +198,41 @@ class Stage {
     this.renderPanel();
   }
 
+  /** コード小アプリを開く（src/bundle/view.js）。定義の小アプリと同じ窓・同じ開き方 */
+  async openBundle(a, iconEl = null, { instant = false, params = null } = {}) {
+    this.closeApp(true);
+    const win = h('div', { class: 'app-window bundle-window', 'data-accent': a.accent || 'gray' });
+    this.edgeBack(win);
+    this.phone.phone.dataset.accent = a.accent || 'gray';
+    if (iconEl && !instant) {
+      const pr = this.phone.phone.getBoundingClientRect(), r = iconEl.getBoundingClientRect(), k = pr.width / 402;
+      win.style.setProperty('--ox', `${(r.left + r.width / 2 - pr.left) / k}px`); win.style.setProperty('--oy', `${(r.top + r.height / 2 - pr.top) / k}px`);
+      win.classList.add('opening');
+    }
+    this.phone.layers.app.append(win);
+    const theme = this.host?.appearance[a.id] || this.theme;
+    this.phone.setTheme(theme);
+    this.app = a; this.win = win;
+    this.bundleView = new BundleView({ app: { id: a.id, name: a.name, version: a.bundle?.version, permissions: a.bundle?.permissions, services: a.bundle?.services }, host: win, overlay: this.phone.layers.overlay, SQL: this.SQL, theme, stage: this, params });
+    this.renderPanel();
+  }
+
   closeApp(instant = false) {
     if (this.editMode.active) this.editMode.exit();
     if (this.recordMode.active) this.recordMode.stop();
+    if (this.bundleView) {
+      const bv = this.bundleView, win = this.win, was = this.app;
+      this.bundleView = null; this.win = null; this.app = null;
+      // その場で使った物は、閉じた後に「アプリとして残しますか」と聞く（1 回だけ）
+      if (was?.moment && !this.apps.includes(was)) setTimeout(() => this.offerKeep(was), instant ? 50 : 380);
+      for (const el of [...this.phone.layers.overlay.children]) el.remove();
+      const done = () => { bv.dispose(); win.remove(); };
+      if (instant) done(); else { win.classList.add('closing'); setTimeout(done, 320); }
+      this.phone.setTheme(this.theme);
+      this.launcher.redraw();
+      this.renderPanel();
+      return;
+    }
     if (!this.view) return;
     const view = this.view, win = this.win;
     this.app && (this.app.records = countRecords(view.rt));
@@ -191,6 +255,56 @@ class Stage {
     return this.host;
   }
   goHome() { this.closeApp(false); }
+  /** 呼び名が聞こえた: 呼び名の後ろの言葉で相棒の窓を開く。呼び名だけなら聞く状態で開く */
+  wake(text) {
+    const rest = stripWake(text);
+    if (rest === text.trim() && !text.includes(wakeName())) { this.note(`呼び名（${wakeName()}）で始めてください`, 'warn'); return; }
+    if (this.app) this.closeApp(true);
+    this.host?.openCommand(rest ? { text: rest } : { listen: true });
+  }
+  toggleWake(SR) {
+    if (this.wakeRec) { this.wakeRec.onend = null; this.wakeRec.stop(); this.wakeRec = null; this.renderPanel(); return; }
+    const r = new SR(); r.lang = 'ja-JP'; r.continuous = true; r.interimResults = false;
+    r.onresult = (e) => { const t = e.results[e.results.length - 1][0].transcript; if (t.includes(wakeName())) this.wake(t); };
+    r.onend = () => { if (this.wakeRec === r) r.start(); };   // 前に出ている間は待ち続ける
+    r.start(); this.wakeRec = r; this.renderPanel();
+  }
+  /** その場で使った物をホームに残すか聞く。残すとホームに並び、次からは相棒を通さず開ける */
+  async offerKeep(a) {
+    const asked = JSON.parse(localStorage.getItem('brood.keep-asked') || '[]');
+    if (asked.includes(a.id)) return;
+    localStorage.setItem('brood.keep-asked', JSON.stringify([...asked, a.id]));
+    const ok = await new Promise((resolve) => openDialog(this.phone.layers.overlay, { title: `「${a.name}」をアプリとして残しますか？`, message: '残すとホームに並び、次からはすぐ開けます。いつでも長押しで消せます。', buttons: [{ label: '今はいい', role: 'cancel', onTap: () => resolve(false) }, { label: '残す', role: 'primary', onTap: () => resolve(true) }] }));
+    if (!ok) return;
+    const kept = JSON.parse(localStorage.getItem('brood.kept') || '[]');
+    localStorage.setItem('brood.kept', JSON.stringify([...new Set([...kept, a.id])]));
+    this.apps.push(a); this.launcher.redraw();
+    showToast(this.phone.layers.overlay, { text: `「${a.name}」をホームに置きました`, iconName: 'checkmark.circle' });
+  }
+  /**
+   * どの小アプリからでも Brood のホームへ戻る共通の手つき: 左の端から右へ引く（iOS の「戻る」と同じ）。
+   * 端の細い帯は土台の層で、小アプリの枠より上にあるので、小アプリには消せない。実機の下からのスワイプは iOS のホームへ出る
+   */
+  edgeBack(win) {
+    const strip = h('div', { class: 'edge-back', 'aria-hidden': 'true' });
+    let x0 = null, dx = 0;
+    strip.addEventListener('pointerdown', (e) => { x0 = e.clientX; dx = 0; strip.setPointerCapture(e.pointerId); win.style.transition = 'none'; });
+    strip.addEventListener('pointermove', (e) => {
+      if (x0 == null) return;
+      const k = this.phone.phone.getBoundingClientRect().width / 402;
+      dx = Math.max(0, (e.clientX - x0) / k);
+      win.style.transform = `translateX(${dx}px)`;
+      win.style.boxShadow = '-12px 0 30px rgba(0,0,0,.18)';
+    });
+    const end = () => {
+      if (x0 == null) return; x0 = null;
+      win.style.transition = 'transform .22s cubic-bezier(.2,.8,.2,1)';
+      if (dx > 110) { win.style.transform = 'translateX(402px)'; setTimeout(() => this.closeApp(true), 200); }
+      else { win.style.transform = ''; win.style.boxShadow = ''; }
+    };
+    strip.addEventListener('pointerup', end); strip.addEventListener('pointercancel', end);
+    win.append(strip);
+  }
 
   onDefinitionChanged(def) { this.phone.phone.dataset.accent = def.meta?.accent; if (this.win) this.win.dataset.accent = def.meta?.accent; this.renderPanel(); }
 
@@ -280,11 +394,32 @@ class Stage {
     const a = this.app, v = this.view;
     const p = this.panel;
     p.replaceChildren();
-    p.append(h('h1', {}, 'app-factory 模擬'), h('h2', {}, v ? a.name : 'ランチャー'),
-      h('p', {}, v ? `${a.def.meta.id}・版 ${v.rt.def.meta.version}・型 ${v.visibleScreenEl()?._tpl || '—'}・画面 ${v.currentScreen() || ''}` : '小アプリを押すと開きます。長押しで「説明・直す・録画して試す・削除」。'));
+    p.append(h('h1', {}, 'Brood シミュレーター'), h('h2', {}, v || this.bundleView ? a.name : 'ランチャー'),
+      this.bundleView ? null : h('p', {}, v ? `${a.def.meta.id}・版 ${v.rt.def.meta.version}・型 ${v.visibleScreenEl()?._tpl || '—'}・画面 ${v.currentScreen() || ''}` : '小アプリを押すと開きます。長押しで「説明・直す・録画して試す・削除」。'));
     if (a && a.errors?.length) p.append(h('div', { class: 'errors' }, a.errors.slice(0, 5).map((e) => h('div', {}, `${e.path}: ${e.msg}`))));
     // 文言と作法の検査（§13・§4.14.3）。AI が書いた文言の直す候補
     if (v) { const lint = lintDefinition(v.rt.def); if (lint.length) p.append(h('details', { class: 'lint' }, h('summary', {}, `文言の検査 ${lint.length}件`), ...lint.slice(0, 12).map((r) => h('div', { class: r.level === 'error' ? 'k-warn' : '' }, r.text)))); }
+    // コード小アプリを開いている時: 版と、外から届く物の模擬（AirDrop で受け取る）
+    if (this.bundleView) {
+      const bv = this.bundleView;
+      p.append(h('p', {}, `コード小アプリ・${a.id}・版 ${a.bundle?.version ?? '—'}・橋の呼び出し ${bv.calls.length} 回`),
+        h('div', { class: 'row' }, (() => { const b = h('button', {}, 'AirDrop で受け取る'); b.addEventListener('click', () => bv.incoming([{ name: 'メモ.txt', type: 'text/plain', text: '牛乳\n卵\n食パン' }])); return b; })()),
+        // 声の代わり: 書いた言葉を「聞こえた言葉」として渡す（実機は音声認識）
+        (() => {
+          const inp = h('input', { type: 'text', placeholder: '声の代わり（例: いいよ）', 'aria-label': '声の代わり', style: { width: '100%' } });
+          inp.addEventListener('keydown', (e) => { if (e.key === 'Enter' && inp.value.trim()) { bv.hear(inp.value); inp.value = ''; } });
+          return h('div', { class: 'row hear-row' }, inp);
+        })());
+    }
+    // ホームにいる時: 呼び名で話しかける（実機は「ねえ ブルード」。シミュレーターは書くか、ブラウザの音声認識）
+    if (!this.bundleView && !v) {
+      const inp = h('input', { type: 'text', placeholder: `声の代わり（例: ${wakeName()}、集合写真を撮りたい）`, 'aria-label': '相棒に話す', style: { width: '100%' } });
+      inp.addEventListener('keydown', (e) => { if (e.key === 'Enter' && inp.value.trim()) { this.wake(inp.value.trim()); inp.value = ''; } });
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      const lis = h('button', {}, this.wakeRec ? '呼び名を待つのをやめる' : `「${wakeName()}」を待つ（ブラウザの音声認識）`);
+      lis.addEventListener('click', () => this.toggleWake(SR));
+      p.append(h('div', { class: 'row hear-row' }, inp), SR ? h('div', { class: 'row' }, lis) : null);
+    }
     this.noteEl = h('p', {}, this.lastNote || '');
     p.append(this.noteEl);
     if (v) {

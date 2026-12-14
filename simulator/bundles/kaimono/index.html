@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>家の買い物</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header class="top">
+  <div class="title-row">
+    <h1>買い物</h1>
+    <span class="who" id="who" hidden></span>
+  </div>
+  <p class="sub" id="sub">読み込んでいます…</p>
+  <nav class="tabs" role="tablist">
+    <button role="tab" aria-selected="true" data-tab="list">リスト</button>
+    <button role="tab" aria-selected="false" data-tab="history" id="tab-history">記録</button>
+  </nav>
+</header>
+
+<main>
+  <section id="list" class="pane">
+    <form id="add" class="add" autocomplete="off">
+      <input id="name" name="name" placeholder="買う物を足す" maxlength="30" aria-label="買う物">
+      <div class="qty" aria-label="数">
+        <button type="button" data-d="-1" aria-label="減らす">−</button>
+        <output id="qty">1</output>
+        <button type="button" data-d="1" aria-label="増やす">＋</button>
+      </div>
+      <button class="go" aria-label="足す">足す</button>
+    </form>
+    <div class="often" id="often" hidden><span>よく買う</span><div class="chips" id="chips"></div></div>
+    <ul class="items" id="items" aria-live="polite"></ul>
+    <div class="empty" id="empty" hidden>
+      <svg viewBox="0 0 64 70" aria-hidden="true"><path d="M27.5 2.6a9 9 0 0 1 9 0l22 12.7a9 9 0 0 1 4.5 7.8v25.4a9 9 0 0 1-4.5 7.8l-22 12.7a9 9 0 0 1-9 0l-22-12.7A9 9 0 0 1 1 48.5V23.1a9 9 0 0 1 4.5-7.8z" fill="none" stroke="currentColor" stroke-width="2" stroke-dasharray="4 4"/></svg>
+      <p>まだ何もありません</p>
+    </div>
+  </section>
+
+  <section id="history" class="pane" hidden>
+    <ol class="days" id="days"></ol>
+  </section>
+</main>
+
+<footer class="bar" id="bar" hidden>
+  <button class="finish" id="done">買い終わった</button>
+</footer>
+<script src="app.js"></script>
+</body>
+</html>

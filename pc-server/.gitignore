@@ -2,3 +2,4 @@ node_modules/
 logs/
 secret.local
 *.tmp
+*.local

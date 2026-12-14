@@ -2,7 +2,14 @@
 import { spawn } from 'node:child_process';
 import path from 'node:path';
 import { z } from 'zod';
+import { readFileSync } from 'node:fs';
 import { Apps } from './apps.mjs';
+import { Bundles } from './bundles.mjs';
+import { listRequests } from './http.mjs';
+import { Modules } from './modules.mjs';
+import { createServices } from './services/index.mjs';
+import { Shares } from './share.mjs';
+import { writeJson } from './util.mjs';
 import { searchBlocks } from './blocks.mjs';
 import { Recordings } from './recordings.mjs';
 import { Inbox, Models, Sync } from './store.mjs';
@@ -12,6 +19,8 @@ const appId = z.string().describe('小アプリの id（定義の meta.id。例:
 
 export function makeTools(cfg) {
   const apps = new Apps(cfg), recs = new Recordings(cfg), inbox = new Inbox(cfg), models = new Models(cfg), sync = new Sync(cfg);
+  const bundles = new Bundles(cfg), modules = new Modules(cfg), services = createServices(cfg), shares = new Shares(cfg);
+  const dirArg = z.string().describe('PC の上のフォルダの絶対パス（brood.json と入口の HTML がある所。ビルドが要る物はビルドした結果のフォルダ）');
 
   return [
     {
@@ -153,6 +162,78 @@ export function makeTools(cfg) {
       description: 'スマホへの依頼の一覧と答え（done・declined・seen と、撮った録画の id）。例: {} / {"app": "visual_lens", "status": "all"}',
       schema: { app: appId.optional(), status: z.enum(['pending', 'seen', 'done', 'declined', 'expired', 'all']).optional() },
       run: ({ app, status }) => ({ items: inbox.list({ app, status: status ?? 'all' }) }),
+    },
+    // ---------- コード小アプリ（brood-bundle/1。docs/advanced.md） ----------
+    {
+      name: 'bundle_check',
+      description: 'コード小アプリのフォルダを検査する（目録 brood.json・大きさ 5 MB・外の URL を読み込んでいないか）。開いて動かす検査は simulator の `node gen/bundle-check.mjs <フォルダ>`。例: {"dir": "D:/work/kanban"}',
+      schema: { dir: dirArg },
+      run: ({ dir }) => { const c = bundles.check(dir); return { ok: c.ok, errors: c.errors, warnings: c.warnings, id: c.manifest?.id, files: c.files?.length, total: c.total }; },
+    },
+    {
+      name: 'bundle_put',
+      description: 'コード小アプリのフォルダを新しい版として取り込む（検査に通った時だけ）。同じ id があれば base_version（今の最新）が要る。例: {"dir": "D:/work/kanban", "note": "列を3つに"}',
+      schema: { dir: dirArg, base_version: z.number().int().positive().optional(), note: z.string().max(200).optional() },
+      run: ({ dir, base_version, note }) => bundles.put(dir, { base_version, note }),
+    },
+    { name: 'bundles_list', description: 'コード小アプリの一覧（最新の版・配置中の版）。例: {}', schema: {}, run: () => ({ bundles: bundles.list() }) },
+    {
+      name: 'bundle_get', description: 'コード小アプリの版の中身（目録・ファイル一覧・履歴・置き場所）。例: {"id": "kanban"}',
+      schema: { id: appId, version: z.number().int().positive().optional() }, run: ({ id, version }) => bundles.get(id, version),
+    },
+    {
+      name: 'bundle_deploy', description: 'コード小アプリの版をスマホに配置する（もう一度検査する）。ホーム画面に巣房が増える。例: {"id": "kanban"}',
+      schema: { id: appId, version: z.number().int().positive().optional() }, run: ({ id, version }) => bundles.deploy(id, version),
+    },
+    // ---------- 部品を足す（brood-module/1） ----------
+    {
+      name: 'module_put',
+      description: '足す部品（JS 1 本）を新しい版として取り込む。export default { format: "brood-module/1", type: "ext.…", kind, create(api) | render(item, c), needs?, selfTest? }。' +
+        'import・ネットワーク・eval は使えない。needs は土台の機能だけ。例: {"file": "D:/work/ext.qr_scan.js"}',
+      schema: { file: z.string().describe('JS ファイルの絶対パス'), base_version: z.number().int().positive().optional(), note: z.string().max(200).optional() },
+      run: ({ file, base_version, note }) => modules.put(readFileSync(file, 'utf8'), { base_version, note }),
+    },
+    { name: 'modules_list', description: '足した部品の一覧。例: {}', schema: {}, run: () => ({ modules: modules.list() }) },
+    {
+      name: 'module_deploy', description: '足した部品を土台に配る。次から定義の nodes で type: ext.… として使える。例: {"type": "ext.qr_scan"}',
+      schema: { type: z.string(), version: z.number().int().positive().optional() }, run: ({ type, version }) => modules.deploy(type, version),
+    },
+    // ---------- 外の機能・共有 ----------
+    {
+      name: 'service_call',
+      description: 'コード小アプリとして外の機能を呼ぶ（試す時）。目録の services に書いてあり、利用者が許した物だけ。use: postgres（query・exec・tables）・slack（post・history）・http（fetch）・gcp（deploy・status・delete）。' +
+        '例: {"app": "kanban", "use": "postgres", "op": "query", "args": {"sql": "select * from card where col = $1", "params": ["todo"]}}',
+      schema: { app: appId, use: z.enum(['postgres', 'slack', 'http', 'gcp']), op: z.string(), args: z.record(z.string(), z.any()).optional() },
+      run: (a) => services.call(a),
+    },
+    { name: 'grants_list', description: '利用者が許した外の機能（小アプリ × use）。許すのは利用者だけで、この道具では変えられない。例: {}', schema: {}, run: () => ({ grants: services.grants.all() }) },
+    {
+      name: 'share_start',
+      description: 'コード小アプリを同じネットワーク（同じ Wi-Fi・テザリング）に共有する。目録に "share": {"lan": true} がある物だけ。開いた人は「お客」で、持ち主のデータには触れない。返す urls を相手のブラウザで開く。例: {"app": "kanban", "minutes": 60}',
+      schema: { app: appId, minutes: z.number().int().min(1).max(1440).optional() }, run: ({ app, minutes }) => shares.start(app, { minutes }),
+    },
+    { name: 'share_stop', description: '共有を止める。例: {"app": "kanban"}', schema: { app: appId }, run: ({ app }) => shares.stop({ app }) },
+    { name: 'share_list', description: '今の共有と URL。例: {}', schema: {}, run: () => ({ shares: shares.list() }) },
+    {
+      name: 'cloudrun_deploy',
+      description: 'コード小アプリを Cloud Run に載せる（ネットワークの外の人にも見せる）。gcloud のログインと BROOD_GCP_PROJECT が要る。無ければ送るコマンドだけ返す。public: true で誰でも開ける。例: {"app": "kanban", "public": true}',
+      schema: { app: appId, region: z.string().optional(), project: z.string().optional(), public: z.boolean().optional(), dry_run: z.boolean().optional() },
+      run: ({ app, ...a }) => services.impl.gcp.ops.deploy(app, a),
+    },
+    {
+      name: 'requests_list', description: '作る頼み（Slack から「〜を作って」など）の一覧。作り終えたら request_done。例: {} / {"status": "done"}', schema: { status: z.enum(['pending', 'done', 'declined']).optional() },
+      run: ({ status }) => ({ requests: listRequests(cfg, { status: status ?? 'pending' }) }),
+    },
+    {
+      name: 'request_done', description: '作る頼みを終わりにする（できた小アプリの id、または断った理由）。例: {"id": "rq-…", "app": "kanban"}',
+      schema: { id: z.string().regex(/^rq-[0-9]{14}-[0-9a-f]{8}$/), app: appId.optional(), declined: z.string().max(200).optional() },
+      run: ({ id, app, declined }) => {
+        const r = listRequests(cfg).find(x => x.id === id);
+        need(r, `頼み ${id} はありません`, 404);
+        const next = { ...r, status: declined ? 'declined' : 'done', app: app ?? null, reason: declined ?? null, done_at: new Date().toISOString() };
+        writeJson(path.join(cfg.store, 'requests', `${id}.json`), next);
+        return next;
+      },
     },
   ];
 }

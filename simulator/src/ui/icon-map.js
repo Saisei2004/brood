@@ -3,6 +3,8 @@
 // 表に無い名前は先頭の語（figure.* → person-standing など）で探し、それも無ければ circle。
 // 記号を足したら: この表（Lucide の名前で直接使うなら EXTRA_ICONS）に足して `node tools/gen-icons.mjs`（src/ui/icons-data.js を作り直す）。
 export const ICON_MAP = {
+  // コード小アプリの見本
+  'cart': 'shopping-cart', 'hexagon': 'hexagon', 'wave.3.right': 'nfc', 'dot.radiowaves.left.and.right': 'bluetooth-searching', 'gamecontroller': 'gamepad-2', 'square.stack.3d.up': 'layers',
   // 運動・体
   'figure.strengthtraining.traditional': 'dumbbell', 'figure.strengthtraining.functional': 'dumbbell',
   'figure.cross.training': 'person-arms-spread', 'figure.walk': 'footprints', 'figure.run': 'person-running',

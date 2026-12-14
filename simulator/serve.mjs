@@ -7,6 +7,10 @@ import { extname, join, normalize, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const here = resolve(fileURLToPath(new URL('.', import.meta.url)));
+// コード小アプリ・足した部品・外の機能・共有（server/bundles.mjs。中身は pc-server と同じ）
+const { handleBundles, seedSamples } = await import('./server/bundles.mjs');
+const seeded = await seedSamples().catch((e) => { console.warn('見本のコード小アプリを入れられません:', e.message); return []; });
+if (seeded.length) console.log(`見本のコード小アプリを配置しました: ${seeded.join(', ')}`);
 const specRoot = resolve(here, '..', 'spec');
 const port = Number(process.argv[2] || process.env.PORT || 5180);
 
@@ -86,6 +90,7 @@ createServer(async (req, res) => {
       res.end();
       return;
     }
+    if (await handleBundles(req, res, path)) return;
     if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405).end('method not allowed'); return; }
     let file;
     if (path.startsWith('/spec/')) file = resolveSafe(specRoot, path.slice(6));
@@ -106,5 +111,5 @@ createServer(async (req, res) => {
     res.writeHead(500).end(String(e));
   }
 }).listen(port, '127.0.0.1', () => {
-  console.log(`app-factory mock: http://127.0.0.1:${port}/`);
+  console.log(`Brood シミュレーター: http://127.0.0.1:${port}/`);
 });
