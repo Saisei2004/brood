@@ -3,7 +3,7 @@
 使い方: python spec/tools/catalog.py            → spec/catalog.md を書き直す
         python spec/tools/catalog.py --stdout   → 標準出力へ
 
-載せる部品: 模擬の土台に共通の実装がある部品（mock/src/blocks/*.js・mock/src/blocks/ui/*.js の registerBlock）だけ。
+載せる部品: 模擬の土台に共通の実装がある部品（simulator/src/blocks/*.js・simulator/src/blocks/ui/*.js の registerBlock）だけ。
   ペルソナ専用の実装（ext/）しか無い部品は、生成した小アプリでは空の部品になるので載せない。
 1 部品 1 行: 「型: 説明 | 設定（! は必須、=既定値。既定値は書かない）| 出口 | 動作」。
 使い方の注意（出口の意味・よくある間違い）は catalog-notes.yaml から足す（手で書く）。
@@ -16,7 +16,7 @@ import yaml
 
 SPEC = Path(__file__).resolve().parents[1]
 ROOT = SPEC.parent
-MOCK = ROOT / "mock" / "src" / "blocks"
+MOCK = ROOT / "simulator" / "src" / "blocks"
 CAT = yaml.safe_load((SPEC / "blocks.yaml").read_text(encoding="utf-8"))
 NOTES = yaml.safe_load((Path(__file__).with_name("catalog-notes.yaml")).read_text(encoding="utf-8"))
 

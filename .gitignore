@@ -1,7 +1,8 @@
 node_modules/
-mock/out/
-mock/tmp/
-pc/logs/
-pc/secret.local
+simulator/out/
+simulator/tmp/
+pc-server/logs/
+pc-server/secret.local
 *.tmp
 store/
+simulator/shots/

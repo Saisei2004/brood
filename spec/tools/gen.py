@@ -393,7 +393,7 @@ if __name__ == "__main__":
     (ROOT / "app-definition.schema.json").write_text(
         json.dumps(schema, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     md, counts = tables_md()
-    bm = ROOT.parent / "BLOCKS.md"
+    bm = ROOT.parent / "docs" / "blocks.md"
     if bm.exists():
         doc = bm.read_text(encoding="utf-8")
         doc = re.sub(r"<!-- BEGIN:blocks -->.*<!-- END:blocks -->",
