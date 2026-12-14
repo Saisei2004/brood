@@ -1,0 +1,15 @@
+{
+  "format": "brood-bundle/1",
+  "id": "kikitori",
+  "name": "聞き取り",
+  "icon": "waveform",
+  "accent": "teal",
+  "version": 1,
+  "entry": "index.html",
+  "description": "話しながらその場で文字にし、決めた言葉（期限・金額・名前など）が出たら印を付ける。止めたら録音と全文が残る",
+  "permissions": [
+    { "kind": "microphone", "reason": "話している声を録る" },
+    { "kind": "speech", "reason": "声をその場で文字にする（PC の Gemini）" }
+  ],
+  "services": []
+}

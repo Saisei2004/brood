@@ -1,0 +1,58 @@
+spec: brood/1
+meta:
+  id: field_report
+  name: 現場報告
+  version: 1
+  icon: doc.text
+  accent: orange
+  description: 現場で声と写真を残し、時刻順の報告書にして書き出します
+  permissions:
+    - {kind: camera, reason: 現場の写真を撮るために使います}
+    - {kind: microphone, reason: 報告の声を文字にするために使います}
+  entry: home
+
+data:
+  tables:
+    entries:
+      kind: enum(photo|voice)
+      body: text?
+      photo: file?
+
+nodes:
+  cam: {type: input.camera}
+  voice: {type: input.speech, mode: dictation}
+  save_voice: {type: data.write, from: voice.final, table: entries, values: {kind: voice, body: "${voice.text}"}}
+  save_photo: {type: data.write, table: entries, values: {kind: photo, photo: "${cam.still}"}}
+  total: {type: proc.aggregate, source: entries, op: count}
+  report: {type: output.export, source: "entries order by created_at", formats: [pdf, csv], then: share}
+  haptic: {type: output.haptic}
+
+rules:
+  - {when: save_photo.done, do: ["haptic:success", back]}
+
+screens:
+  home:
+    type: tabs
+    tabs:
+      - {screen: timeline, label: 報告, icon: doc.text}
+      - {screen: settings, label: 設定, icon: gearshape}
+  timeline:
+    title: 現場報告
+    body:
+      - {type: ui.text, text: "${total.value}件の記録があります", when: "total.value > 0"}
+      - {type: ui.list, title: 時刻順の記録, source: "entries order by created_at", row: {title: "${kind == 'photo' ? '写真' : body}", subtitle: "${hm(created_at)}", thumb: "${photo}"}, swipe: [delete], empty: 声と写真の記録がここに並びます}
+      - {type: ui.button_row, items: [{label: 撮る, icon: camera, tap: "go:shoot"}, {label: 声で残す, icon: mic, tap: "go:talk"}]}
+      - {type: ui.button, label: 書き出す, icon: square.and.arrow.up, role: primary, tap: "run:report", when: "total.value > 0"}
+  shoot:
+    type: camera
+    title: 撮る
+    body:
+      - {type: ui.camera_view, source: cam}
+      - {type: ui.button, label: 撮る, icon: camera, role: primary, tap: "run:save_photo"}
+  talk:
+    type: stack
+    title: 声で残す
+    body:
+      - {type: ui.text, text: "${voice.partial}"}
+      - {type: ui.button, label: 話す, icon: mic.fill, role: primary, tap: "start:voice"}
+      - {type: ui.button, label: 止める, icon: stop.fill, tap: "stop:voice"}

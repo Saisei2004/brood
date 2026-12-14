@@ -1,0 +1,21 @@
+:root { color-scheme: light dark; --fg: #1c1c1e; --sub: #6e6e73; --bg: #f2f2f7; --card: #fff; --tint: #0a7f86; --mark: #fff1b8; }
+@media (prefers-color-scheme: dark) { :root { --fg: #f2f2f7; --sub: #98989d; --bg: #000; --card: #1c1c1e; --tint: #40c8cf; --mark: #5a4a00; } }
+* { box-sizing: border-box; }
+body { margin: 0; padding: calc(8px + max(env(safe-area-inset-top, 0px), var(--brood-safe-top, 0px))) 16px 120px; font: 16px/1.5 -apple-system, "Hiragino Sans", system-ui, sans-serif; background: var(--bg); color: var(--fg); }
+header { display: flex; align-items: baseline; justify-content: space-between; }
+h1 { font-size: 28px; margin: 4px 0 8px; }
+#state { color: var(--sub); font-size: 14px; margin: 0; }
+.words label { display: block; font-size: 13px; color: var(--sub); margin-bottom: 4px; }
+.words input { width: 100%; font: inherit; padding: 10px 12px; border: 0; border-radius: 10px; background: var(--card); color: var(--fg); }
+.meter { height: 4px; background: color-mix(in srgb, var(--sub) 25%, transparent); border-radius: 2px; margin: 14px 0; overflow: hidden; }
+#bar { display: block; height: 100%; width: 0; background: var(--tint); transition: width .1s linear; }
+#lines { list-style: none; padding: 0; margin: 0; }
+#lines li { background: var(--card); border-radius: 10px; padding: 10px 12px; margin-bottom: 8px; }
+#lines li small { display: block; color: var(--sub); font-size: 12px; font-variant-numeric: tabular-nums; }
+mark { background: var(--mark); color: inherit; border-radius: 3px; padding: 0 2px; }
+h2 { font-size: 15px; color: var(--sub); font-weight: 600; margin: 18px 0 6px; }
+#hitlist { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+#hitlist li { background: var(--card); border-radius: 8px; padding: 4px 10px; font-size: 14px; }
+footer { position: fixed; left: 0; right: 0; bottom: 0; padding: 12px 16px calc(12px + max(env(safe-area-inset-bottom, 0px), var(--brood-safe-bottom, 0px))); background: linear-gradient(transparent, var(--bg) 30%); }
+button.primary { width: 100%; font: 600 17px/1 inherit; font-family: inherit; padding: 15px; border: 0; border-radius: 12px; background: var(--tint); color: #fff; }
+button.primary.stop { background: #d70015; }

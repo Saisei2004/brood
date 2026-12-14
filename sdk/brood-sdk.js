@@ -111,6 +111,16 @@
       listen: host ? (o) => ask('voice.listen', o) : guestOnly('声で聞く'),
       stop: host ? () => ask('voice.stop') : () => Promise.resolve(true),
     },
+    // 録音（権限 microphone。live・transcribe は speech も）。start({ live, keywords }) で録り始め、知らせ level（音量）・transcript（文）・keyword（単語が出た）が来る。
+    // stop({ transcribe }) は { wav_base64, ms, text, keywords }。live の文字起こしは PC の Gemini Live、録った後の文字起こしは Flash-Lite
+    mic: {
+      start: host ? (o) => ask('mic.start', o) : guestOnly('録音'),
+      stop: host ? (o) => ask('mic.stop', o) : guestOnly('録音'),
+    },
+    // 文字起こし（権限 speech）。録った音（base64）を文字にし、keywords のうち出てきた物も返す
+    speech: { transcribe: host ? (audio_base64, o) => ask('speech.transcribe', { audio_base64, ...(o || {}) }) : guestOnly('文字起こし') },
+    // 音の分析（端末の中で決まりで。AI なし）: 長さ・音量・声の割合・高さ（Hz）・音量の推移
+    audio: { analyze: host ? (wav_base64) => ask('audio.analyze', { wav_base64 }) : guestOnly('音の分析') },
     // カメラ（権限 camera）。open は小アプリの「後ろ」に映像を出す（body を透明にすると見える）。capture は撮った絵と、端末の中での顔の判定を返す
     cam: {
       open: host ? (o) => ask('cam.open', o) : guestOnly('カメラ'),

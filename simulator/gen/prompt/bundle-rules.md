@@ -89,7 +89,18 @@ await brood.cam.open();                                   // 小アプリの後�
 const shots = await brood.cam.capture({ count: 6, interval_ms: 220 });   // [{ src, faces: [{ box, smile, leftEyeOpen, rightEyeOpen, lookingAtCamera }] }]
 await brood.vision.faces(src);
 await brood.ai.ask('質問', { image: src, schema: { type: 'object', properties: { … } } });   // 必要な所だけ（権限 ai）
+
+// 録音・文字起こし（権限 microphone。live・文字起こしは speech も）
+await brood.mic.start({ live: true, keywords: ['期限', '万円'] });   // live: その場で文字に（PC の Gemini Live、文ごとに約 1 秒）
+brood.on('level', ({ rms }) => …);                                  // 音量 0〜1（0.1 秒ごと）
+brood.on('transcript', ({ text, all }) => …);                       // 文が 1 つ届くたび。all はここまでの全文
+brood.on('keyword', ({ word, sentence, context }) => …);            // keywords の単語が出た（決まりで探す。AI なし）
+const rec = await brood.mic.stop({ transcribe: true });             // { wav_base64, ms, text, keywords: { 期限: 1 } }
+await brood.speech.transcribe(rec.wav_base64, { keywords: ['田中'] });   // 録った音を後から文字に → { text, keywords }
+brood.audio.analyze(rec.wav_base64);   // { seconds, rms, peak, voiced_ratio, pitch_hz, levels[] }（端末の中で。AI なし）
 ```
+
+文字起こしの文を表や項目に分けたい時は `brood.ai.ask(文, { schema })` を使う（Flash-Lite、約 1 秒）。決まりで分けられる物（単語・数字・日付の形）は AI を使わない。
 
 エラーは `e.code`（PermissionDenied・Cancelled・NotGranted など）と `e.message`（日本語）。
 

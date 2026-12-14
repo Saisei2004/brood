@@ -1,0 +1,59 @@
+spec: brood/1
+meta:
+  id: talk_tasks
+  name: 会話表
+  version: 1
+  icon: mic
+  accent: indigo
+  description: 会話を録って文字にし、日時・担当・やることの表にして書き出します
+  permissions:
+    - {kind: microphone, reason: 会話を録って文字にするために使います}
+  entry: home
+
+data:
+  tables:
+    tasks:
+      held_at: ts
+      who: text
+      todo: text
+
+nodes:
+  mic: {type: input.speech}
+  ask:
+    type: proc.ask_ai
+    prompt: 会話の文字から、担当の人とやることを 1 つ取り出す。担当が分からなければ「未定」。
+    input: {text: "${mic.text}"}
+    output: {who: str, todo: str}
+  log: {type: data.write, from: ask.result, table: tasks}
+  list:
+    type: recipe.crud_list
+    table: tasks
+    title: "${todo}"
+    subtitle: "${who}・${date(held_at)}"
+    order: held_at desc
+    empty: やることがここに並びます
+    fields:
+      - {bind: held_at, label: 日時, kind: datetime}
+      - {bind: who, label: 担当}
+      - {bind: todo, label: やること}
+  out: {type: output.export, source: "tasks order by held_at desc", formats: [csv]}
+
+rules:
+  - {when: mic.final, do: "run:ask"}
+
+screens:
+  home:
+    type: tabs
+    tabs:
+      - {screen: rec, label: 録音, icon: mic}
+      - {screen: list.list, label: 表, icon: list.bullet}
+      - {screen: settings, label: 設定, icon: gearshape}
+  rec:
+    title: 録音
+    body:
+      - {type: ui.text, text: "${mic.partial}"}
+      - {type: ui.text, text: "${mic.text}", when: "mic.text != null"}
+      - {type: ui.text, text: 表にしています, when: "ask.state == 'thinking'"}
+      - {type: ui.button, label: 録音, icon: mic.fill, role: primary, tap: "start:mic"}
+      - {type: ui.button, label: 止める, icon: stop.fill, tap: "stop:mic"}
+      - {type: ui.button, label: 書き出す, icon: square.and.arrow.up, tap: "run:out"}

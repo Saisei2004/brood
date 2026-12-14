@@ -1,0 +1,12 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="k.css"></head>
+<body>
+<header><h1>聞き取り</h1><p id="state">止まっています</p></header>
+<section class="words"><label for="words">印を付ける言葉</label><input id="words" value="期限, 金曜日, 万円, 見積もり, 田中"></section>
+<div class="meter"><span id="bar"></span></div>
+<ol id="lines" aria-live="polite"></ol>
+<section id="hits" hidden><h2>出てきた言葉</h2><ul id="hitlist"></ul></section>
+<footer><button id="go" class="primary">録り始める</button></footer>
+<script src="k.js"></script>
+</body></html>

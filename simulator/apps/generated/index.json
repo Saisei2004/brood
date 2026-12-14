@@ -10,6 +10,26 @@
    "accent": "green",
    "about": "複数の植物の水やりを記録し、次の水やり日を知らせます",
    "made_at": "2026-12-13T16:38:43.445Z"
+  },
+  {
+   "id": "field_report",
+   "definition": "/apps/generated/field_report.yaml",
+   "status": "ready",
+   "name": "現場報告",
+   "icon": "doc.text",
+   "accent": "orange",
+   "about": "現場で声と写真を残し、時刻順の報告書にして書き出します",
+   "made_at": "2026-12-14T03:56:27.720Z"
+  },
+  {
+   "id": "talk_tasks",
+   "definition": "/apps/generated/talk_tasks.yaml",
+   "status": "ready",
+   "name": "会話表",
+   "icon": "mic",
+   "accent": "indigo",
+   "about": "会話を録って文字にし、日時・担当・やることの表にして書き出します",
+   "made_at": "2026-12-14T03:56:31.647Z"
   }
  ]
 }

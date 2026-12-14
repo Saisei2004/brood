@@ -8,6 +8,7 @@ import { imageUrl } from '../core/image.js';
 import { BLE_DEVICES, Nearby, bleChar, bleFind, nfcSheet, shareSheet } from './devices.js';
 import { SimCamera } from './camera.js';
 import * as voice_ from '../host/voice.js';
+import { Mic, analyzeWav, transcribeAudio } from './mic.js';
 
 const PERM_LABEL = { ai: 'AI（写真や言葉を PC の Gemini に送る）', local_network: 'ローカルネットワーク', camera: 'カメラ', microphone: 'マイク', speech: '音声認識', location: '位置情報', motion: '動きのセンサー', photos: '写真', notifications: '通知', health_read: 'ヘルスケア', health_write: 'ヘルスケア', bluetooth: 'Bluetooth', nfc: 'NFC', contacts: '連絡先', calendar: 'カレンダー' };
 const USE_LABEL = { postgres: 'データベース（Postgres）', slack: 'Slack', gcp: 'Google Cloud', http: '外のサイト' };
@@ -51,6 +52,7 @@ export class BundleView {
     this.nearby?.stop();
     this.camera?.dispose();
     voice_.hush();
+    this.mic?.dispose();
     this.listening?.reject(err('Cancelled', '閉じました'));
     this.saveDb(true);
     this.frame.remove();
@@ -188,6 +190,28 @@ export class BundleView {
       const r = await voice_.speak(text, { voice, wait, onEngine: (e) => this.stage.log?.('voice', `声（${e}）　「${text}」`, 0) });
       return r;
     },
+    // ---------- 録音・文字起こし ----------
+    async 'mic.start'(o = {}) {
+      await this.permit('microphone');
+      if (o.live) await this.permit('speech');
+      this.mic ||= new Mic({ emit: (event, value) => this.post({ event, value }), log: (k, t) => this.stage.log?.(k, t, 0) });
+      const r = await this.mic.start({ live: !!o.live, keywords: o.keywords, lang: o.lang });
+      this.stage.note?.(r.live ? '録音して、その場で文字にしています' : '録音しています');
+      return r;
+    },
+    async 'mic.stop'(o = {}) {
+      if (!this.mic) return { wav_base64: '', ms: 0, text: '' };
+      if (o.transcribe) await this.permit('speech');
+      return this.mic.stop({ transcribe: !!o.transcribe, keywords: o.keywords });
+    },
+    async 'speech.transcribe'({ audio_base64, type, lang, keywords = [] } = {}) {
+      await this.permit('speech');
+      const r = await transcribeAudio({ audio_base64, type, lang, hint: keywords.join('、') });
+      const norm = (x) => String(x).normalize('NFKC').toLowerCase();
+      const found = keywords.filter((k) => norm(r.text).includes(norm(k)));
+      return { text: r.text, keywords: found, ms: r.ms };
+    },
+    'audio.analyze'({ wav_base64 } = {}) { return analyzeWav(wav_base64); },
     async 'voice.listen'(o) {
       await this.permit('microphone');
       this.listening?.reject(err('Cancelled', '新しく聞き始めました'));

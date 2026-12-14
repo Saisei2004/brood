@@ -66,7 +66,7 @@ test('コード小アプリ: 目録の誤りを日本語で返す', () => {
 test('コード小アプリ: 見本の目録は全部通る（端末どうしの権限 bluetooth・nfc・local_network を含む）', () => {
   const root = path.resolve(import.meta.dirname, '../../simulator/bundles');
   const b = new Bundles(env.cfg);
-  for (const id of ['kaimono', 'hexfill', 'pitto', 'tsunagu', 'shuugou']) {
+  for (const id of ['kaimono', 'hexfill', 'pitto', 'tsunagu', 'shuugou', 'kikitori']) {
     const c = b.check(path.join(root, id));
     assert.equal(c.ok, true, `${id}: ${c.errors.join(' / ')}`);
   }

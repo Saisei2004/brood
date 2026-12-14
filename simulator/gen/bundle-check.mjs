@@ -18,7 +18,9 @@ export async function bundleCheck(id, { shots = null, port = 5191, dark = false,
     srv.stdout.on('data', (d) => { if (String(d).includes('http://')) { clearTimeout(t); resolve(); } });
     srv.on('exit', (c) => { clearTimeout(t); reject(new Error(`server が止まりました（${c}）`)); });
   });
-  const browser = await chromium.launch({ args: ['--mute-audio'] });
+  // マイクは偽物（会議の文を読んだ声 fixtures/speech-ja.wav を繰り返す）。音は鳴らさない
+  const speech = path.join(here, 'gen', 'fixtures', 'speech-ja.wav');
+  const browser = await chromium.launch({ args: ['--mute-audio', '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', `--use-file-for-fake-audio-capture=${speech}`] });
   const errors = [], warnings = [], out = [];
   try {
     const page = await browser.newPage({ viewport: { width: 1000, height: 1000 }, deviceScaleFactor: 2 });

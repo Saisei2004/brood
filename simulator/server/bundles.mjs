@@ -120,6 +120,7 @@ export async function handleBundles(req, res, p) {
       if (req.method === 'GET') return json(res, 200, { items: v.libraryList(dir) }), true;
       if (req.method === 'POST') { const b = await body(req, 6 * 1024 * 1024); try { return json(res, 200, v.libraryPut(dir, b.text, Buffer.from(String(b.wav_base64 || ''), 'base64'))), true; } catch (e) { return json(res, 400, { error: e.message }), true; } }
     }
+    if (p.startsWith('/api/speech/')) { const { handleSpeech } = await import('./speech.mjs'); if (await handleSpeech(req, res, p)) return true; }
     if (p === '/api/voice/say' && req.method === 'POST') { const { handleVoice } = await import('./voice.mjs'); await handleVoice(req, res, { dir: path.join(cfg.store, 'voice'), noCloud: process.env.BROOD_NO_GEN === '1' }); return true; }
     if (p === '/api/ai' && req.method === 'POST') {
       if (process.env.BROOD_NO_GEN === '1') return json(res, 503, { error: 'この server では AI を呼びません（BROOD_NO_GEN=1）' }), true;
