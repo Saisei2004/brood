@@ -2,11 +2,12 @@
 //   node gen/eval.mjs [--model gemini-3.8-flash] [--thinking low] [--only med,plant] [--run 名前] [--par 4] [--fixtures]
 // 出力: out/gen/eval/<run>/results.json・<case>.yaml・shots/*.png。--fixtures で fixtures/gen/<case>.json（再生用）も書く。
 // 質問が来たら最初の選択肢（おすすめ）で答える（答えも記録に残る）。
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync, readFileSync } from 'node:fs';
 import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
-import { make, MODELS, logRecord, JPY_PER_USD } from './make.mjs';
+import { make, MODELS, logRecord, JPY_PER_USD, BUILDER } from './make.mjs';
+import { CLAUDE_MODEL } from './claude-code.mjs';
 import { startServer, tryApp } from './try-app.mjs';
 
 const mockRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -34,18 +35,20 @@ async function pool(items, n, fn) {
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const args = process.argv.slice(2);
   const opt = (k, d) => { const i = args.indexOf(`--${k}`); return i >= 0 ? args[i + 1] : d; };
-  const model = opt('model', MODELS.build);
+  const builder = opt('builder', BUILDER); // claude（既定）/ gemini
+  const model = opt('model', builder === 'claude' ? CLAUDE_MODEL : MODELS.build);
   const thinking = opt('thinking', 'low');
   const only = opt('only', null)?.split(',');
   const run = opt('run', `${new Date().toISOString().slice(0, 16).replace(/[:T]/g, '')}-${model}`);
   const dir = join(mockRoot, 'out', 'gen', 'eval', run);
   mkdirSync(join(dir, 'shots'), { recursive: true });
-  const cases = CASES.filter((c) => !only || only.includes(c.id));
+  const pool0 = opt('cases', null) ? JSON.parse(readFileSync(opt('cases', null), 'utf8')) : CASES; // --cases 頼みごとの JSON（{id, genre, text} の並び）
+  const cases = pool0.filter((c) => !only || only.includes(c.id));
   console.error(`run ${run}: ${cases.length} 件、${model}（考える量 ${thinking}）`);
   // 1. 生成（並べて）
   const gens = await pool(cases, Number(opt('par', 4)), async (c) => {
     const models = { build: model, understand: opt('understand', MODELS.understand) };
-    let job = await make({ text: c.text, models, thinking, deploy: false, logName: `eval-${run}-${c.id}` });
+    let job = await make({ builder, model, text: c.text, models, thinking, deploy: false, logName: `eval-${run}-${c.id}` });
     if (job.status === 'asking') job = await make({ job: job.id, answers: job.questions.map((q) => q.choices[0]), deploy: false });
     const rec = logRecord(job);
     if (rec.yaml) writeFileSync(join(dir, `${c.id}.yaml`), rec.yaml);
@@ -77,7 +80,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   });
   const n = rows.length, pass = rows.filter((r) => r.ok).length, first = rows.filter((r) => r.first_ok).length, worked = rows.filter((r) => r.tried?.ok).length;
   const avg = (k) => Math.round((rows.reduce((a, r) => a + (r[k] || 0), 0) / n) * 100) / 100;
-  const summary = { run, model, thinking, n, pass, first, worked, avg_seconds: avg('seconds'), avg_usd: Math.round(rows.reduce((a, r) => a + r.usd, 0) / n * 10000) / 10000, avg_jpy: Math.round(rows.reduce((a, r) => a + r.usd, 0) / n * JPY_PER_USD * 100) / 100, avg_repairs: avg('repairs') };
+  const summary = { run, builder, model, thinking, n, pass, first, worked, avg_seconds: avg('seconds'), avg_usd: Math.round(rows.reduce((a, r) => a + r.usd, 0) / n * 10000) / 10000, avg_jpy: Math.round(rows.reduce((a, r) => a + r.usd, 0) / n * JPY_PER_USD * 100) / 100, avg_repairs: avg('repairs') };
   writeFileSync(join(dir, 'results.json'), JSON.stringify({ summary, rows }, null, 1));
   console.log(JSON.stringify(summary));
 }

@@ -15,12 +15,15 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import { validate, errorText, humanReason } from './validate.mjs';
 import { ICON_MAP } from '../src/ui/icon-map.js';
+import { prepareWorkdir, runClaude, FIRST_PROMPT, answersPrompt, CLAUDE_MODEL } from './claude-code.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const mockRoot = resolve(here, '..');
 const factoryRoot = resolve(mockRoot, '..');
 
 // ---- 模型（models の一覧で確かめた物。gen/README の「模型の選び方」）----
+// 作る役: claude（既定。PC で Claude Code のセッションが作る）/ gemini（Gemini の API で作る）。DODAI_GEN_BUILDER で替える
+export const BUILDER = process.env.DODAI_GEN_BUILDER || 'claude';
 export const MODELS = {
   build: process.env.DODAI_GEN_MODEL || 'gemini-3.8-flash',
   understand: process.env.DODAI_GEN_UNDERSTAND || 'gemini-3.8-flash',
@@ -44,7 +47,7 @@ function apiKey() {
   if (KEY) return KEY;
   KEY = process.env.GEMINI_API_KEY || null;
   if (!KEY && process.platform === 'win32') {
-    try { KEY = execFileSync('powershell', ['-NoProfile', '-Command', "[Environment]::GetEnvironmentVariable('GEMINI_API_KEY','User')"], { encoding: 'utf8' }).trim() || null; } catch { KEY = null; }
+    try { KEY = execFileSync('powershell', ['-NoProfile', '-Command', "[Environment]::GetEnvironmentVariable('GEMINI_API_KEY','User')"], { encoding: 'utf8', windowsHide: true }).trim() || null; } catch { KEY = null; }
   }
   if (!KEY) throw new Error('GEMINI_API_KEY がありません（Windows のユーザー環境変数に入れてください）');
   return KEY;
@@ -82,7 +85,7 @@ async function gemini(model, { system, contents, json = null, thinking = null, t
 
 export function costUSD(calls) {
   let usd = 0;
-  for (const c of calls) { const p = PRICES[c.model] || PRICES['gemini-3.8-flash']; usd += (c.usage.prompt * p.in + (c.usage.output + c.usage.thinking) * p.out) / 1e6; }
+  for (const c of calls) { if (c.usd != null) { usd += c.usd; continue; } const p = PRICES[c.model] || PRICES['gemini-3.8-flash']; usd += (c.usage.prompt * p.in + (c.usage.output + c.usage.thinking) * p.out) / 1e6; }
   return usd;
 }
 
@@ -154,12 +157,18 @@ const JOBS = new Map();   // id -> job（質問の答えを待つ間だけ持つ
  *   {type: 'done', app: {id, name, icon, accent, definition}, yaml} / {type: 'failed', reason, detail, stage}
  * @returns 終わった時の job（質問で止まった時は status: 'asking'）
  */
-export async function make({ text, job: jobId, answers, emit = () => {}, models = MODELS, thinking = 'low', save = true, logName = null, deploy = true }) {
+export async function make(opts) {
+  const job0 = opts.job ? JOBS.get(opts.job) : null;
+  const builder = job0?.builder || opts.builder || BUILDER;
+  return builder === 'claude' ? makeClaude(opts) : makeGemini(opts);
+}
+
+async function makeGemini({ text, job: jobId, answers, emit = () => {}, models = MODELS, thinking = 'low', save = true, logName = null, deploy = true }) {
   let job = jobId ? JOBS.get(jobId) : null;
   const ev = (e) => { job.events.push({ t: Date.now() - job.t0, ...e }); emit({ ...e, job: job.id }); };
   if (!job) {
     if (!text || !String(text).trim()) throw new Error('頼む言葉がありません');
-    job = { id: randomUUID().slice(0, 8), text: String(text).trim(), t0: Date.now(), events: [], calls: [], repairs: 0, models, thinking, status: 'running', logName };
+    job = { id: randomUUID().slice(0, 8), builder: 'gemini', text: String(text).trim(), t0: Date.now(), events: [], calls: [], repairs: 0, models, thinking, status: 'running', logName };
     JOBS.set(job.id, job);
     ev({ type: 'stage', stage: 0, label: '理解' });
     try {
@@ -221,6 +230,70 @@ export async function make({ text, job: jobId, answers, emit = () => {}, models 
   return finish(job, ev, { ok: true, app, yaml: yamlText }, save);
 }
 
+// ---- Claude Code が作る道 ----
+function readJson(f) { try { return JSON.parse(readFileSync(f, 'utf8')); } catch { return null; } }
+function readChecks(dir) {
+  const f = join(dir, 'checks.jsonl');
+  return existsSync(f) ? readFileSync(f, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)) : [];
+}
+
+async function makeClaude({ text, job: jobId, answers, emit = () => {}, model = CLAUDE_MODEL, save = true, logName = null, deploy = true }) {
+  let job = jobId ? JOBS.get(jobId) : null;
+  const ev = (e) => { job.events.push({ t: Date.now() - job.t0, ...e }); emit({ ...e, job: job.id }); };
+  let r;
+  if (!job) {
+    if (!text || !String(text).trim()) throw new Error('頼む言葉がありません');
+    job = { id: randomUUID().slice(0, 8), builder: 'claude', text: String(text).trim(), t0: Date.now(), events: [], calls: [], repairs: 0, models: { build: `claude-code:${model}` }, claudeModel: model, thinking: null, status: 'running', logName };
+    JOBS.set(job.id, job);
+    const guide = systemPrompt();
+    job.promptHash = createHash('sha1').update(guide).digest('hex').slice(0, 10);
+    job.promptBytes = Buffer.byteLength(guide);
+    job.dir = prepareWorkdir(job.id, { guide, request: `# 頼みごと\n\n${job.text}\n` });
+    ev({ type: 'stage', stage: 0, label: '理解' });
+    try {
+      r = await runClaude({ cwd: job.dir, prompt: FIRST_PROMPT, model });
+    } catch (e) { return finish(job, ev, { ok: false, stage: 0, reason: 'Claude Code を動かせませんでした', detail: e.message }, save); }
+    job.session = r.session;
+    job.calls.push({ phase: 'session', model: r.model, usage: r.usage, ms: r.ms, usd: r.usd, turns: r.turns });
+    const q = readJson(join(job.dir, 'questions.json'));
+    const plan = q || readJson(join(job.dir, 'plan.json'));
+    if (plan) { job.plan = { name: String(plan.name || '').slice(0, 6), summary: plan.summary }; ev({ type: 'plan', name: job.plan.name, summary: job.plan.summary }); }
+    if (q && !existsSync(join(job.dir, 'app.yaml'))) {
+      job.questions = (q.questions || []).slice(0, 2).map((x) => ({ text: x.text, choices: (x.choices || []).slice(0, 3) })).filter((x) => x.choices.length >= 2);
+      if (job.questions.length && answers == null) { job.status = 'asking'; ev({ type: 'questions', questions: job.questions }); return job; }
+    }
+  }
+  if (job.questions?.length && !existsSync(join(job.dir, 'app.yaml'))) {
+    job.answers = answers ?? job.questions.map((x) => x.choices[0]);
+    ev({ type: 'answers', answers: job.answers });
+    job.status = 'running';
+    ev({ type: 'stage', stage: 1, label: '組み立て' });
+    try {
+      r = await runClaude({ cwd: job.dir, prompt: answersPrompt(job.questions, job.answers), resume: job.session, model: job.claudeModel });
+    } catch (e) { return finish(job, ev, { ok: false, stage: 1, reason: 'Claude Code を動かせませんでした', detail: e.message }, save); }
+    job.calls.push({ phase: 'session-after-answers', model: r.model, usage: r.usage, ms: r.ms, usd: r.usd, turns: r.turns });
+    const plan = readJson(join(job.dir, 'plan.json'));
+    if (plan && !job.plan?.name) job.plan = { name: String(plan.name || '').slice(0, 6), summary: plan.summary };
+  }
+  job.note = r?.text || '';
+  ev({ type: 'stage', stage: 2, label: '検査' });
+  const yf = join(job.dir, 'app.yaml');
+  if (!existsSync(yf)) return finish(job, ev, { ok: false, stage: 1, reason: '定義が書かれませんでした', detail: job.note.slice(0, 400) }, save);
+  const yamlText = readFileSync(yf, 'utf8');
+  const sessChecks = readChecks(job.dir);
+  const res = await validate(yamlText);
+  // セッションの中で回した検査を、そのまま記録に残す（最初の検査が合格なら一発合格）
+  job.checks = sessChecks.concat([{ ok: res.ok, errors: res.errors.map((e) => `${e.kind}|${e.at}|${e.text}`), size: res.size, final: true }]);
+  job.repairs = Math.max(0, sessChecks.filter((c) => !c.ok).length);
+  job.yaml = yamlText; job.size = res.size; job.warnings = res.warnings;
+  if (!res.ok) return finish(job, ev, { ok: false, stage: 2, reason: humanReason(res.errors), detail: errorText(res.errors.slice(0, 8)), yaml: yamlText }, save);
+  ev({ type: 'stage', stage: 3, label: '配置' });
+  const def = res.def;
+  let app = { id: def.meta.id, name: def.meta.name, icon: def.meta.icon, accent: def.meta.accent, about: def.meta.description };
+  if (deploy) app = deployApp(def, yamlText);
+  return finish(job, ev, { ok: true, app, yaml: yamlText }, save);
+}
+
 function finish(job, ev, out, save) {
   job.status = out.ok ? 'done' : 'failed';
   job.seconds = Math.round((Date.now() - job.t0) / 100) / 10;
@@ -236,7 +309,7 @@ function finish(job, ev, out, save) {
 export function logRecord(job) {
   const tok = job.calls.reduce((a, c) => ({ prompt: a.prompt + c.usage.prompt, output: a.output + c.usage.output, thinking: a.thinking + c.usage.thinking }), { prompt: 0, output: 0, thinking: 0 });
   return {
-    format: 'dodai-gen/1', id: job.id, at: new Date(job.t0).toISOString(), request: job.text, plan: job.plan, questions: job.questions || [], answers: job.answers || null,
+    format: 'dodai-gen/1', id: job.id, builder: job.builder || 'gemini', session: job.session || null, workdir: job.dir || null, note: job.note || null, at: new Date(job.t0).toISOString(), request: job.text, plan: job.plan, questions: job.questions || [], answers: job.answers || null,
     models: job.models, thinking: job.thinking, prompt: { hash: job.promptHash, bytes: job.promptBytes, file: job.promptHash ? `out/gen/prompts/${job.promptHash}.md` : null },
     calls: job.calls, tokens: tok, usd: Math.round(job.usd * 10000) / 10000, jpy: Math.round(job.usd * JPY_PER_USD * 100) / 100,
     seconds: job.seconds, repairs: job.repairs, ok: job.status === 'done', checks: job.checks || [], size: job.size || null,

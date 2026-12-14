@@ -51,7 +51,7 @@ createServer(async (req, res) => {
     // 「まとめて頼む」の解釈（中身は server/command.mjs）
     if (req.method === 'POST' && path === '/api/command') { await (await import('./server/command.mjs')).handleCommand(req, res); return; }
     // 「作る」の本物の生成（gen/make.mjs）。頼む言葉 {text}、または質問への答え {job, answers} を受け、進み具合を 1 行 1 件の JSON で流す。
-    // 鍵（GEMINI_API_KEY）はこの PC の中だけで使い、ブラウザへは返さない。
+    // 作る役は DODAI_GEN_BUILDER（既定 claude = PC の Claude Code のセッション、gemini = Gemini の API）。鍵（GEMINI_API_KEY）はこの PC の中だけで使い、ブラウザへは返さない。
     if (req.method === 'POST' && path === '/api/make') {
       // 試しの道具（gen/try-app.mjs）が立てる server は DODAI_NO_GEN=1。誤って生成（有料の呼び出し）を走らせない
       if (process.env.DODAI_NO_GEN === '1') { res.writeHead(503, { 'content-type': 'text/plain; charset=utf-8' }).end('この server では生成を止めています（DODAI_NO_GEN=1）'); return; }
