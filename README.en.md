@@ -1,19 +1,50 @@
-<h1 align="center">Brood</h1>
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/brand/logo-dark.svg">
+    <img src="docs/brand/logo-light.svg" height="84" alt="Brood">
+  </picture>
+</p>
+
+<h3 align="center">"Make that an app for me."</h3>
 
 <p align="center">
-  Say "I want an app that…" or "help me do this right now", and a small app appears on a honeycomb home screen.<br>
-  Most of the time the AI does not write code: it wires vetted blocks together. Only when blocks are not enough does it write code, which then runs in a cage.
+  Say what you need, and an app made just for you shows up on your home screen.
 </p>
 
 <p align="center">
   <img src="docs/media/make.gif" width="300" alt="Asking the honeycomb home screen for a cat-feeding tracker; the AI asks two questions, a cell hatches, and the app opens ready to use">
 </p>
 
-<p align="center"><a href="README.md">日本語</a></p>
+<p align="center">
+  <a href="https://github.com/Saisei2004/brood/actions/workflows/ci.yml"><img src="https://github.com/Saisei2004/brood/actions/workflows/ci.yml/badge.svg" alt="ci"></a>
+  <img src="https://img.shields.io/badge/tests-40%20replay%20%2B%2042%20pc-E59A1E" alt="tests">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-2B2013" alt="MIT"></a>
+  <a href="README.md"><img src="https://img.shields.io/badge/README-日本語-F6CF7E" alt="日本語"></a>
+</p>
 
 ---
 
 Brood is the base for a personal phone app that holds a second home screen. Small apps are not installed from a store; you describe them. (A *brood* is the young bees growing in the comb: when you ask, an empty cell gets hatched lines, its rim fills as building and checking progress, and the app hatches when done.) The UI and docs are in Japanese.
+
+## Highlights
+
+The interesting part is deciding what the AI should do and what plain rules should do.
+
+- **Blocks first.** Most requests become one YAML file of wired blocks (under 1 KB gzipped), checked by schema and types before anything runs. Code is written only when blocks cannot express the idea.
+- **The builder tests its own work.** Claude Code opens the app it wrote in a headless "phone", taps the buttons, looks at the screenshots and fixes until it passes. Its tools are confined to its work folder, and the check command lives where it cannot be rewritten.
+- **A latency budget.** Routing by on-device rules (0 ms), Gemini Flash-Lite only when rules cannot decide (0.6–1.2 s), faces and eyes on device (tens of ms), first audio of the voice in 0.57 s by streaming TTS, 6 ms for prepared lines, live transcription about 1 s after each sentence.
+- **Layered defenses, holes turned into tests.** Two adversarial reviews (before and after going public) found 20 issues, among them a Postgres role escape via `set_config` and quoted identifiers, and a path for the builder to run arbitrary code by rewriting its own check script. All fixed and covered by tests; what is *not* protected (e.g. WebRTC from the sandbox) is written down.
+- **Recordings as tests.** Inputs (camera, GPS, microphone) are swappable, so 40 recorded sessions replay deterministically in CI. Code apps are tested with a fake microphone playing a meeting, through to real transcription.
+- **Say what it cannot do.** The builder ends every job with a per-feature "built / not built (why)" list.
+
+## Recording and transcription
+
+```js
+await brood.mic.start({ live: true, keywords: ['deadline', 'contract'] });
+brood.on('transcript', ({ text }) => addLine(text));   // one sentence at a time, ~1 s
+brood.on('keyword', ({ word }) => flag(word));         // plain matching, no AI
+const rec = await brood.mic.stop();                    // { wav_base64, ms, text }
+```
 
 ## Three ways to build
 
@@ -45,9 +76,28 @@ What it cannot do: an iPhone cannot act as a transit card (card emulation on iOS
 
 ## External services and LAN sharing
 
-Code apps can use services the PC connects for them; keys never leave the PC. Postgres (one schema and role per app, `SET LOCAL ROLE` on every call, embedded PGlite when no server is configured), Slack (listed channels only; you can also ask Slack to build an app), HTTP (listed hosts, https only) and Cloud Run. "Share" opens the app for anyone on the same Wi-Fi or hotspot through an unguessable, expiring link, and everyone who opens it sees the same small shared state.
+Code apps can use services the PC connects for them; keys never leave the PC. Postgres (a schema and role per app, dangerous functions revoked, embedded PGlite by default), Google Calendar / Gmail / Sheets / Drive (declared scopes only; **mail stops at drafts**), Slack and Discord (declared channels/webhooks only), Notion and GitHub Issues (declared databases/repos only), Home Assistant (declared entities; never locks or alarms), weather and maps (no key), HTTP (declared hosts) and Cloud Run (project pinned by the PC). A grant is tied to what the manifest declared when you granted it; widen the manifest and you are asked again. "Share" opens the app for anyone on the same Wi-Fi or hotspot through an unguessable, expiring link, and everyone who opens it sees the same small shared state.
 
 <p align="center"><img src="docs/media/bundles.jpg" alt="Sample code apps: a hexagon puzzle, a family shopping list, the same list opened by a guest on the same Wi-Fi, and purchase history stored in Postgres"></p>
+
+## Ten requests, built as-is
+
+Another AI wrote ten recording-related requests; each went to the builder (Claude Code) untouched. The results were wired to a fake microphone playing a meeting and tapped through.
+
+| Request (short) | Kind | Build time | Cost | What actually happened |
+|---|---|---|---|---|
+| Flag deadlines, prices, contracts | code | 77 s | $0.39 | live text, "estimate" and "¥…" flagged |
+| Who-does-what table from talk | blocks | 44 s | $0.23 | "Tanaka / send the estimate" lands in the table; date shows 1970 (bug left in). Asked for Google Sheets, got CSV export (no Sheets connector yet at the time) |
+| Site report by voice and photo | blocks | 40 s | $0.23 | entries listed with time |
+| Voice memo pinned on a map | blocks | 45 s | $0.19 | shows in history and on the map |
+| Family message board | code | 76 s | $0.23 | transcribed and posted to the shared board |
+| Live English subtitles | blocks | 29 s | $0.12 | translated line appears |
+| Sleep sounds and snoring | code | 110 s | $0.37 | chart appears (0 min snoring on a short clip) |
+| Calories from what you ate | blocks | 37 s | $0.14 | "curry rice, one plate, 700 kcal", week/year charts |
+| Spoken daily report to Slack | code | 85 s | $0.29 | stops at a draft; a person sends it |
+| Mood from pitch and pace | code | 90 s | $0.32 | 63 points, 115 Hz, 9.0 chars/s |
+
+$2.51 for all ten. Every one passed the builder's self-check, yet half did not work when actually tapped, and almost always because of the platform, not the generated app: the speech block never emitted the documented "final" event, the "ask AI" block returned canned answers even in the live simulator, and the builder's docs left out an `await`. All three are fixed and all ten now get as far as shown. Passing your own check is not the same as working with real input.
 
 ## Run it
 

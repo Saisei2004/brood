@@ -118,7 +118,7 @@ brood.on('transcript', ({ text, all }) => …);                       // 文が 
 brood.on('keyword', ({ word, sentence, context }) => …);            // keywords の単語が出た（決まりで探す。AI なし）
 const rec = await brood.mic.stop({ transcribe: true });             // { wav_base64, ms, text, keywords: { 期限: 1 } }
 await brood.speech.transcribe(rec.wav_base64, { keywords: ['田中'] });   // 録った音を後から文字に → { text, keywords }
-brood.audio.analyze(rec.wav_base64);   // { seconds, rms, peak, voiced_ratio, pitch_hz, levels[] }（端末の中で。AI なし）
+await brood.audio.analyze(rec.wav_base64);   // { seconds, rms, peak, voiced_ratio, pitch_hz, levels[] }（端末の中で。AI なし）
 ```
 
 文字起こしの文を表や項目に分けたい時は `brood.ai.ask(文, { schema })` を使う（Flash-Lite、約 1 秒）。決まりで分けられる物（単語・数字・日付の形）は AI を使わない。

@@ -51,7 +51,16 @@ registerBlock('proc.ask_ai', {
       const t0 = api.now();
       api.set('state', 'thinking'); api.set('engine', engine);
       api.signal('thinking', { input });
-      api.after(delay, () => {
+      // 本物の AI（試作の画面で、録画の再生でない時だけ）。駄目なら下の模擬に落ちる
+      const hookApp = ANSWERS.get(app);
+      if (rt.liveAi && !hookApp && typeof fetch === 'function') {
+        askLive({ prompt: api.raw('prompt'), input, output: api.raw('output') }).then((result) => {
+          api.set('latency_ms', api.now() - t0); api.set('state', 'done'); api.emit('result', result);
+        }).catch(() => { rt.liveAi = false; mock(); });
+        return;
+      }
+      mock();
+      function mock() { api.after(delay, () => {
         const hook = ANSWERS.get(app) || ANSWERS.get('*');
         let ans = null;
         try { ans = hook ? hook(input, { id: api.id, prompt: api.raw('prompt'), output: api.raw('output'), runtime: rt }) : null; }
@@ -65,12 +74,43 @@ registerBlock('proc.ask_ai', {
         const result = ans ?? sampleOf(api.raw('output'));
         api.set('state', 'done');
         api.emit('result', result);
-      });
+      }); }
     };
     api.onFrom((p) => ask(p));
     return { actions: { run: () => ask(), retry: () => ask(), cancel: () => api.set('state', 'idle') } };
   },
 });
+
+/** output の形を Gemini の responseSchema に直す */
+export function schemaOf(spec) {
+  if (spec == null) return { type: 'STRING' };
+  if (Array.isArray(spec)) return { type: 'ARRAY', items: schemaOf(spec[0]) };
+  if (typeof spec === 'object') {
+    if (spec.type) return schemaOf(spec.type);
+    const props = Object.fromEntries(Object.entries(spec).map(([k, v]) => [k, schemaOf(v)]));
+    return { type: 'OBJECT', properties: props, required: Object.keys(props) };
+  }
+  const s = String(spec);
+  const list = /^(?:list|array)\s*[<(]\s*([^>)]+)[>)]|^(.+)\[\]$/.exec(s);
+  if (list) return { type: 'ARRAY', items: schemaOf((list[1] || list[2]).trim()) };
+  if (/^(list|array)\b/.test(s)) return { type: 'ARRAY', items: { type: 'STRING' } };
+  if (/^(int|integer)\b/.test(s)) return { type: 'INTEGER' };
+  if (/^(number|float|num)\b/.test(s)) return { type: 'NUMBER' };
+  if (/^(bool|boolean)\b/.test(s)) return { type: 'BOOLEAN' };
+  const en = /^enum\(([^)]*)\)/.exec(s);
+  if (en) return { type: 'STRING', enum: en[1].split(',').map((x) => x.trim()).filter(Boolean) };
+  return { type: 'STRING' };
+}
+
+async function askLive({ prompt, input, output }) {
+  const wrap = output != null && (typeof output !== 'object' || Array.isArray(output) || output.type);
+  const schema = wrap ? { type: 'OBJECT', properties: { value: schemaOf(output) }, required: ['value'] } : schemaOf(output);
+  const text = `${prompt || ''}\n\n入力:\n${typeof input === 'string' ? input : JSON.stringify(input ?? null)}`;
+  const r = await fetch('/api/ai', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ prompt: text, schema }) });
+  if (!r.ok) throw new Error('ai ' + r.status);
+  const d = await r.json();
+  return wrap ? d.json?.value : d.json;
+}
 
 function parseDur(v) {
   if (v == null) return null;

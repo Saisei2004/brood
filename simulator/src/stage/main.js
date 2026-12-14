@@ -176,6 +176,8 @@ class Stage {
     }
     const perms = this.permMemory[def.meta.id] || presetPerms(def, this.permMode);
     const rt = new Runtime({ def, SQL: this.SQL, platform: this.platform, replay, startedAt: this.host ? this.host.now() : demoClock(), perms });
+    // 録画の再生でも台本でもない時は、AI の部品に本物の AI を使う（?ai=mock で模擬に戻す）
+    rt.liveAi = !replay && !q.get('scenario') && q.get('ai') !== 'mock';
     this.permMemory[def.meta.id] = rt.perm;
     rt.on('warning', (m) => this.note(m, 'warn'));
     await rt.init();
