@@ -104,6 +104,13 @@ export async function tryApp(page, { port, def, name, out, theme = 'light' }) {
           await shot('action2');
         }
       }
+      // 写真を選ぶ画面が開いていたら、1 枚目を選ぶ（選ぶと規則で入力の画面へ進むことが多い）
+      if (await page.locator('.pp-cell').count()) {
+        await page.locator('.pp-cell').first().click();
+        result.steps.push('写真を選ぶ');
+        await page.waitForTimeout(1500);
+        await shot('picked');
+      }
       // 3. 入力欄
       const hasForm = await page.locator('.gen-form').count();
       if (hasForm) {
