@@ -15,10 +15,13 @@ import { tableCols } from './_shared.js';
 import { splitUnit } from '../../app/context.js';
 import { referencedRoots } from '../../core/expr.js';
 import { pressable } from '../../ui/dom.js';
+import { imageUrl } from '../../core/image.js';
+import { openPhotoPicker } from '../../ui/photo-picker.js';
 
 const DAY = 86400000;
 export function fieldKind(f, spec) {
-  if (f.kind) return f.kind === 'tags' || f.kind === 'photo' || f.kind === 'location' || f.kind === 'date_range' ? 'text' : f.kind;
+  if (f.kind === 'photo' || (!f.kind && /^file/.test(spec))) return 'photo';
+  if (f.kind) return f.kind === 'tags' || f.kind === 'location' || f.kind === 'date_range' ? 'text' : f.kind;
   if (/^enum\(/.test(spec) || f.options) return 'choice';
   if (/^(int|real)/.test(spec)) return 'number';
   if (/^bool/.test(spec)) return 'toggle';
@@ -87,7 +90,17 @@ registerBlock('ui.form', {
         rows.append(h('div', { class: 'row gf-row gf-ro', 'aria-label': `${label}（自動で計算）` }, head, h('span', { class: 'gf-val' }, out, unitEl), h('span', { class: 'gf-auto' }, '自動')));
         continue;
       }
-      if (values[col] && typeof values[col] === 'object') {
+      if (kind === 'photo') {
+        // 写真の欄: 付いている写真を小さく見せ、「選ぶ／変える」で写真を選ぶシート（撮った絵・作った絵もそのまま入る）
+        const thumb = h('span', { class: 'gf-photo' });
+        const drawPhoto = () => {
+          const url = imageUrl(values[col], rt);
+          thumb.replaceChildren(url ? h('img', { src: url, alt: '' }) : h('span', { class: 'gf-unit' }, f.optional ? '任意' : 'なし'),
+            button({ label: url ? '変える' : '選ぶ', variant: 'tertiary', onTap: () => openPhotoPicker(c.view.overlay, { now: rt.now(), onPick: ([p]) => { values[col] = p; drawPhoto(); changed(); } }) }));
+        };
+        drawPhoto();
+        rows.append(h('div', { class: 'row gf-row' }, head, thumb));
+      } else if (values[col] && typeof values[col] === 'object') {
         // 撮った絵など（文字にできない値）: 書き換えず、付いていることだけ見せる
         rows.append(h('div', { class: 'row gf-row' }, head, h('span', { class: 'gf-attached' }, icon('photo'), '撮った写真')));
       } else if (kind === 'stepper' || (kind === 'number' && legacy)) {

@@ -6,6 +6,7 @@
 //   trailing が真偽になる時は行の右端のスイッチ。切り替えると tap を scope {row, value} で実行する（行そのものは押せない）。
 //   snippet は tap の無い一覧では「開くと中が出る行」（押すと snippet を下に出す）。tap があれば 3 行目に出す。
 // group_by: 行の列名か式。値ごとに見出しを付けて分ける（出てきた順）。
+import { isImageValue, imageUrl } from '../../core/image.js';
 import { registerBlock } from '../../core/registry.js';
 import { h, icon, pressable } from '../../ui/dom.js';
 import { list, emptyState, errorState, section, listRow, toggle } from '../../ui/kit.js';
@@ -62,7 +63,7 @@ function content(item, c, table, rows) {
     const isSwitch = typeof trailing === 'boolean';
     const out = {
       title: String(title ?? ''), subtitle, value: value ?? (trailing != null && !isSwitch ? String(trailing) : null),
-      lead: thumb ? (/^(data:|blob:|https?:|\/)/.test(String(thumb)) ? { thumb: h('img', { src: String(thumb), alt: '' }) } : { icon: String(thumb) }) : icon ? { icon } : null,
+      lead: thumb ? (isImageValue(thumb) && imageUrl(thumb, c.rt) ? { thumb: h('img', { src: imageUrl(thumb, c.rt), alt: '' }) } : typeof thumb === 'string' && !isImageValue(thumb) && /^[a-z][a-z0-9.\-]*$/.test(thumb) ? { icon: thumb } : { icon: 'photo' }) : icon ? { icon } : null,
       onTap: item.tap && !isSwitch ? () => c.act(item, { row: r }) : null,
       dataset: { rowId: r.id },
     };

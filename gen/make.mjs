@@ -16,6 +16,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { validate, errorText, humanReason } from './validate.mjs';
 import { ICON_MAP } from '../src/ui/icon-map.js';
 import { openCheck } from './open-check.mjs';
+import { attachAssets } from './image.mjs';
 import { prepareWorkdir, runClaude, FIRST_PROMPT, answersPrompt, CLAUDE_MODEL } from './claude-code.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -209,6 +210,8 @@ async function makeGemini({ text, job: jobId, answers, emit = () => {}, models =
   ev({ type: 'stage', stage: 2, label: '検査' });
   for (;;) {
     res = await validate(yamlText);
+    // 検査に通ったら、定義の絵（assets）を作って src を入れる
+    if (res.ok) yamlText = await withAssets(job, yamlText);
     // 検査に通ったら、開いて主な操作を押してみる（壊れた表示・エラーがあれば直させる）
     if (res.ok && OPEN_CHECK) {
       const oc = await openCheck(yamlText).catch((e) => ({ ok: true, errors: [], skipped: e.message }));
@@ -287,9 +290,10 @@ async function makeClaude({ text, job: jobId, answers, emit = () => {}, model = 
   ev({ type: 'stage', stage: 2, label: '検査' });
   const yf = join(job.dir, 'app.yaml');
   if (!existsSync(yf)) return finish(job, ev, { ok: false, stage: 1, reason: '定義が書かれませんでした', detail: job.note.slice(0, 400) }, save);
-  const yamlText = readFileSync(yf, 'utf8');
+  let yamlText = readFileSync(yf, 'utf8');
   const sessChecks = readChecks(job.dir);
   let res = await validate(yamlText);
+  if (res.ok) yamlText = await withAssets(job, yamlText);
   const sessLast = readChecks(job.dir).pop();
   if (res.ok && OPEN_CHECK && !sessLast?.ok) {
     const oc = await openCheck(yamlText).catch(() => ({ ok: true, errors: [] }));
@@ -305,6 +309,14 @@ async function makeClaude({ text, job: jobId, answers, emit = () => {}, model = 
   let app = { id: def.meta.id, name: def.meta.name, icon: def.meta.icon, accent: def.meta.accent, about: def.meta.description };
   if (deploy) app = deployApp(def, yamlText);
   return finish(job, ev, { ok: true, app, yaml: yamlText }, save);
+}
+
+/** 定義の絵（assets）を作り、src を入れた定義を返す。費用は job.calls に足す。作れなかった絵は記号で代わりに出る */
+async function withAssets(job, yamlText) {
+  const a = await attachAssets(yamlText).catch((e) => ({ yamlText, made: 0, usd: 0, errors: [e.message] }));
+  if (a.usd) job.calls.push({ model: 'image', usd: a.usd, usage: { prompt: 0, output: 0, thinking: 0 } });
+  job.images = { made: a.made, errors: a.errors };
+  return a.yamlText;
 }
 
 function finish(job, ev, out, save) {

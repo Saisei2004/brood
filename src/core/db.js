@@ -198,7 +198,7 @@ export function compileQuery(query, db, ctx = {}) {
       else throw new Error(`列がありません: ${table}.${t}（クエリ: ${query}）`);
     }
     // 「列 = ?」で値が null なら IS NULL に直す
-    let w = parts.join(' ');
+    let w = parts.join(' ').replace(/(!=|<>) NULL\b/g, 'IS NOT NULL').replace(/= NULL\b/g, 'IS NULL');
     where.push(`(${w})`);
   }
   if (where.length) sql += ' WHERE ' + where.join(' AND ');

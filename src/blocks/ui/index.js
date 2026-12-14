@@ -17,6 +17,7 @@ import './ui.map.js';
 import './ui.search.js';
 import './ui.choice.js';
 import './ui.photo_grid.js';
+import './ui.image_view.js';
 import './ui.calendar.js';
 import './ui.device_card.js';
 import './ui.text_editor.js';

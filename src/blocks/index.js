@@ -36,6 +36,8 @@ import './output.notify.js';
 import './input.location.js';
 import './proc.distance_speed.js';
 import './input.weather.js';
+import './input.photo_pick.js';
+import './proc.image_generate.js';
 import './output.export.js';
 import './recipe.set_progress.js';
 import './recipe.crud_list.js';

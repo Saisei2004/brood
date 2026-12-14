@@ -1,0 +1,63 @@
+spec: dodai/1
+meta:
+  id: plant_diary
+  name: 植物日記
+  version: 1
+  icon: leaf
+  accent: green
+  description: 鉢植えの様子を写真で残し、水やりの日を記録します
+  entry: home
+
+assets:
+  hero: {prompt: "a small potted basil plant on a sunny wooden windowsill, morning light", style: illustration, aspect: "16:9", alt: 窓辺の鉢植え}
+  empty: {prompt: "an empty terracotta pot with a small watering can beside it", style: illustration, aspect: "4:3", alt: 空の鉢}
+
+data:
+  tables:
+    notes:
+      plant: text
+      watered: bool
+      photo: file?
+      memo: text?
+
+nodes:
+  pick: {type: input.photo_pick}
+  dream: {type: proc.image_generate, prompt: "バジルの鉢植えが${coalesce(ui.wish.value, '花が咲いた')}様子、絵本の挿絵", aspect: "1:1"}
+  count: {type: proc.aggregate, source: notes}
+
+rules:
+  - {when: pick.image, do: "sheet:add"}
+
+screens:
+  home:
+    type: tabs
+    tabs:
+      - {screen: diary, label: 日記, icon: leaf}
+      - {screen: dream_screen, label: 想像, icon: paintbrush}
+  diary:
+    title: 植物日記
+    body:
+      - {type: ui.image_view, src: "asset:hero", height: 150}
+      - {type: ui.metric, label: 記録（件）, value: "${count.value}"}
+      - {type: ui.button_row, items: [{label: 写真から, icon: photo, tap: "run:pick"}, {label: 書く, icon: square.and.pencil, tap: "sheet:add"}]}
+      - {type: ui.photo_grid, source: "notes where photo != null order by created_at desc"}
+      - {type: ui.list, title: 記録, source: "notes order by created_at desc", row: {title: "${plant}", subtitle: "${watered ? '水やり' : '観察'}", thumb: "${photo}"}, empty: 記録がここに並びます}
+  add:
+    type: sheet
+    title: 記録
+    body:
+      - type: ui.form
+        bind: notes
+        fields:
+          - {bind: plant, label: 植物, default: バジル}
+          - {bind: watered, label: 水やり}
+          - {bind: photo, label: 写真, default: "${pick.image}", optional: true}
+          - {bind: memo, label: メモ, kind: multiline, optional: true}
+        submit: "write:notes"
+  dream_screen:
+    title: 想像
+    body:
+      - {type: ui.text, text: 育ったらどうなるか、絵にしてみます}
+      - {type: ui.choice, id: wish, items: [花が咲いた, 実がなった, 大きく育った]}
+      - {type: ui.image_view, src: "${dream.image}", height: 300}
+      - {type: ui.button, label: 絵にする, icon: paintbrush, role: primary, tap: "run:dream"}

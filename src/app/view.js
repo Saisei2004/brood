@@ -1,4 +1,5 @@
 // 小アプリの画面を描く: 実行系（Runtime）の nav を見て画面を積み、シートを出し、効果（トースト等）を見せる。
+import { openPhotoPicker } from '../ui/photo-picker.js';
 import { h, icon } from '../ui/dom.js';
 import * as kit from '../ui/kit.js';
 import { openSheet, openDialog, showToast, hideToast, topRoom } from '../ui/overlays.js';
@@ -223,6 +224,7 @@ export class AppView {
     if (e.type === 'notify') showToast(this.overlay, { text: `${this.rt.def.meta?.name ?? ''}　${e.text ?? ''}`.trim(), iconName: 'bell' });
     if (e.type === 'toast') showToast(this.overlay, { text: e.text, iconName: e.icon || 'checkmark.circle', action: typeof e.undo === 'function' ? { label: '取り消す', onTap: () => e.undo() } : null });
     if (e.type === 'confirm') openDialog(this.overlay, { title: String(e.arg ?? '実行しますか？'), buttons: [{ label: 'キャンセル', role: 'cancel' }, { label: '実行', role: 'primary' }] });
+    if (e.type === 'photo_pick') openPhotoPicker(this.overlay, e);
     if (e.type === 'export') showToast(this.overlay, { text: '書き出しを用意しました', iconName: 'square.and.arrow.up' });
     this.onEffect(e);
   }

@@ -38,20 +38,29 @@ export function prepareWorkdir(jobId, { guide, request }) {
   writeFileSync(join(dir, 'request.md'), request);
   const validateUrl = 'file:///' + join(here, 'validate.mjs').replace(/\\/g, '/');
   writeFileSync(join(dir, 'check.mjs'), `// 検査: node check.mjs app.yaml（結果は checks.jsonl にも残す）
-import { readFileSync, appendFileSync } from 'node:fs';
+import { readFileSync, appendFileSync, mkdirSync, copyFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { validate, errorText } from '${validateUrl}';
+import { attachAssets, IMAGE_DIR as IMAGES } from '${validateUrl.replace('validate.mjs', 'image.mjs')}';
 import { openCheck, closeOpenCheck } from '${validateUrl.replace('validate.mjs', 'open-check.mjs')}';
 const f = process.argv[2] || 'app.yaml';
 const res = await validate(readFileSync(f, 'utf8'), { quiet: true });
 let ok = res.ok, errs = res.errors;
+let pics = [];
 if (ok) {
-  // 検査に通ったら、土台の模擬で開いて主な操作を押してみる（画面の NaN・空の値・エラー）
-  const oc = await openCheck(readFileSync(f, 'utf8'));
+  // 検査に通ったら、定義の絵（assets）を作り、assets/<名前>.webp に写す（Read で見て確かめられる）
+  const a = await attachAssets(readFileSync(f, 'utf8'));
+  const y = (await import('js-yaml')).load(a.yamlText);
+  mkdirSync('assets', { recursive: true });
+  for (const [n, v] of Object.entries(y?.assets || {})) if (v.src) { copyFileSync(join(IMAGES, v.src.split('/').pop()), join('assets', n + '.webp')); pics.push('assets/' + n + '.webp'); }
+  for (const e of a.errors) console.log('絵を作れませんでした: ' + e);
+  // 土台の模擬で開いて主な操作を押してみる（画面の NaN・空の値・エラー）
+  const oc = await openCheck(a.yamlText);
   await closeOpenCheck();
   if (!oc.ok) { ok = false; errs = oc.errors.map((t) => ({ kind: 'open', at: '', text: t })); }
 }
 appendFileSync('checks.jsonl', JSON.stringify({ t: Date.now(), ok, errors: errs.map((e) => e.kind + '|' + e.at + '|' + e.text), size: res.size || null }) + '\\n');
-if (ok) console.log('合格（大きさ 生 ' + res.size.raw + 'KB・gzip ' + res.size.gz + 'KB。開いて主な操作も通った）' + (res.warnings.length ? '\\n注意: ' + res.warnings.map((w) => w.text).join(' / ') : ''));
+if (ok) console.log('合格（大きさ 生 ' + res.size.raw + 'KB・gzip ' + res.size.gz + 'KB。開いて主な操作も通った）' + (pics.length ? '\\n絵: ' + pics.join('・') + '（Read で見て、頼みに合わなければ prompt を直す）' : '') + (res.warnings.length ? '\\n注意: ' + res.warnings.map((w) => w.text).join(' / ') : ''));
 else { console.log('不合格\\n' + errorText(errs.slice(0, 20))); process.exitCode = 1; }
 `);
   return dir;

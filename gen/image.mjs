@@ -77,6 +77,31 @@ export async function buildAssets(def, { onError = () => {} } = {}) {
   return out;
 }
 
+/** 定義の文に assets の src を入れて返す（絵を作る）。assets が無ければそのまま。→ { yamlText, made, usd, errors } */
+export async function attachAssets(yamlText) {
+  const yaml = await import('js-yaml');
+  let def;
+  try { def = yaml.load(yamlText); } catch { return { yamlText, made: 0, usd: 0, errors: [] }; }
+  if (!def?.assets || !Object.keys(def.assets).length) return { yamlText, made: 0, usd: 0, errors: [] };
+  let made = 0, usd = 0; const errors = [];
+  for (const [name, a] of Object.entries(def.assets)) {
+    try {
+      const r = await generateImage(a.prompt, { style: a.style || 'illustration', aspect: a.aspect || '1:1' });
+      a.src = r.src; usd += r.usd; if (!r.cached) made++;
+    } catch (e) { errors.push(`${name}: ${e.message}`); delete a.src; }
+  }
+  // assets の節だけを書き直す（他の行・書き方はそのまま）
+  const lines = yamlText.split(/\r?\n/);
+  const start = lines.findIndex((l) => /^assets:\s*(#.*)?$/.test(l) || /^assets:\s*\{/.test(l));
+  if (start < 0) return { yamlText, made, usd, errors };
+  let end = start + 1;
+  if (!/^assets:\s*\{/.test(lines[start])) while (end < lines.length && (/^\s/.test(lines[end]) || lines[end] === '')) end++;
+  while (end > start + 1 && lines[end - 1] === '') end--;
+  const block = yaml.dump({ assets: def.assets }, { lineWidth: -1, flowLevel: 2 }).trimEnd().split('\n');
+  lines.splice(start, end - start, ...block);
+  return { yamlText: lines.join('\n'), made, usd, errors };
+}
+
 // node gen/image.mjs <名前> "<頼み>" [--style illustration|photo|icon|sketch] [--aspect 1:1|4:3|16:9] [--out <フォルダ>]
 //   --out を付けると、そのフォルダの assets/<名前>.webp にも写す（Claude Code のセッションが絵を見て確かめる用）
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {

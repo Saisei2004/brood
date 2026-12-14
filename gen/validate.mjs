@@ -205,6 +205,11 @@ export async function validate(text, { quiet = false } = {}) {
   if (/しましょう|ましょう/.test(strings)) err('loader', '', '「〜しましょう」を使わないでください。短い言い切りに（DS-W03）');
   if ([...String(def.meta?.name || '')].length > 6) { /* lint が出す */ }
 
+  // 絵の名前（"asset:名前"）が assets にあるか
+  for (const m of text.matchAll(/asset:([A-Za-z0-9_]+)/g)) {
+    if (!def.assets?.[m[1]]) err('loader', '', `asset:${m[1]} という絵は assets にありません（assets: ${Object.keys(def.assets || {}).join('・') || 'なし'}）`);
+  }
+
   // 動かす（3 秒。開いてすぐの規則・部品の更新で落ちないか）
   try {
     rt.start();

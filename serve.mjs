@@ -21,6 +21,7 @@ const types = {
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
   '.jpg': 'image/jpeg',
+  '.webp': 'image/webp',
   '.wasm': 'application/wasm',
   '.md': 'text/markdown; charset=utf-8',
   '.woff2': 'font/woff2',
@@ -52,6 +53,23 @@ createServer(async (req, res) => {
     if (req.method === 'POST' && path === '/api/command') { await (await import('./server/command.mjs')).handleCommand(req, res); return; }
     // 「作る」の本物の生成（gen/make.mjs）。頼む言葉 {text}、または質問への答え {job, answers} を受け、進み具合を 1 行 1 件の JSON で流す。
     // 作る役は DODAI_GEN_BUILDER（既定 claude = PC の Claude Code のセッション、gemini = Gemini の API）。鍵（GEMINI_API_KEY）はこの PC の中だけで使い、ブラウザへは返さない。
+    // 使うときに絵を作る（proc.image_generate）。鍵は PC の中だけ。試しの道具の server では作らない（部品は模擬の写真で代わりにする）
+    if (req.method === 'POST' && path === '/api/image') {
+      if (process.env.DODAI_NO_GEN === '1') { res.writeHead(503, { 'content-type': 'text/plain; charset=utf-8' }).end('この server では絵を作りません（DODAI_NO_GEN=1）'); return; }
+      const chunks = []; let size = 0;
+      for await (const c of req) { size += c.length; if (size > 8 * 1024) { res.writeHead(413).end('too large'); return; } chunks.push(c); }
+      let body;
+      try { body = JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}'); } catch { res.writeHead(400).end('bad json'); return; }
+      const prompt = String(body.prompt || '').slice(0, 400);
+      const style = ['illustration', 'photo', 'icon', 'sketch'].includes(body.style) ? body.style : 'illustration';
+      const aspect = ['1:1', '4:3', '3:4', '16:9'].includes(body.aspect) ? body.aspect : '1:1';
+      try {
+        const { generateImage } = await import('./gen/image.mjs');
+        const r = await generateImage(prompt, { style, aspect });
+        res.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }).end(JSON.stringify({ src: r.src, cached: r.cached }));
+      } catch (e) { res.writeHead(502, { 'content-type': 'application/json; charset=utf-8' }).end(JSON.stringify({ error: String(e.message || e).slice(0, 200) })); }
+      return;
+    }
     if (req.method === 'POST' && path === '/api/make') {
       // 試しの道具（gen/try-app.mjs）が立てる server は DODAI_NO_GEN=1。誤って生成（有料の呼び出し）を走らせない
       if (process.env.DODAI_NO_GEN === '1') { res.writeHead(503, { 'content-type': 'text/plain; charset=utf-8' }).end('この server では生成を止めています（DODAI_NO_GEN=1）'); return; }
